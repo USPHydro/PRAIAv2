@@ -41,6 +41,7 @@ $(BIN_DIR):
 # Limpeza dos arquivos objeto
 clean:
 	rm -rf $(OBJ_DIR)/*.o $(BIN_DIR)/$(TARGET)
+	
 
 # Phony targets
 .PHONY: all clean
