@@ -1,4 +1,4 @@
-nclude <iostream>// std::cout
+#include <iostream>// std::cout
 #include <string>  // std::stoi
 #include <fstream> // std::string
 #include <math.h>  // std::math functions

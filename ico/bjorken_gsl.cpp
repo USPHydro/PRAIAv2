@@ -15,6 +15,7 @@
 
 const double hbarc = 0.1973269803877310725946111142021;
 //g++ -O3 -fopenmp -o bjorken bjorken.cpp && ./bjorken
+//g++ -std=c++11 -I"$PREFIX/include" bjorken_gsl.cpp -o bjorken -L"$PREFIX/lib" -lgsl -lgslcblas -lm
 
 class runge_kutta{
     public:
@@ -370,7 +371,7 @@ int main(int argc, char* argv[]) {
         std::stringstream filename;
 //        filename << "initial_conditions/saida_" << std::fixed << std::setprecision(3) 
 //             << tau << ".csv";
-        filename << "initial_conditions/" //<< std::fixed << std::setprecision(3) 
+        filename << "ico_bjorken/" //<< std::fixed << std::setprecision(3) 
              << i << ".dat";
 
         std::ofstream myfile(filename.str());

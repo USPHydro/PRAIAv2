@@ -361,7 +361,7 @@ int main(int argc, char* argv[]) {
 
         std::cout << "write" << std::endl;
         std::stringstream filename;
-        filename << "initial_conditions_gubser/"
+        filename << "ico_gubser/"
              << int(i) << ".csv";
         std::ofstream myfile(filename.str().c_str());
 
