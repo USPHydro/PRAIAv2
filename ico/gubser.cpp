@@ -1,8 +1,10 @@
-#include <iostream>// std::cout
+nclude <iostream>// std::cout
 #include <string>  // std::stoi
 #include <fstream> // std::string
 #include <math.h>  // std::math functions
+#include <cmath>  // std::math functions
 #include <iomanip> // std::setprecision
+#include <sstream>
 
 #define PI       acos(-1.)
 #define RK_ORDER 2
