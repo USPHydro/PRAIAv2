@@ -50,11 +50,11 @@
                Franção, V;  Grassi. F; Pala, K. ; Serenone, W.; Sola, J.
 #######################################################################################
 
-          Praia is a viscous 
-          Resisitive 
-         mAgneto
-hydrodynamIc
-     simulAtor
+          *P*raia is a viscous 
+          *R*esisitive 
+         m*A*gneto
+hydrodynam*I*c
+     simul*A*tor
 
 Compilation:
 
