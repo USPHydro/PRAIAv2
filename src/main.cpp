@@ -1,0 +1,185 @@
+
+#include <iostream>
+#include <string>
+#include <fstream>
+#include <cmath>
+#include <vector>
+
+#include "globals.hpp"
+#include "eos2d.hpp"
+#include "ic.hpp"
+#include "freezeout.hpp"
+#include "particlesystem.hpp"
+#include "kernel.hpp"
+#include "simulation.hpp"
+
+int main(int argc, char** argv){
+	std::cout<<"#######################################################################################"<<std::endl;
+    std::cout<<"///////////////////////////////////////////////////////////////////////////////////////"<<std::endl;
+    std::cout<<"//                                                                                   //"<<std::endl;
+    std::cout<<"// 8 888888888o   8 888888888o.            .8.           8 8888          .8.         //"<<std::endl;
+    std::cout<<"// 8 8888    `88. 8 8888    `88.          .888.          8 8888         .888.        //"<<std::endl;
+    std::cout<<"// 8 8888     `88 8 8888     `88         :88888.         8 8888        :88888.       //"<<std::endl;
+    std::cout<<"// 8 8888     ,88 8 8888     ,88        . `88888.        8 8888       . `88888.      //"<<std::endl;
+    std::cout<<"// 8 8888.   ,88' 8 8888.   ,88'       .8. `88888.       8 8888      .8. `88888.     //"<<std::endl;
+    std::cout<<"// 8 888888888P'  8 888888888P'       .8`8. `88888.      8 8888     .8`8. `88888.    //"<<std::endl;
+    std::cout<<"// 8 8888         8 8888`8b          .8' `8. `88888.     8 8888    .8' `8. `88888.   //"<<std::endl;
+    std::cout<<"// 8 8888         8 8888 `8b.       .8'   `8. `88888.    8 8888   .8'   `8. `88888.  //"<<std::endl;
+    std::cout<<"// 8 8888         8 8888   `8b.    .888888888. `88888.   8 8888  .888888888. `88888. //"<<std::endl;
+    std::cout<<"// 8 8888         8 8888     `88. .8'       `8. `88888.  8 8888 .8'       `8. `88888.//"<<std::endl;
+    std::cout<<"//                                                                                   //"<<std::endl;
+    std::cout<<"///////////////////////////////////////////////////////////////////////////////////////"<<std::endl;
+    std::cout<<"#######################################################################################"<<std::endl;
+    std::cout<<"                                "<<std::endl;
+    std::cout<<"                 /%#                       "<<std::endl;       
+    std::cout<<"                ###//                             "<<std::endl;
+    std::cout<<"               %###//#                            "<<std::endl;
+    std::cout<<"               ####//(/      /%(####%.                       "<<std::endl;           
+    std::cout<<"               &###////  /*#####///(                               "<<std::endl;
+    std::cout<<"               .####*//%####(////(                                  "<<std::endl;
+    std::cout<<"  .%#&####&#####(###/(##%#(/////                           "<<std::endl;
+    std::cout<<"%//////////**#%####/###%###%###&###%                   @@@"<<std::endl;
+    std::cout<<"     #%/%///(//###&##(##//////*/%#%#%&(         @ @@@@(@@(/@ @@@ "<<std::endl;
+    std::cout<<"            (%###%/// (*/%(/(//(///////%(          @@@@@@@@@@@ "<<std::endl;
+    std::cout<<"          /%%##(//*,   /*//                  @@@@@@@@@@@@(/(((((@@(((@@"<<std::endl;
+    std::cout<<"         %####////#     (/(*            @@/@@((@@@@@@(@%((/(@((((/((@@@((%@ "<<std::endl;
+    std::cout<<"        .###/*/(#        (/*/         %@((@((((@@@/@/((@@(((/((@@/((((((/@((@((@@"<<std::endl;
+    std::cout<<"        .##//(           .///      @@#@/((//@/(/@@(/(/(/(/(/((/@@/(((/((/(@/(/@@@@@  "<<std::endl;
+    std::cout<<"         &,               #((/     @@((((((@/(((@//((@@(((((/(((@@((((@/((((((((@@@@"<<std::endl;
+    std::cout<<"                          ////*        @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@"<<std::endl;
+    std::cout<<"                           (//*       @@..@@@@@&....%@,..@@@@@@@@@........%@"<<std::endl;
+    std::cout<<"                          .*((/      @@.../@@@@..........@@@@@@@@@.........@@ "<<std::endl;
+    std::cout<<"                          /////      @@....@@@&..........@@@@@@@@@.........@@"<<std::endl;
+    std::cout<<"                          (//*       @@....@@@@..........@@@@@@@@@,........@@"<<std::endl;
+    std::cout<<"                         ///*/       @@@@@@@@@@(......../@@@@@@@@@&,.......@@ "<<std::endl;
+    std::cout<<"***************************************************************************************"<<std::endl;
+    std::cout<<"***************************************************************************************"<<std::endl;
+    std::cout<<"********* ..... .............          ....  ......*************************.....   ..."<<std::endl;
+    std::cout<<".....................................//*//#######....///////......******.........    .."<<std::endl;
+    std::cout<<".#..,*,.#./*...............*//(.*./.../,.(((%%#  (#.((#/....   .          .      ......"<<std::endl;
+    std::cout<<".//////////*##.###(##(#./// ,...../...(%%((%%####/%%/#####(.,//...      ........,,*#///"<<std::endl;
+    std::cout<<"*##/..######.....*/////././././/,/.//,//%%%#%%%%%%(###(%((*###((######.#((#.(*.#*  #///"<<std::endl;
+    std::cout<<".##########///..//./././,//////..///(////%%%#######%#%%%%(%%%%(%**##(####(##(#*.((/(,,("<<std::endl;
+    std::cout<<"#######################################################################################"<<std::endl;
+    std::cout<<"                     RELATIVISTIC VISCOUS HYDR0DYNAMICS SIMULATOR                      "<<std::endl;
+    std::cout<<"#######################################################################################"<<std::endl;
+    std::cout<<"               Franção, V;  Grassi. F; Pala, K. ; Serenone, W.; Sola, J."               <<std::endl;
+    std::cout<<"#######################################################################################"<<std::endl;
+
+    //std::cout<<" 0 - Loading Parameters "<<std::endl;    
+    Globals *globals = new Globals(argc, argv);
+
+    std::cout<<" 1 - Loading EOS "<<std::endl;    
+    EOS *eos = new EOS(globals->eos_path, globals->eos);
+    
+    std::cout<<" 2 - Load Initial Conditions"<<std::endl;
+    IC* ic = new IC(globals, eos);
+    ParticleSystem* partsys;
+    Simulation* sim;
+
+    std::cout<<" 3 - Allocating Particles and Starting System "<<std::endl;
+    if(globals->freezeout >= 1){
+        Freezeout* fo = new Freezeout(globals, eos, ic->vecParticle);
+        partsys = new ParticleSystem(globals, eos, ic, fo);
+        sim = new Simulation(globals, eos, fo, partsys);
+    } else {
+        partsys = new ParticleSystem(globals, eos, ic);
+        sim = new Simulation(globals, eos, partsys);
+    }
+
+    std::cout<<" 4 - Evolving "<<std::endl;
+    sim->evolve();
+
+	return 0;
+};
+
+    /*
+    std::ofstream outfile(globals->data_path+"/eos_0.dat");
+    double e = 0.,
+           e_min = 0.01/hbarc,
+           e_max = 1500./hbarc,
+           n = 10000.,
+           de = (e_max - e_min)/(n-1.);
+
+    
+    double e_aux, nb_aux, 
+        p_aux, s_aux, t_aux, mu_b_aux,
+        delp_de_aux, delp_dnb_aux, 
+        delt_de_aux, delt_dnb_aux,
+        delmu_b_de_aux, delmu_b_dnb_aux,
+        cs2_aux;
+
+    for(int i = 0; i < int(n); i++){
+
+        e = e_min + de*double(i);
+
+        eos->getValues(e, 0, 
+                    &p_aux, &s_aux, &t_aux,  &mu_b_aux,
+                    &delp_de_aux, &delp_dnb_aux, 
+                    &delt_de_aux, &delt_dnb_aux,
+                    &delmu_b_de_aux, &delmu_b_dnb_aux,
+                    &cs2_aux);
+
+        outfile<<t_aux*hbarc<<" "<<e/pow(t_aux,4)<<" "<<p_aux/pow(t_aux,4)<<" "<<s_aux/pow(t_aux,3)<<" "<<cs2_aux<<std::endl;
+
+    }
+
+    outfile.close();
+    
+    exit(0);*/
+    /*double e_aux, nb_aux, 
+        p_aux, s_aux, t_aux, mu_b_aux,
+        delp_de_aux, delp_dnb_aux, 
+        delt_de_aux, delt_dnb_aux,
+        delmu_b_de_aux, delmu_b_dnb_aux,
+        cs2_aux;
+
+
+        eos->getValues(0.20/hbarc, 0, 
+                    &p_aux, &s_aux, &t_aux,  &mu_b_aux,
+                    &delp_de_aux, &delp_dnb_aux, 
+                    &delt_de_aux, &delt_dnb_aux,
+                    &delmu_b_de_aux, &delmu_b_dnb_aux,
+                    &cs2_aux);
+
+    std::cout<<"t = "<<t_aux*hbarc<<std::endl;
+
+    exit(0);*/
+
+    /*
+
+    std::ofstream outfile(globals->data_path+"/eos_0.dat");
+    
+    double e = 0.,
+           e_min = 0.1,
+           e_max = 2200.,
+           n = 10000.,
+           de = (e_max - e_min)/(n-1.);
+
+    
+    double e_aux, nb_aux, 
+        p_aux, s_aux, t_aux, mu_b_aux,
+        delp_de_aux, delp_dnb_aux, 
+        delt_de_aux, delt_dnb_aux,
+        delmu_b_de_aux, delmu_b_dnb_aux,
+        cs2_aux;
+
+    for(int i = 0; i < int(n); i++){
+
+        e = e_min + de*double(i);
+
+        eos->getValues(e, 15., 
+                    &p_aux, &s_aux, &t_aux,  &mu_b_aux,
+                    &delp_de_aux, &delp_dnb_aux, 
+                    &delt_de_aux, &delt_dnb_aux,
+                    &delmu_b_de_aux, &delmu_b_dnb_aux,
+                    &cs2_aux);
+
+        outfile<<t_aux*hbarc<<" "<<e/pow(t_aux,4)<<" "<<p_aux/pow(t_aux,4)<<" "<<s_aux/pow(t_aux,3)<<" "<<cs2_aux<<std::endl;
+
+
+    }
+
+    outfile.close();
+
+    exit(0);*/

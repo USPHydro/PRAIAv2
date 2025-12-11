@@ -1,0 +1,122 @@
+
+#ifndef CONST_
+#define CONST_
+
+#include <iostream>
+#include <cstdlib>
+
+// pi
+const double pi = 3.14159265358979323846264338327950288419716939937510;
+
+// hbar*c
+const double hbarc = 0.1973269803877310725946111142021; // GeV·fm
+
+// Fine Structure Constant
+const double alpha = 0.0072973525643;
+
+// magnetic permeability
+const double mu0 = 4.*pi*alpha;
+
+// QGP Degenerecence
+const double	g1 = 2.*(3.*3.-1) + 7.*3.*2.5/2.;
+//const double g1 = (16. + 10.5 * 5. / 2.);
+const double Nf = 3.;
+const double Nc = 3.;
+
+
+
+class Globals{
+    public:
+    int hydrodynamic_mode = 0,
+        bulk_viscosity_mode = 0,
+        shear_viscosity_mode = 0,
+        baryon_density_mode = 0,
+        baryon_diffusion_mode = 0,
+        electric_density_mode = 0,
+        electric_diffusion_mode = 0,
+        strangeness_density_mode = 0,
+        strangeness_diffusion_mode = 0,
+        axial_density_mode = 0,
+        axial_diffusion_mode = 0,
+        electromagnetic_field_mode = 0,
+        spectator_field_mode = 0,
+        reset_velocity = 0,
+
+        eos = 0,
+        integrator = 1,
+        freezeout = 1,
+        save_evolution = 0,
+        save_evolution_step = 20;
+
+    double initial_time = 1.,
+           final_time = 10.,
+           time_step = 0.1,
+           x_min = -10,
+           y_min = -10,
+           eta_min = -6,
+           x_max = 10,
+           y_max = 10,
+           eta_max = 6,
+           tfo = 0.140,
+           efo = 0.450,
+           energy = 200;
+
+    double hx = 0.1,
+           hy = 0.1,
+           heta = 0.1; 
+
+
+    // Eletromagntest
+    double sigmaT = 0.2,
+           tauvT = 0.2; 
+
+    std::string eos_path = "eos.dat", 
+                ic_path = "ic.dat", 
+                surface_path = "surf.dat",
+                spec_path = "spec.dat",
+                data_path = "data";
+
+    Globals(int argc, char** argv);
+
+    // Runge-Kutta Vectors
+    int rkn;
+    double *rk1, *rk2;
+
+
+
+};
+
+//const 
+
+const int even[12][4] = {
+    {0, 1, 2, 3},
+    {0, 2, 3, 1},
+    {0, 3, 1, 2},
+    {1, 0, 3, 2},
+    {1, 2, 0, 3},
+    {1, 3, 2, 0},
+    {2, 0, 1, 3},
+    {2, 3, 0, 1},
+    {2, 1, 3, 0},
+    {3, 0, 2, 1},
+    {3, 1, 0, 2},
+    {3, 2, 1, 0}
+};
+
+// odd sequences 
+const int odd[12][4] = {
+    {0, 1, 3, 2},
+    {0, 2, 1, 3},
+    {0, 3, 2, 1},
+    {1, 0, 2, 3},
+    {1, 2, 3, 0},
+    {1, 3, 0, 2},
+    {2, 0, 3, 1},
+    {2, 1, 0, 3},
+    {2, 3, 1, 0},
+    {3, 0, 1, 2},
+    {3, 1, 2, 0},
+    {3, 2, 0, 1}
+};
+
+#endif // CONST_

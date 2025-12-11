@@ -1,0 +1,313 @@
+#include "freezeout.hpp"
+#include "kernel.hpp"
+#include "globals.hpp"
+
+
+#include <cmath>
+#include <fstream>
+#include <iostream>
+#include <omp.h>
+
+//#define FREEZEOUT(var) fz_var = aux * (part->var - part->_##var) + part->_##var
+#define FREEZEOUT(var) (aux * (part->var - part->_##var) + part->_##var)
+
+
+Freezeout::Freezeout(Globals* globals_, EOS* eos_, std::vector<Particle*> vecParticle_){
+    tfo = globals_->tfo;
+    fo_output = globals_->data_path+"/"+globals_->surface_path;
+    eos = eos_;
+    startParticle = vecParticle_[0];
+    globals = globals_;
+
+    double e_aux, nb_aux, 
+           p_aux, s_aux, t_aux, mu_b_aux,
+           delp_de_aux, delp_dnb_aux, 
+           delt_de_aux, delt_dnb_aux,
+           delmu_b_de_aux, delmu_b_dnb_aux,
+           cs2_aux;
+
+    //#pragma omp parallel for 
+    if(globals->freezeout == 1){ // Freezeout with Temperature
+        for(int i = 0; i < vecParticle_.size(); i++){
+            e_aux = vecParticle_[i]->e;
+            nb_aux = vecParticle_[i]->nb;
+
+            eos->getValues(e_aux, nb_aux, 
+                        &p_aux, &s_aux, &t_aux, &mu_b_aux,
+                        &delp_de_aux, &delp_dnb_aux, 
+                        &delt_de_aux, &delt_dnb_aux,
+                        &delmu_b_de_aux, &delmu_b_dnb_aux,
+                        &cs2_aux);
+
+            if(
+                vecParticle_[i]->fo == 0 
+                && 
+                t_aux <= tfo
+            ){
+                vecParticle_[i]->fo = 1;
+                nf++;
+            }
+        }
+    }
+
+    if(globals->freezeout == 2){ // Energy Density
+        for(int i = 0; i < vecParticle_.size(); i++){
+            e_aux = vecParticle_[i]->e;
+
+            if(
+                vecParticle_[i]->fo == 0 
+                && 
+                e_aux <= efo
+            ){
+                vecParticle_[i]->fo = 1;
+                nf++;
+            }
+        }
+    }
+    //std::cout<<"FO init "<<nf<<std::endl;
+};
+
+void Freezeout::FreezeoutCheck(){
+    Particle *part = startParticle;
+    do{
+        if(part->fo == 0 && part->x[0] > globals->initial_time) 
+            getPoint(part);
+        part = part->next;
+    }while(part);
+}
+
+
+void Freezeout::getPoint(Particle *part){
+
+    double aux = 0;
+
+    double e_aux, nb_aux, 
+        p_aux, s_aux, t_aux, mu_b_aux,
+        delp_de_aux, delp_dnb_aux, 
+        delt_de_aux, delt_dnb_aux,
+        delmu_b_de_aux, delmu_b_dnb_aux,
+        cs2_aux;
+    double ti, tj;
+
+    if(globals->freezeout == 1){
+        eos->getValues(part->e, part->nb, 
+                    &p_aux, &s_aux, &tj,  &mu_b_aux,
+                    &delp_de_aux, &delp_dnb_aux, 
+                    &delt_de_aux, &delt_dnb_aux,
+                    &delmu_b_de_aux, &delmu_b_dnb_aux,
+                    &cs2_aux);
+
+        eos->getValues(part->_e, part->_nb, 
+                    &p_aux, &s_aux, &ti,  &mu_b_aux,
+                    &delp_de_aux, &delp_dnb_aux, 
+                    &delt_de_aux, &delt_dnb_aux,
+                    &delmu_b_de_aux, &delmu_b_dnb_aux,
+                    &cs2_aux);
+
+        if (ti > tfo && tj <= tfo){
+            part->fo = 1;
+            nf++;
+            double aux = (tfo - ti)/(tj - ti);
+        } else return;
+    }
+        
+
+    if(globals->freezeout == 2){
+        if (part->_e > efo && part->e <= efo){
+            part->fo = 1;
+            nf++;
+            double aux = (efo - part->_e)/(part->e - part->_e);
+        } else return;
+    }
+
+
+
+    double fz_nu = 0,
+            fz_x[4] = {0, 0, 0, 0}, 
+            fz_u[4] = {0, 0, 0, 0}, 
+            fz_deltdx[4] = {0, 0, 0, 0}, 
+            fz_e = 0, 
+            fz_d = 0, 
+            fz_ds = 0,
+            fz_nb = 0, fz_Vb[4] = {0, 0, 0, 0},
+            fz_ne = 0, fz_Ve[4] = {0, 0, 0, 0},
+            fz_ns = 0, fz_Vs[4] = {0, 0, 0, 0},
+            fz_bulk = 0, 
+            fz_shear[4][4],// = {0, 0, 0, 0},
+            fz_E[4] = {0, 0, 0, 0}, 
+            fz_B[4] = {0, 0, 0, 0},
+            fz_Es[4] = {0, 0, 0, 0}, 
+            fz_Bs[4] = {0, 0, 0, 0},
+            fz_ucdotn = 0,
+            fz_dsigma_[4] = {0, 0, 0, 0};
+
+    for(int mu = 0; mu < 4; mu++){
+        for(int nu = 0; nu < 4; nu++){
+            fz_shear[mu][nu] = 0;
+        }
+    }
+
+    fz_nu  = FREEZEOUT(nu);
+
+    for(int ii = 0; ii < 4; ii++){
+        fz_x[ii] = FREEZEOUT(x[ii]);
+        fz_u[ii] = FREEZEOUT(u[ii]);
+        fz_deltdx[ii] =  FREEZEOUT(deltdx[ii]);
+    }
+    
+    fz_e  = FREEZEOUT(e);
+    fz_d  = FREEZEOUT(d);
+    fz_ds = fz_d/fz_x[0]/fz_u[0];
+    fz_ucdotn = fabs(fz_u[0]*fz_deltdx[0] + fz_u[1]*fz_deltdx[1] + fz_u[2]*fz_deltdx[2] + fz_u[3]*fz_deltdx[3]);
+    
+    for(int ii = 0; ii <=3; ii++){
+        fz_dsigma_[ii] = - fz_nu/fz_ds*fz_deltdx[ii]/fz_ucdotn;            
+    }      
+
+    if(globals->bulk_viscosity_mode >= 1)
+        fz_bulk = FREEZEOUT(bulk);
+
+    if(globals->shear_viscosity_mode >= 1){
+        for(int ij = 1; ij <= 3 ; ij++){
+            for(int ii = ij; ii <= 3; ii++){
+
+                fz_shear[ii][ij] = FREEZEOUT(shear[ii][ij]);
+
+            }
+        }
+    }
+
+    if(globals->baryon_density_mode >= 1) 
+        fz_nb = FREEZEOUT(nb);
+
+    if(globals->baryon_diffusion_mode >= 1){
+        for(int ii = 0; ii < 4; ii++){
+            fz_Vb[ii] = FREEZEOUT(Vb[ii]);
+        }
+    }
+
+    if(globals->electric_density_mode >= 1)
+        fz_ne = FREEZEOUT(ne);
+
+    if(globals->electric_diffusion_mode >= 1){  
+        for(int ii = 0; ii < 4; ii++){
+            fz_Ve[ii] = FREEZEOUT(Ve[ii]);
+        }
+    }
+
+
+    if(globals->electromagnetic_field_mode >= 1){  
+        for(int ii = 0; ii < 4; ii++){
+            fz_E[ii] = FREEZEOUT(E[ii]);
+            fz_B[ii] = FREEZEOUT(B[ii]);
+            fz_Es[ii] = FREEZEOUT(Es[ii]);
+            fz_Bs[ii] = FREEZEOUT(Bs[ii]);
+        }
+    }
+
+    eos->getValues(fz_e, fz_nb,                   
+                    &p_aux, &s_aux, &t_aux,  &mu_b_aux,
+                    &delp_de_aux, &delp_dnb_aux, 
+                    &delt_de_aux, &delt_dnb_aux,
+                    &delmu_b_de_aux, &delmu_b_dnb_aux,
+                    &cs2_aux);
+
+    x0.push_back(fz_x[0]);
+    x1.push_back(fz_x[1]);
+    x2.push_back(fz_x[2]);
+    x3.push_back(fz_x[3]);
+    
+    u0.push_back(fz_u[0]);
+    u1.push_back(fz_u[1]);
+    u2.push_back(fz_u[2]);
+    u3.push_back(fz_u[3]);
+    
+    dsigma_0.push_back(fz_dsigma_[0]);
+    dsigma_1.push_back(fz_dsigma_[1]);
+    dsigma_2.push_back(fz_dsigma_[2]);
+    dsigma_3.push_back(fz_dsigma_[3]);
+
+    shear11.push_back(fz_shear[1][1]);
+    shear21.push_back(fz_shear[2][1]);
+    shear22.push_back(fz_shear[2][2]);
+    shear31.push_back(fz_shear[3][1]);
+    shear32.push_back(fz_shear[3][2]);
+    shear33.push_back(fz_shear[3][3]);
+    
+    t.push_back(t_aux);
+    s.push_back(s_aux);
+    p.push_back(p_aux);
+    e.push_back(fz_e);
+    nb.push_back(fz_nb);
+    ne.push_back(fz_ne);
+
+    bulk.push_back(fz_bulk);
+
+    V0.push_back(fz_Ve[0]);
+    V1.push_back(fz_Ve[1]);
+    V2.push_back(fz_Ve[2]);
+    V3.push_back(fz_Ve[3]);
+    
+    E0.push_back(fz_E[0]+fz_Es[0]);
+    E1.push_back(fz_E[1]+fz_Es[1]);
+    E2.push_back(fz_E[2]+fz_Es[2]);
+    E3.push_back(fz_E[3]+fz_Es[3]);
+
+    B0.push_back(fz_B[0]+fz_Bs[0]);
+    B1.push_back(fz_B[1]+fz_Bs[1]);
+    B2.push_back(fz_B[2]+fz_Bs[2]);
+    B3.push_back(fz_B[3]+fz_Bs[3]);
+    
+}	
+
+int Freezeout::FreezeoutExport(){
+    std::ofstream outfile(fo_output);
+    for(int i = 0; i < x0.size(); i++){
+        outfile	<<(x0[i])<<" "
+                <<(x1[i])<<" "
+                <<(x2[i])<<" "
+                <<(x3[i])<<" "
+
+                <<(u1[i])<<" "
+                <<(u2[i])<<" "
+                <<(u3[i])<<" "
+
+                <<(dsigma_1[i])<<" "
+                <<(dsigma_2[i])<<" "
+                <<(dsigma_3[i])<<" "
+                <<(dsigma_0[i])<<" "
+
+                <<(e[i]*hbarc)<<" "
+                <<(p[i]*hbarc)<<" "
+                <<(t[i]*hbarc)<<" "
+                <<(s[i])<<" "
+
+                <<(bulk[i]*hbarc)<<" "
+
+                <<(shear11[i]*hbarc)<<" "
+                <<(shear21[i]*hbarc)<<" "
+                <<(shear22[i]*hbarc)<<" "
+                <<(shear31[i]*hbarc)<<" "
+                <<(shear32[i]*hbarc)<<" "
+                <<(shear33[i]*hbarc)<<" "
+
+                <<(ne[i])<<" "
+                <<(V0[i])<<" "
+                <<(V1[i])<<" "
+                <<(V2[i])<<" "
+                <<(V3[i])<<" "
+
+                <<(E0[i])<<" "
+                <<(E1[i])<<" "
+                <<(E2[i])<<" "
+                <<(E3[i])<<" "
+
+                <<(B0[i])<<" "
+                <<(B1[i])<<" "
+                <<(B2[i])<<" "
+                <<(B3[i])<<std::endl;
+    }
+    outfile.close();
+
+    return 0;
+}
