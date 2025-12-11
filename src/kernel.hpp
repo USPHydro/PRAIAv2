@@ -2,6 +2,7 @@
 #define KERNEL_
 
 #include <math.h>
+#include <cmath>
 
 double sgn(double);
 double theta_(double);
