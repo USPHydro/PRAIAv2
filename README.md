@@ -1,7 +1,3 @@
-Requirements:
-
-Boost/Program_Options
-
 Compilation:
 
 bash compile.sh

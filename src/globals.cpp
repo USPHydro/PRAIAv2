@@ -1,4 +1,4 @@
-#include "globals.hpp"
+/*#include "globals.hpp"
 #include <boost/program_options.hpp>
 #include <fstream>
 #include <string>
@@ -8,7 +8,7 @@ namespace po = boost::program_options;
 Globals::Globals(int argc, char** argv){
     po::options_description params("Flag Options");
     params.add_options()
-        ("help, h", ("SPACE is a 3D hydrodynamics simulator based SPH method. Usage: type\n\n"
+        ("help, h", ("PRAIA is a 3D hydrodynamics simulator based SPH method. Usage: type\n\n"
                     + std::string(argv[0]) + " <config_file.cfg>] \n\n"+
                     "where <config_file.cfg> can have the following args\n").c_str())
 
@@ -124,7 +124,7 @@ Globals::Globals(int argc, char** argv){
             "3 - Implicity Mehtod [Not Implemented]\n")
 
         ("freezeout", po::value<int>(),
-            "This flag indicates if SPACE must calculate and output the freezeout/switching surface\n"
+            "This flag indicates if PRAIA must calculate and output the freezeout/switching surface\n"
             "[DEFAULT = 1]\n\n"
             "0 - No\n"
             "1 - Yes [with Temperature]\n"
@@ -132,7 +132,7 @@ Globals::Globals(int argc, char** argv){
             "When this flag is 1, you can define the output path using surface_path flag\n")
 
         ("save_evolution", po::value<int>(),
-            "This flag indicates if SPACE must save hydro data\n"
+            "This flag indicates if PRAIA must save hydro data\n"
             "[DEFAULT = 0]\n\n"
             "0 - No\n"
             "1 - Yes\n\n"
@@ -370,6 +370,595 @@ Globals::Globals(int argc, char** argv){
         rk2[3] = 1./6.;
     }
 
+    std::cout <<" Selected Parameters: \n";
+    std::cout <<" hydrodynamic_mode = " << hydrodynamic_mode << " \n"
+              <<" reset_velocity = " << reset_velocity << " \n"
+              <<" bulk_viscosity_mode = " << bulk_viscosity_mode << " \n"
+              <<" shear_viscosity_mode = " << shear_viscosity_mode << " \n"
+              <<" baryon_density_mode = " << baryon_density_mode << " \n"
+              <<" baryon_diffusion_mode = " << baryon_diffusion_mode << " \n"
+              <<" electric_density_mode = " << electric_density_mode << " \n"
+              <<" electric_diffusion_mode = " << electric_diffusion_mode << " \n"
+              <<" electromagnetic_field_mode = " << electromagnetic_field_mode << " \n"
+              <<" eos = " << eos << " \n"
+              <<" integrator = " << integrator << " \n"
+              <<" freezeout = " << freezeout << " \n"
+              <<" save_evolution = " << save_evolution << " \n"
+              <<" initial_time = " << initial_time << " \n"
+              <<" final_time = " << final_time << " \n"
+              <<" time_step = " << time_step << " \n"
+              <<" x_min = " << x_min << " \n"
+              <<" y_min = " << y_min << " \n"
+              <<" eta_min = " << eta_min << " \n"
+              <<" x_max = " << x_max << " \n"
+              <<" y_max = " << y_max << " \n"
+              <<" eta_max = " << eta_max << " \n"
+              <<" tfo = " << tfo*hbarc << " \n"
+              <<" save_evolution_step = " << save_evolution_step  << " \n"
+              <<" hx = " << hx << " \n"
+              <<" hy = " << hy << " \n"
+              <<" heta = "<< heta << " \n"
+              <<" eos_path = " << eos_path << " \n"
+              <<" ic_path = " << ic_path << " \n"
+              <<" surface_path = " << surface_path << " \n"
+              <<" data_path = "<< data_path << "\n"
+              <<" sigmat = " << sigmaT << " \n"
+              <<" tauvt = " << tauvT << std::endl;
+    std::cout<<"#######################################################################################"<<std::endl;
+    std::cout<<"#######################################################################################"<<std::endl;
+}*/
+
+// src/globals.cpp
+#include "globals.hpp"
+
+#include "cxxopts.hpp"   // coloque cxxopts.hpp no include path (ex: src/ ou include/)
+#include <fstream>
+#include <string>
+#include <iostream>
+#include <unordered_map>
+#include <cctype>
+#include <algorithm>
+
+// Note: Globals members must be declared in globals.hpp.
+// This file implements the Globals constructor and keeps behavior similar to the original.
+
+Globals::Globals(int argc, char** argv){
+    // ----------------------------
+    // Define command-line options
+    // ----------------------------
+    cxxopts::Options options("PRAIA",
+        "PRAIA is a viscous Resistive mAgnetohydrodynamIc simulAtor\n\n"
+        "Usage:\n  " + std::string(argv[0]) + " <config_file.cfg>\n\n"
+        "where <config_file.cfg> can have the following args (also accept command-line overrides):\n"
+    );
+    // add options (kept short and long names same as original)
+    options.add_options()
+        ("help", "Show help")
+
+        ("hydrodynamic_mode", R"(
+    Hydrodynamic Mode
+    [DEFAULT = 0]
+
+    0 - Hydrodynamic Test
+    1 - AMPT Genesis Initial Conditions
+    )", cxxopts::value<int>())
+
+        ("reset_velocity", R"(
+    Resets initial velocities to 0
+    [DEFAULT = 0]
+
+    0 - Off
+    1 - On
+    )", cxxopts::value<int>())
+
+        ("bulk_viscosity_mode", R"(
+    Bulk Viscosity Mode
+    [DEFAULT = 0]
+
+    0 - Off
+    1 - On
+    2 - On, but resets to 0
+    )", cxxopts::value<int>())
+
+        ("shear_viscosity_mode", R"(
+    Shear Viscosity Mode
+    [DEFAULT = 0]
+
+    0 - Off
+    1 - On
+    2 - On, but resets to 0
+    )", cxxopts::value<int>())
+
+        ("baryon_density_mode", R"(
+    Baryon Density Mode
+    [DEFAULT = 0]
+
+    0 - Off
+    1 - On
+    2 - On, but resets to 0
+    )", cxxopts::value<int>())
+
+        ("baryon_diffusion_mode", R"(
+    Baryon Diffusion Mode
+    [DEFAULT = 0]
+
+    0 - Off
+    1 - On
+    2 - On, but resets to 0
+    )", cxxopts::value<int>())
+
+        ("electric_density_mode", R"(
+    Electric Density Mode
+    [DEFAULT = 0]
+
+    0 - Off
+    1 - On
+    2 - On, but resets to 0
+    )", cxxopts::value<int>())
+
+        ("electric_diffusion_mode", R"(
+    Electric Diffusion Mode
+    [DEFAULT = 0]
+
+    0 - Off
+    1 - On
+    )", cxxopts::value<int>())
+
+        ("strangeness_density_mode", R"(
+    Strangeness Density Mode
+    [DEFAULT = 0]
+
+    0 - Off
+    1 - On
+    2 - On, but resets to 0
+    )", cxxopts::value<int>())
+
+        ("strangeness_diffusion_mode", R"(
+    Strangeness Diffusion Mode
+    [DEFAULT = 0]
+
+    0 - Off
+    1 - On
+    2 - On, but resets to 0
+    )", cxxopts::value<int>())
+
+        ("axial_density_mode", R"(
+    Axial Density Mode
+    [DEFAULT = 0]
+
+    0 - Off
+    1 - On
+    2 - On, but resets to 0
+    )", cxxopts::value<int>())
+
+        ("axial_diffusion_mode", R"(
+    Axial Diffusion Mode
+    [DEFAULT = 0]
+
+    0 - Off
+    1 - On
+    2 - On, but resets to 0
+    )", cxxopts::value<int>())
+
+        ("electromagnetic_field_mode", R"(
+    Electromagnetic Field Mode
+    [DEFAULT = 0]
+
+    0 - Off
+    1 - On
+    2 - On + External Field
+    )", cxxopts::value<int>())
+
+        ("spectator_field_mode", R"(
+    Spectator Field Mode
+    [DEFAULT = 0]
+
+    0 - Off
+    1 - On
+    2 - On + External Field
+    )", cxxopts::value<int>())
+
+        ("eos", R"(
+    Equation of State Kind
+    [DEFAULT = 0]
+
+    0 - 1D Ideal Gas EOS
+    1 - 1D Table Format EOS
+    2 - 2D Table Format EOS (Only for baryon evolution)
+
+    Note: eos = 2 only works when evolve_baryon is 1. Units must be fm
+    )", cxxopts::value<int>())
+
+        ("integrator", R"(
+    ODE Integrator Method
+    [DEFAULT = 1]
+
+    1 - Second Order Runge Kutta
+    2 - Fourth Order Runge Kutta
+    3 - Implicit Method [Not Implemented]
+    )", cxxopts::value<int>())
+
+        ("freezeout", R"(
+    This flag indicates if PRAIA must calculate and output the freezeout/switching surface
+    [DEFAULT = 1]
+
+    0 - No
+    1 - Yes [with Temperature]
+    2 - Yes [with Energy Density]
+
+    When this flag is 1, you can define the output path using surface_path flag
+    )", cxxopts::value<int>())
+
+        ("save_evolution", R"(
+    This flag indicates if PRAIA must save hydro data
+    [DEFAULT = 0]
+
+    0 - No
+    1 - Yes
+
+    When this flag is 1, you can pass the output time step range using save_evolution
+    )", cxxopts::value<int>())
+
+        ("save_evolution_step", R"(
+    Save evolution step (integer)
+    [No Default]
+    )", cxxopts::value<int>())
+
+        ("initial_time", R"(
+    Initial Time (fm)
+    [Default = 1]
+    )", cxxopts::value<double>())
+
+        ("final_time", R"(
+    Final Time (fm)
+    [Default = 10.]
+    )", cxxopts::value<double>())
+
+        ("time_step", R"(
+    Time Step (fm)
+    [Default = 0.1]
+    )", cxxopts::value<double>())
+
+        ("x_min", R"(
+    Minimum Grid Size in X dim (fm)
+    [Default = -10]
+    )", cxxopts::value<double>())
+
+        ("y_min", R"(
+    Minimum Grid Size in Y dim (fm)
+    [Default = -10]
+    )", cxxopts::value<double>())
+
+        ("eta_min", R"(
+    Minimum Grid Size in ETA dim
+    [Default = -6]
+    )", cxxopts::value<double>())
+
+        ("x_max", R"(
+    Maximum Grid Size in X dim (fm)
+    [Default = 10]
+    )", cxxopts::value<double>())
+
+        ("y_max", R"(
+    Maximum Grid Size in Y dim (fm)
+    [Default = 10]
+    )", cxxopts::value<double>())
+
+        ("eta_max", R"(
+    Maximum Grid Size in ETA dim
+    [Default = 6]
+    )", cxxopts::value<double>())
+
+        ("tfo", R"(
+    Freeze-Out Temperature (GeV)
+    [Default = 0.14]
+    )", cxxopts::value<double>())
+
+        ("efo", R"(
+    Freeze-Out Energy (GeV)
+    [Default = 0.14]
+    )", cxxopts::value<double>())
+
+        ("energy", R"(
+    Collision Energy (GeV)
+    [Default = 200]
+    )", cxxopts::value<double>())
+
+        ("hx", R"(
+    smoothing length (fm)
+    [Default = 0.1]
+    )", cxxopts::value<double>())
+
+        ("hy", R"(
+    smoothing length (fm)
+    [Default = 0.1]
+    )", cxxopts::value<double>())
+
+        ("heta", R"(
+    smoothing length (fm)
+    [Default = 0.1]
+    )", cxxopts::value<double>())
+
+        ("eos_path", R"(
+    Equation of State File Path
+    (use when eos points to table)
+    )", cxxopts::value<std::string>())
+
+        ("ic_path", R"(
+    Initial Condition File Path
+    )", cxxopts::value<std::string>())
+
+        ("spec_path", R"(
+    Spectators File Path
+    )", cxxopts::value<std::string>())
+
+        ("surface_path", R"(
+    Freeze-Out Hypersurface OutFile
+    )", cxxopts::value<std::string>())
+
+        ("data_path", R"(
+    Data path for outputs (will be created if missing)
+    )", cxxopts::value<std::string>())
+
+        ("sigmat", R"(
+    sigmaT (double)
+    )", cxxopts::value<double>())
+
+        ("tauvt", R"(
+    tauvT (double)
+    )", cxxopts::value<double>())
+    ;
+
+    
+    
+    /*options.add_options()
+        ("help", "Show help")
+        ("hydrodynamic_mode", "Hydrodynamic Mode", cxxopts::value<int>())
+        ("reset_velocity", "Resets initial velocities to 0", cxxopts::value<int>())
+        ("bulk_viscosity_mode", "Bulk Viscosity Mode", cxxopts::value<int>())
+        ("shear_viscosity_mode", "Shear Viscosity Mode", cxxopts::value<int>())
+        ("baryon_density_mode", "Baryon Density Mode", cxxopts::value<int>())
+        ("baryon_diffusion_mode", "Baryon Diffusion Mode", cxxopts::value<int>())
+        ("electric_density_mode", "Electric Density Mode", cxxopts::value<int>())
+        ("electric_diffusion_mode", "Electric Diffusion Mode", cxxopts::value<int>())
+        ("strangeness_density_mode", "Strangeness Density Mode", cxxopts::value<int>())
+        ("strangeness_diffusion_mode", "Strangeness Diffusion Mode", cxxopts::value<int>())
+        ("axial_density_mode", "Axial Density Mode", cxxopts::value<int>())
+        ("axial_diffusion_mode", "Axial Diffusion Mode", cxxopts::value<int>())
+        ("electromagnetic_field_mode", "Electromagnetic Field Mode", cxxopts::value<int>())
+        ("spectator_field_mode", "Spectator Field Mode", cxxopts::value<int>())
+
+        ("eos", "Equation of State Kind", cxxopts::value<int>())
+        ("integrator", "ODE Integrator Method", cxxopts::value<int>())
+        ("freezeout", "Calculate freezeout/switching surface", cxxopts::value<int>())
+        ("save_evolution", "Save hydro data", cxxopts::value<int>())
+        ("save_evolution_step", "Save evolution step", cxxopts::value<int>())
+
+        ("initial_time", "Initial Time (fm)", cxxopts::value<double>())
+        ("final_time", "Final Time (fm)", cxxopts::value<double>())
+        ("time_step", "Time Step (fm)", cxxopts::value<double>())
+
+        ("x_min", "Minimum Grid Size in X (fm)", cxxopts::value<double>())
+        ("y_min", "Minimum Grid Size in Y (fm)", cxxopts::value<double>())
+        ("eta_min", "Minimum Grid Size in ETA", cxxopts::value<double>())
+        ("x_max", "Maximum Grid Size in X (fm)", cxxopts::value<double>())
+        ("y_max", "Maximum Grid Size in Y (fm)", cxxopts::value<double>())
+        ("eta_max", "Maximum Grid Size in ETA", cxxopts::value<double>())
+
+        ("hx", "smoothing length hx (fm)", cxxopts::value<double>())
+        ("hy", "smoothing length hy (fm)", cxxopts::value<double>())
+        ("heta", "smoothing length heta (fm)", cxxopts::value<double>())
+
+        ("tfo", "Freeze-Out Temperature (GeV)", cxxopts::value<double>())
+        ("efo", "Freeze-Out Energy (GeV)", cxxopts::value<double>())
+        ("energy", "Collision Energy (GeV)", cxxopts::value<double>())
+
+        ("eos_path", "Equation of State File Path", cxxopts::value<std::string>())
+        ("ic_path", "Initial Condition File Path", cxxopts::value<std::string>())
+        ("spec_path", "Spectators File Path", cxxopts::value<std::string>())
+        ("surface_path", "Freeze-Out Hypersurface OutFile", cxxopts::value<std::string>())
+        ("data_path", "Data path", cxxopts::value<std::string>())
+
+        ("sigmat", "sigmaT", cxxopts::value<double>())
+        ("tauvt", "tauvT", cxxopts::value<double>())
+    ;*/
+
+    // parse command-line
+    cxxopts::ParseResult result;
+    try {
+        result = options.parse(argc, argv);
+    } catch (const std::exception &ex) {
+        std::cerr << "Error parsing command line: " << ex.what() << std::endl;
+        std::cerr << options.help() << std::endl;
+        exit(1);
+    }
+
+    if (result.count("help")) {
+        std::cout << options.help() << std::endl;
+        exit(0);
+    }
+
+    if (argc == 1) {
+        std::cout << "No input file. Usage:\n  " << argv[0] << " <config_file.cfg>\n";
+        std::cout << "For more informations, see the README or type\n";
+        std::cout << "  " << argv[0] << " --help\n";
+        exit(1);
+    }
+
+    // ------------------------
+    // parse config file into map
+    // ------------------------
+    std::unordered_map<std::string,std::string> cfg;
+    {
+        std::string cfg_path = argv[1];
+        std::ifstream cfg_file(cfg_path);
+        if (cfg_file) {
+            auto trim = [&](std::string &s) {
+                // trim both ends
+                while (!s.empty() && std::isspace((unsigned char)s.front())) s.erase(0,1);
+                while (!s.empty() && std::isspace((unsigned char)s.back())) s.pop_back();
+            };
+
+            std::string line;
+            while (std::getline(cfg_file, line)) {
+                // remove comments after '#'
+                if (auto pos = line.find('#'); pos != std::string::npos)
+                    line = line.substr(0, pos);
+
+                trim(line);
+                if (line.empty()) continue;
+
+                auto eq = line.find('=');
+                if (eq == std::string::npos) continue;
+
+                std::string key = line.substr(0, eq);
+                std::string val = line.substr(eq + 1);
+
+                trim(key);
+                trim(val);
+
+                if (!key.empty() && !val.empty()) {
+                    // normalize key: remove surrounding spaces (already trimmed)
+                    cfg[key] = val;
+                }
+            }
+            cfg_file.close();
+        }
+    }
+
+    // ------------------------
+    // helper accessors: prefer cmdline, then config file, then default
+    // ------------------------
+    auto has_opt = [&](const std::string &s)->bool {
+        return result.count(s) || (cfg.find(s) != cfg.end());
+    };
+
+    auto getInt = [&](const std::string &s, int default_val = 0)->int {
+        try {
+            if (result.count(s)) return result[s].as<int>();
+            if (cfg.find(s) != cfg.end()) return std::stoi(cfg[s]);
+        } catch (...) {}
+        return default_val;
+    };
+
+    auto getDbl = [&](const std::string &s, double default_val = 0.0)->double {
+        try {
+            if (result.count(s)) return result[s].as<double>();
+            if (cfg.find(s) != cfg.end()) return std::stod(cfg[s]);
+        } catch (...) {}
+        return default_val;
+    };
+
+    auto getStr = [&](const std::string &s, const std::string &default_val = std::string())->std::string {
+        try {
+            if (result.count(s)) return result[s].as<std::string>();
+            if (cfg.find(s) != cfg.end()) return cfg[s];
+        } catch (...) {}
+        return default_val;
+    };
+
+    // ------------------------
+    // assign values to members (keeps same names as your original code)
+    // ------------------------
+
+    // integer flags and modes
+    this->hydrodynamic_mode       = getInt("hydrodynamic_mode");
+    this->reset_velocity          = getInt("reset_velocity");
+    this->bulk_viscosity_mode     = getInt("bulk_viscosity_mode");
+    this->shear_viscosity_mode    = getInt("shear_viscosity_mode");
+    this->baryon_density_mode     = getInt("baryon_density_mode");
+    this->baryon_diffusion_mode   = getInt("baryon_diffusion_mode");
+    this->electric_density_mode   = getInt("electric_density_mode");
+    this->electric_diffusion_mode = getInt("electric_diffusion_mode");
+    this->strangeness_density_mode= getInt("strangeness_density_mode");
+    this->strangeness_diffusion_mode = getInt("strangeness_diffusion_mode");
+    this->axial_density_mode      = getInt("axial_density_mode");
+    this->axial_diffusion_mode    = getInt("axial_diffusion_mode");
+    this->electromagnetic_field_mode = getInt("electromagnetic_field_mode");
+    this->spectator_field_mode    = getInt("spectator_field_mode");
+
+    // main params
+    this->eos                = getInt("eos");
+    this->integrator         = getInt("integrator", 1); // default 1 as in original comment
+    this->freezeout          = getInt("freezeout", 1);
+    this->save_evolution     = getInt("save_evolution");
+    this->save_evolution_step= getInt("save_evolution_step");
+
+    // doubles
+    this->initial_time = getDbl("initial_time", 1.0);
+    this->final_time   = getDbl("final_time", 10.0);
+    this->time_step    = getDbl("time_step", 0.1);
+
+    this->x_min = getDbl("x_min", -10.0);
+    this->y_min = getDbl("y_min", -10.0);
+    this->eta_min = getDbl("eta_min", -6.0);
+    this->x_max = getDbl("x_max", 10.0);
+    this->y_max = getDbl("y_max", 10.0);
+    this->eta_max = getDbl("eta_max", 6.0);
+
+    this->hx = getDbl("hx", 0.1);
+    this->hy = getDbl("hy", 0.1);
+    this->heta = getDbl("heta", 0.1);
+
+    hy = hx;
+    heta = hx;
+
+    // freezeout temps (converted using hbarc constant)
+    if (has_opt("tfo")) this->tfo = getDbl("tfo")/hbarc;
+    if (has_opt("efo")) this->efo = getDbl("efo")/hbarc;
+
+    this->energy = getDbl("energy", 200.0);
+
+    // string paths
+    this->eos_path = getStr("eos_path");
+    this->ic_path  = getStr("ic_path");
+    this->spec_path= getStr("spec_path");
+    this->surface_path = getStr("surface_path");
+    this->data_path = getStr("data_path");
+
+    if (!this->data_path.empty()) {
+        system(("mkdir -p " + this->data_path).c_str());
+    }
+
+    // other doubles
+    this->sigmaT = getDbl("sigmat");
+    this->tauvT  = getDbl("tauvt");
+
+    // ------------------------
+    // setup integrator (Runge-Kutta) arrays (keeps original logic)
+    // ------------------------
+    if(this->integrator == 0){
+        rkn = 1;
+        rk1 = new double[rkn];
+        rk1[0] = 1.;
+        rk2 = new double[rkn];
+        rk2[0] = 1.;
+    }
+    else if(this->integrator == 1){
+        rkn = 2;
+        rk1 = new double[rkn];
+        rk1[0] = 0.; rk1[1] = 1.;
+        rk2 = new double[rkn];
+        rk2[0] = 1./2.; rk2[1] = 1./2.;
+    }
+    else if(this->integrator == 2){
+        rkn = 4;
+        rk1 = new double[rkn];
+        rk1[0] = 0.;    rk1[1] = 1./2.; rk1[2] = 1./2.; rk1[3] = 1.;
+        rk2 = new double[rkn];
+        rk2[0] = 1./6.; rk2[1] = 1./3.; rk2[2] = 1./3.; rk2[3] = 1./6.;
+    } else {
+        // fallback
+        rkn = 2;
+        rk1 = new double[rkn];
+        rk1[0] = 0.; rk1[1] = 1.;
+        rk2 = new double[rkn];
+        rk2[0] = 1./2.; rk2[1] = 1./2.;
+    }
+
+    // ------------------------
+    // Print selected parameters (keeps same layout as original)
+    // ------------------------
     std::cout <<" Selected Parameters: \n";
     std::cout <<" hydrodynamic_mode = " << hydrodynamic_mode << " \n"
               <<" reset_velocity = " << reset_velocity << " \n"

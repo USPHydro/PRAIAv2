@@ -2,7 +2,7 @@
 CXX = g++
 
 # Opções de compilação
-CXXFLAGS = -std=c++17 -fopenmp -Wall -Wextra -lboost_program_options -g
+CXXFLAGS = -std=c++17 -fopenmp -Wall -Wextra -g
 
 
 #Diretórios
