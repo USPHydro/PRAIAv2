@@ -802,7 +802,7 @@ Globals::Globals(int argc, char** argv){
             std::string line;
             while (std::getline(cfg_file, line)) {
                 // remove comments after '#'
-                if (auto pos = line.find('#'); pos != std::string::npos)
+                auto pos = line.find('#'); if (pos != std::string::npos)
                     line = line.substr(0, pos);
 
                 trim(line);
