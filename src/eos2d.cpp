@@ -353,7 +353,7 @@ void EOS::getValues(double e_aux, double nb_aux,
 
         int ii = -1;
 
-        for(int i = 0; i < 7; i++){
+        for(int i = 7; i >= 0; i--){
             if(e_aux >= e_min[i] && e_aux < e_max[i]) {
                 ii = i;
                 break;

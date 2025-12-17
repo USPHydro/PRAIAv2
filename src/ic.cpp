@@ -220,19 +220,19 @@ void IC::hydrodynamic_mode1(){
             exit(1);
         } else {
 
-            double K = 1./1.64;
+            double K = 1.;
 
-            e *= K;
-            trace *= K;
-            shear11 *= K;
-            shear21 *= K;
-            shear22 *= K;
-            shear31 *= K;
-            shear32 *= K;
-            shear33 *= K;
+            e *= K/hbarc;
+            trace *= K/hbarc;
+            shear11 *= K/hbarc;
+            shear21 *= K/hbarc;
+            shear22 *= K/hbarc;
+            shear31 *= K/hbarc;
+            shear32 *= K/hbarc;
+            shear33 *= K/hbarc;
 
-            if( e/hbarc >= 1.5e-1){
-                part->e = e/hbarc;
+            if( e >= 1.5e-1){
+                part->e = e;
                 part->x[0] = globals->initial_time;
                 part->x[1] = x1;
                 part->x[2] = x2;
@@ -284,15 +284,15 @@ void IC::hydrodynamic_mode1(){
                                &cs2_aux);
 
                 if(globals->bulk_viscosity_mode == 1)                
-                    part->bulk = (part->e - trace/hbarc)/3. - p_aux;
+                    part->bulk = (part->e - trace)/3. - p_aux;
 
                 if(globals->shear_viscosity_mode == 1){
-                    part->shear[1][1] = shear11/hbarc;
-                    part->shear[2][1] = shear21/hbarc;
-                    part->shear[2][2] = shear22/hbarc;
-                    part->shear[3][1] = shear31/hbarc;
-                    part->shear[3][2] = shear32/hbarc;
-                    part->shear[3][3] = shear33/hbarc;
+                    part->shear[1][1] = shear11;
+                    part->shear[2][1] = shear21;
+                    part->shear[2][2] = shear22;
+                    part->shear[3][1] = shear31;
+                    part->shear[3][2] = shear32;
+                    part->shear[3][3] = shear33;
                 }
                
                 part->d = 1.;
@@ -331,10 +331,10 @@ void IC::initializeNucleons(){
         exit(1);
     }
 
-    double participants = 0., spectators = 0.;// = 197+197;
+    double participants = 0., spectators = 0.;
     double charge = 0, status = 0, part1 = 0, part2 = 0, nn = 0, dummy; 
     double energy = globals->energy/2.; 
-    double m_p = 0.938; // GeV
+    double m_p = 0.938; // Proton Mass GeV
     double x, y,z, y_b = fabs(
         atanh(sqrt(energy*energy - m_p*m_p)/energy)
     );

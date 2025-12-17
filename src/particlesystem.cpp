@@ -1002,6 +1002,12 @@ void ParticleSystem::evolve(double x0){
             std::cout<<"x1 = "<<vecParticle[i]->_x[1]<<" x2 = "<<vecParticle[i]->_x[2]<<" x3 = "<<vecParticle[i]->_x[3]<<std::endl;
             std::cout<<"u1 = "<<vecParticle[i]->_u[1]<<" u2 = "<<vecParticle[i]->_u[2]<<" u3 = "<<vecParticle[i]->_u[3]<<std::endl;
             vecParticle[i]->e = 1e-4;
+            for(int mu = 0; mu < 3; mu++){
+            for(int nu = 0; nu < 3; nu++){
+                vecParticle[i]->shear[mu][nu] = 0;
+            }
+            }
+            vecParticle[i]->bulk = 0.;
             vecParticle[i]->u[0] = 1.;
             vecParticle[i]->u[1] = 0.;
             vecParticle[i]->u[2] = 0.;
@@ -1239,7 +1245,7 @@ void ParticleSystem::initializeElectromagnetism(){
                 double  r1 = vecParticle[i]->x[1] - part_j->x[1],
                         r2 = vecParticle[i]->x[2] - part_j->x[2],
                         r3 = vecParticle[i]->x[3] - part_j->x[3];
-                sum1 += kernel(r1, r2, r3, scaling, scaling, scaling);
+                sum1 += kernelb(r1,scaling)*kernelb(r2,scaling)*kernelb(r3,scaling);
             }	
         }
         } 
@@ -1269,7 +1275,7 @@ void ParticleSystem::initializeElectromagnetism(){
                 double r1 = x[1][i] - x[1][j],
                        r2 = x[2][i] - x[2][j],
                        r3 = x[3][i] - x[3][j],
-                       k = kernel(r1, r2, r3, scaling, scaling, scaling);
+                       k = kernelb(r1,scaling)*kernelb(r2,scaling)*kernelb(r3,scaling);
 
                 Ex   += nu[j]/d[j]*vecParticle[j]->Ex*k;
                 Ey   += nu[j]/d[j]*vecParticle[j]->Ey*k;
@@ -1320,7 +1326,6 @@ void ParticleSystem::initializeElectromagnetism(){
         for(int ii = 0; ii < 4; ii++) vecParticle[i]->Ve[ii] = Je[ii][i] - vecParticle[i]->ne*u[ii][i];
     }
 
-
     /*#pragma omp parallel for
     for(int i = 0; i < vecParticle.size(); i++){
         for (int mu = 0; mu <= 3; ++mu) {
@@ -1362,7 +1367,10 @@ void ParticleSystem::initializeElectromagnetism(){
 
     exit(0);*/
 
-    /*#pragma omp parallel for 
+
+    if(globals->axial_density_mode < 1) return;
+
+    #pragma omp parallel for 
     for(int i = 0; i < vecParticle.size(); i++){
         vecParticle[i]->n5 = (1.23)*(1.23)/16./pi/pi*globals->initial_time*(
             (E[0][i] + Es[0][i])*(B[0][i] + Bs[0][i]) -
@@ -1384,7 +1392,7 @@ void ParticleSystem::initializeElectromagnetism(){
         mu_e[i] = (uu - vv) / 2.0;
 
         for(int ii = 0; ii < 4; ii++) vecParticle[i]->V5[ii] = 3.*Nc/(2.*pi*pi)*mu_e[i]*(1.-mu_e[i]*vecParticle[i]->ne/(e[i]+p[i]))*(B[ii][i] + Bs[ii][i]) ;
-    }*/
+    }
 
     /*for(int i = 0; i < vecParticle.size(); i++){
         std::cout<<"mu_e = "<<mu_e[i]<<" mu_5 = "<<mu_5[i]<<std::endl;
@@ -1392,20 +1400,7 @@ void ParticleSystem::initializeElectromagnetism(){
         std::cout<<"v1 = "<<vecParticle[i]->B[0]<<std::endl;
     }*/
 
-    /*#pragma omp parallel for 
-    for(int i = 0; i < vecParticle.size(); i++){
-        computeFields(i, x0);
-        
-    }
 
-    for(int i = 0; i < vecParticle.size(); i++){
-        std::cout<<"Ey/F10"<<" = "<<vecParticle[i]->Ex/(FF[1][0][i])<<std::endl;
-        std::cout<<"Ey/F20"<<" = "<<vecParticle[i]->Ey/(FF[2][0][i])<<std::endl;    
-        std::cout<<"Ez/F30"<<" = "<<vecParticle[i]->Eeta/(FF[3][0][i])<<std::endl;
-        std::cout<<"-By/F31"<<" = "<<-vecParticle[i]->By/(FF[3][1][i])<<std::endl;
-        std::cout<<"Bx/F32"<<" = "<<vecParticle[i]->Bx/(FF[3][2][i])<<std::endl;
-        //std::cout<<Je[0][i]<<" "<<Je[1][i]<<" "<<Je[2][i]<<" "<<Je[3][i]<<" "<<std::endl;
-    }
 
     exit(0); */
 

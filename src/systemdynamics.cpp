@@ -2,156 +2,6 @@
 #include "kernel.hpp"
 #include <iostream>
 
-void ParticleSystem::getBulkTransportCoefficients(int i){
-
-    //zeta[i] = 0.2*s[i];
-    //tau_bulk[i] = 5.*zeta[i]/(e[i]+p[i]);
-
-
-    //zeta[i]     = 0.2*s[i];//1.5/hbarc;
-    //tau_bulk[i] = 5.0*zeta[i]/((1./3.-cs2[i])*(1./3.-cs2[i]))/(e[i]+p[i]);
-
-    //std::cout<<" bbb "<<std::endl;
-
-
-    //// JACQUI PARAMETERIZATION
-    //if(globals->visc_transport_coef == 7){
-
-    //    zeta[i]     = (1./8./pi)*(1./3.-cs2[i])*s[i];
-    //    tau_bulk[i] = 9.*zeta[i]/(e[i]-3.*p[i]);
-    //}
-
-    //std::cout<<" bbc "<<std::endl;*/
-
-    //// JETSCAPE PARAMETERIZATION
-    //if(globals->visc_transport_coef == 3){
-       double  o_zeta      = 0.072/hbarc, 
-               //o_zeta = 0.05/hbarc,
-               t_zeta      = 0.12/hbarc,
-               zeta_s_max  = 0.133,
-               //zeta_s_max  = 0.1,
-               l_zeta      = -0.122,
-               L           = o_zeta*(1.+l_zeta*sgn(t[i]-t_zeta)),
-               b_bulk      = 1./14.55;
-        zeta[i]     = zeta_s_max*L*L/(L*L + (t[i]-t_zeta)*(t[i]-t_zeta))*s[i];
-        tau_bulk[i] = b_bulk*zeta[i]/((1./3.-cs2[i])*(1./3.-cs2[i]))/(e[i]+p[i]);
-    //}
-
-    //std::cout<<" bbd "<<std::endl;
-};
-
-void ParticleSystem::getShearTransportCoefficients(int i){    
-    eta_shear[i] = 0.2*s[i];
-    tau_shear[i] = 5.*eta_shear[i]/(e[i]+p[i]);
-
-    //eta_shear[i] = 0.;
-    //tau_shear[i] = 1;
-    //tau_shear[i] = 1.;//5.*eta_shear[i]/(e[i]+p[i]);
-
-    double t_eta = 0.223/hbarc,
-           eta_s_kink  = 0.096,
-           a_low = - 0.776*hbarc,
-           a_high =  0.37*hbarc,
-           b_shear = 4.65;
-           eta_shear[i] = eta_s_kink;
-
-    eta_shear[i] += a_low*(t[i] - t_eta)*theta_(t_eta-t[i]);
-    eta_shear[i] += a_high*(t[i] - t_eta)*theta_(t[i]-t_eta);
-    eta_shear[i] *= 0.1;
-    tau_shear[i] = b_shear*eta_shear[i]/t[i];
-    eta_shear[i] *= s[i];
-
-    if(eta_shear[i] < 0.) {
-        eta_shear[i] = 0.;
-        tau_shear[i] = 1.;//b_sh;
-    }
-};
-
-void ParticleSystem::getBaryonDiffusionTransportCoefficients(int i){
-    //std::cout<<" bba "<<std::endl;
-
-    //delta_VbVb[i] = 0.;
-    //tau_Vb[i] = 1.;
-
-    //std::cout<<" bbaa "<<std::endl;
-
-    //if(globals->visc_transport_coef == 1){
-    tau_Vb[i]    = globals->tauvT/t[i];//1.5/hbarc;
-    delta_VbVb[i] = tau_Vb[i];
-    sigma_b[i]  = globals->sigmaT*t[i];//2.;
-
-
-    //}
-
-    //std::cout<<" bbb "<<std::endl;
-};
-
-void ParticleSystem::getEletricDiffusionTransportCoefficients(int i){
-    sigma_e[i]  = globals->sigmaT*t[i];//2.;
-    tau_Ve[i]    = globals->tauvT/t[i];//1.5/hbarc;
-    delta_VeVe[i] = tau_Ve[i];
-}
-
-void ParticleSystem::computeSpectatorField(int i, double x0){
-
-    double Ex = 0, Ey = 0, Eeta = 0, Bx = 0, By = 0; 
-
-    for(int j = 0; j < vecSpectator.size(); j++){
-        double X    = x[1][i] - vecSpectator[j]->x,
-               Y    = x[2][i] - vecSpectator[j]->y,
-               ETA  = x[3][i] - vecSpectator[j]->y_b,
-               Z    = x0*sinh(ETA),
-               r    = sqrt(X*X + Y*Y + Z*Z);
-
-        Ex   += alpha*cosh(ETA)*X/(r * r * r);
-        Ey   += alpha*cosh(ETA)*Y/(r * r * r);
-        Eeta += alpha*Z/x0/(r * r * r);
-        Bx   += alpha*sinh(ETA)*Y/(r * r * r)/x0;
-        By   += -alpha*sinh(ETA)*X/(r * r * r)/x0;
-    }
-
-    Es[1][i] = u[0][i]*Ex - u[3][i]*By*x0*x0;
-    Es[2][i] = u[0][i]*Ey + u[3][i]*Bx*x0*x0;
-    Es[3][i] = u[0][i]*Eeta + u[1][i]*By - u[2][i]*Bx;
-
-    Bs[1][i] = u[0][i]*Bx*x0 - u[2][i]*Eeta*x0 + u[3][i]*Ey/x0*x0*x0;
-    Bs[2][i] = u[0][i]*By*x0 + u[1][i]*Eeta*x0 - u[3][i]*Ex/x0*x0*x0;
-    Bs[3][i] = - u[1][i]*Ey/x0 + u[2][i]*Ex/x0;
-
-    Bs[0][i] = (Bs[1][i]*u[1][i] + Bs[2][i]*u[2][i] + Bs[3][i]*u[3][i]*x0*x0)/u[0][i];
-    Es[0][i] = (Es[1][i]*u[1][i] + Es[2][i]*u[2][i] + Es[3][i]*u[3][i]*x0*x0)/u[0][i];
-
-    for (int mu = 0; mu <= 3; ++mu) {
-    for (int nu = 0; nu <= 3; ++nu) {
-        FFs[mu][nu][i] = Es[mu][i]*u[nu][i] - Es[nu][i]*u[mu][i];
-        GGs[mu][nu][i] = Bs[mu][i]*u[nu][i] - Bs[nu][i]*u[mu][i];
-    }
-    }
-
-
-    // Levi-Civita Terms
-    for(int ii = 0; ii < 12; ii++){
-        int mu = even[ii][0];
-        int nu = even[ii][1];
-        int alpha = even[ii][2];
-        int beta = even[ii][3];
-
-        FFs[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*Bs[beta][i]/x0;
-        GGs[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*Es[beta][i]/x0;
-
-
-        mu = odd[ii][0];
-        nu = odd[ii][1];
-        alpha = odd[ii][2];
-        beta = odd[ii][3];
-
-        FFs[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*Bs[beta][i]/x0;
-        GGs[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*Es[beta][i]/x0;
-    }
-
-
-}
-
 void ParticleSystem::updateQuantites(int i, int rk, double x0){
 
     for(int nu = 1; nu <= 3; nu++){ 
@@ -418,6 +268,153 @@ void ParticleSystem::updateQuantites(int i, int rk, double x0){
     getShearTransportCoefficients(i);
 }
 
+void ParticleSystem::computeSpectatorField(int i, double x0){
+
+    double Ex = 0, Ey = 0, Eeta = 0, Bx = 0, By = 0; 
+
+    for(int j = 0; j < vecSpectator.size(); j++){
+        double X    = x[1][i] - vecSpectator[j]->x,
+               Y    = x[2][i] - vecSpectator[j]->y,
+               ETA  = x[3][i] - vecSpectator[j]->y_b,
+               Z    = x0*sinh(ETA),
+               r    = sqrt(X*X + Y*Y + Z*Z);
+
+        Ex   += alpha*cosh(ETA)*X/(r * r * r);
+        Ey   += alpha*cosh(ETA)*Y/(r * r * r);
+        Eeta += alpha*Z/x0/(r * r * r);
+        Bx   += alpha*sinh(ETA)*Y/(r * r * r)/x0;
+        By   += -alpha*sinh(ETA)*X/(r * r * r)/x0;
+    }
+
+    Es[1][i] = u[0][i]*Ex - u[3][i]*By*x0*x0;
+    Es[2][i] = u[0][i]*Ey + u[3][i]*Bx*x0*x0;
+    Es[3][i] = u[0][i]*Eeta + u[1][i]*By - u[2][i]*Bx;
+
+    Bs[1][i] = u[0][i]*Bx*x0 - u[2][i]*Eeta*x0 + u[3][i]*Ey/x0*x0*x0;
+    Bs[2][i] = u[0][i]*By*x0 + u[1][i]*Eeta*x0 - u[3][i]*Ex/x0*x0*x0;
+    Bs[3][i] = - u[1][i]*Ey/x0 + u[2][i]*Ex/x0;
+
+    Bs[0][i] = (Bs[1][i]*u[1][i] + Bs[2][i]*u[2][i] + Bs[3][i]*u[3][i]*x0*x0)/u[0][i];
+    Es[0][i] = (Es[1][i]*u[1][i] + Es[2][i]*u[2][i] + Es[3][i]*u[3][i]*x0*x0)/u[0][i];
+
+    for (int mu = 0; mu <= 3; ++mu) {
+    for (int nu = 0; nu <= 3; ++nu) {
+        FFs[mu][nu][i] = Es[mu][i]*u[nu][i] - Es[nu][i]*u[mu][i];
+        GGs[mu][nu][i] = Bs[mu][i]*u[nu][i] - Bs[nu][i]*u[mu][i];
+    }
+    }
+
+    // Levi-Civita Terms
+    for(int ii = 0; ii < 12; ii++){
+        int mu = even[ii][0];
+        int nu = even[ii][1];
+        int alpha = even[ii][2];
+        int beta = even[ii][3];
+
+        FFs[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*Bs[beta][i]/x0;
+        GGs[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*Es[beta][i]/x0;
+
+
+        mu = odd[ii][0];
+        nu = odd[ii][1];
+        alpha = odd[ii][2];
+        beta = odd[ii][3];
+
+        FFs[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*Bs[beta][i]/x0;
+        GGs[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*Es[beta][i]/x0;
+    }
+}
+
+void ParticleSystem::getShearTransportCoefficients(int i){    
+    eta_shear[i] = 0.2*s[i];
+    tau_shear[i] = 5.*eta_shear[i]/(e[i]+p[i]);
+
+    //eta_shear[i] = 0.;
+    //tau_shear[i] = 1;
+    //tau_shear[i] = 1.;//5.*eta_shear[i]/(e[i]+p[i]);
+
+    double t_eta = 0.223/hbarc,
+           eta_s_kink  = 0.096,
+           a_low = - 0.776*hbarc,
+           a_high =  0.37*hbarc,
+           b_shear = 4.65;
+           eta_shear[i] = eta_s_kink;
+
+    eta_shear[i] += a_low*(t[i] - t_eta)*theta_(t_eta-t[i]);
+    eta_shear[i] += a_high*(t[i] - t_eta)*theta_(t[i]-t_eta);
+    eta_shear[i] *= 0.1;
+    tau_shear[i] = b_shear*eta_shear[i]/t[i];
+    eta_shear[i] *= s[i];
+
+    if(eta_shear[i] < 0.) {
+        eta_shear[i] = 0.;
+        tau_shear[i] = 1.;//b_sh;
+    }
+};
+
+void ParticleSystem::getBaryonDiffusionTransportCoefficients(int i){
+    //std::cout<<" bba "<<std::endl;
+
+    //delta_VbVb[i] = 0.;
+    //tau_Vb[i] = 1.;
+
+    //std::cout<<" bbaa "<<std::endl;
+
+    //if(globals->visc_transport_coef == 1){
+    tau_Vb[i]    = globals->tauvT/t[i];//1.5/hbarc;
+    delta_VbVb[i] = tau_Vb[i];
+    sigma_b[i]  = globals->sigmaT*t[i];//2.;
+
+
+    //}
+
+    //std::cout<<" bbb "<<std::endl;
+};
+
+void ParticleSystem::getEletricDiffusionTransportCoefficients(int i){
+    sigma_e[i]  = globals->sigmaT*t[i];//2.;
+    tau_Ve[i]    = globals->tauvT/t[i];//1.5/hbarc;
+    delta_VeVe[i] = tau_Ve[i];
+}
+
+void ParticleSystem::getBulkTransportCoefficients(int i){
+
+    //zeta[i] = 0.2*s[i];
+    //tau_bulk[i] = 5.*zeta[i]/(e[i]+p[i]);
+
+
+    //zeta[i]     = 0.2*s[i];//1.5/hbarc;
+    //tau_bulk[i] = 5.0*zeta[i]/((1./3.-cs2[i])*(1./3.-cs2[i]))/(e[i]+p[i]);
+
+    //std::cout<<" bbb "<<std::endl;
+
+
+    //// JACQUI PARAMETERIZATION
+    //if(globals->visc_transport_coef == 7){
+
+    //    zeta[i]     = (1./8./pi)*(1./3.-cs2[i])*s[i];
+    //    tau_bulk[i] = 9.*zeta[i]/(e[i]-3.*p[i]);
+    //}
+
+    //std::cout<<" bbc "<<std::endl;*/
+
+    //// JETSCAPE PARAMETERIZATION
+    //if(globals->visc_transport_coef == 3){
+       double  o_zeta      = 0.072/hbarc, 
+               //o_zeta = 0.05/hbarc,
+               t_zeta      = 0.12/hbarc,
+               zeta_s_max  = 0.133,
+               //zeta_s_max  = 0.1,
+               l_zeta      = -0.122,
+               L           = o_zeta*(1.+l_zeta*sgn(t[i]-t_zeta)),
+               b_bulk      = 1./14.55;
+        zeta[i]     = zeta_s_max*L*L/(L*L + (t[i]-t_zeta)*(t[i]-t_zeta))*s[i];
+        tau_bulk[i] = b_bulk*zeta[i]/((1./3.-cs2[i])*(1./3.-cs2[i]))/(e[i]+p[i]);
+    //}
+
+    //std::cout<<" bbd "<<std::endl;
+};
+
 void ParticleSystem::loadBulkDynamics(int i, double x0){
     F_bulk[i] = -(bulk[i] + zeta[i]/tau_bulk[i])*F_theta[i]  - bulk[i]/tau_bulk[i];
 
@@ -425,6 +422,8 @@ void ParticleSystem::loadBulkDynamics(int i, double x0){
         M_bulk[mu][i] = -(bulk[i] + zeta[i]/tau_bulk[i])*M_theta[mu][i];
     }
 }
+
+
 
 void ParticleSystem::loadShearDynamics(int i, double x0){
     for(int ij = 1; ij <= 3; ij++){
@@ -557,8 +556,7 @@ void ParticleSystem::loadElectricCharge(int i, double x0){
                 Ve[mu][i]/tau_Ve[i]
                 + delta_VeVe[i]/tau_Ve[i]*Ve[mu][i]*F_theta[i]
                 - sigma_e[i]/tau_Ve[i]*(E[mu][i]+Es[mu][i]) 
-                
-                //- sigma_e[i]/tau_Ve[i]*(B[mu][i]+Bs[mu][i]) 
+                + 5.*sigma_e[i]/tau_Ve[i]*(B[mu][i]+Bs[mu][i]) 
                 //- mu_5[i]*(B[mu][i] + Bs[mu][i])/2./pi/pi/tau_Ve[i]
                 //- mu_5[i]*(1.-mu_5[i]*n5[i]/(e[i]+p[i]))*(B[mu][i] + Bs[mu][i])*(0.1/hbarc)
             );

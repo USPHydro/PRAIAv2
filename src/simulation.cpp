@@ -184,9 +184,6 @@ void Simulation::exportData(int step){
                BdotB_s = Bs0*Bs0 - Bs1*Bs1 - Bs2*Bs2 - x0*x0*Bs3*Bs3,
                BdotB_t = (Bs0+Bf0)*(Bs0+Bf0) - (Bs1+Bf1)*(Bs1+Bf1) - (Bs2+Bf2)*(Bs2+Bf2) - x0*x0*(Bs3+Bf3)*(Bs3+Bf3);
 
-
-
-
         double aa = pi*pi*partsys->t[i]*partsys->t[i],
                b = 3.*pi*pi*partsys->vecParticle[i]->n5/Nc/Nf,
                c = 3.*pi*pi*partsys->vecParticle[i]->ne/Nc/Nf,
@@ -200,6 +197,36 @@ void Simulation::exportData(int step){
         partsys->mu_5[i] = (uu + vv) / 2.0;
         partsys->mu_e[i] = (uu - vv) / 2.0;
 
+
+        double Kn_shear_aux = 0,
+               Re_1_shear_aux = 0, 
+               Kn_bulk = partsys->tau_bulk[i]*partsys->theta[i], 
+               Re_1_bulk = fabs(partsys->bulk[i])/partsys->p[i];
+
+       for(int alpha = 0; alpha<4; alpha++){
+       for(int beta = 0; beta<4; beta++){
+       for(int gamma = 0; gamma<4; gamma++){
+       for(int delta = 0; delta<4; delta++){
+
+              Kn_shear_aux  += partsys->g_[alpha][gamma]*
+                            partsys->g_[beta][delta]*
+                            partsys->stress[alpha][beta][i]*
+                            partsys->stress[gamma][delta][i];
+
+              Re_1_shear_aux  += partsys->g_[alpha][gamma]*
+                            partsys->g_[beta][delta]*
+                            partsys->shear[alpha][beta][i]*
+                            partsys->shear[gamma][delta][i];
+
+
+       }
+       }
+       }
+       }
+       
+       double Kn_shear = partsys->tau_shear[i]*sqrt(Kn_shear_aux),
+              Re_1_shear = sqrt(Re_1_shear_aux)/partsys->p[i];
+
         outfile << x0 << " "
                 << partsys->vecParticle[i]->x[1] << " "
                 << partsys->vecParticle[i]->x[2] << " "
@@ -212,14 +239,14 @@ void Simulation::exportData(int step){
                 << partsys->t[i]*hbarc << " "
                 << partsys->vecParticle[i]-> d    << " " 
                 << partsys->vecParticle[i]-> bulk*hbarc << " "
-                << partsys->vecParticle[i]-> ne   << " " 
-                << partsys->vecParticle[i]-> Ve[1]   << " " 
-                << partsys->vecParticle[i]-> Ve[2]   << " "
-                << partsys->vecParticle[i]-> Ve[3]   << " " 
                 << partsys->vecParticle[i]-> nb   << " " 
                 << partsys->vecParticle[i]-> Vb[1]   << " " 
                 << partsys->vecParticle[i]-> Vb[2]   << " "
                 << partsys->vecParticle[i]-> Vb[3]   << " " 
+                << partsys->vecParticle[i]-> ne   << " " 
+                << partsys->vecParticle[i]-> Ve[1]   << " " 
+                << partsys->vecParticle[i]-> Ve[2]   << " "
+                << partsys->vecParticle[i]-> Ve[3]   << " " 
                 << partsys->vecParticle[i]-> shear[1][1]*hbarc << " "
                 << partsys->vecParticle[i]-> shear[2][1]*hbarc << " "
                 << partsys->vecParticle[i]-> shear[2][2]*hbarc << " "
@@ -231,7 +258,12 @@ void Simulation::exportData(int step){
                 << Ef3 << " "
                 << Bf1 << " "
                 << Bf2 << " "
-                << Bf3 << /*" "
+                << Bf3 << " "
+                << sqrt(Kn_shear_aux) << " "
+                << Kn_bulk << " "
+                << Kn_shear << " "
+                << Re_1_bulk << " "
+                << Re_1_shear << " "
                 << partsys->FF[1][0][i] << " "
                 << partsys->FF[2][0][i] << " "
                 << partsys->FF[3][0][i] << " "
@@ -255,9 +287,21 @@ void Simulation::exportData(int step){
                 << partsys->vecParticle[i]-> V5[2] << " "
                 << partsys->vecParticle[i]-> V5[3] << " "
                 << partsys->mu_e[i] << " "
-                << partsys->mu_5[i]<<*/ std::endl;
+                << partsys->mu_5[i]<< std::endl;
     }
     outfile.close(); 
+
+
+
+}
+
+
+
+Simulation::~Simulation(){
+    delete partsys;
+    //delete eos;
+    delete fo;
+}
 
 
     /*double L = 10.;
@@ -696,14 +740,3 @@ void Simulation::exportData(int step){
     }
 
     outfile3.close();*/
-
-
-}
-
-
-
-Simulation::~Simulation(){
-    delete partsys;
-    //delete eos;
-    delete fo;
-}
