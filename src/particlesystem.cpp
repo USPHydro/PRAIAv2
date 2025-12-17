@@ -1402,7 +1402,7 @@ void ParticleSystem::initializeElectromagnetism(){
 
 
 
-    exit(0); */
+    exit(0); 
 
 
 
