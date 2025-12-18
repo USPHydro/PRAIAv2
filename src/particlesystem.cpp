@@ -6,6 +6,7 @@
 #include <omp.h>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 
 ParticleSystem::ParticleSystem(
     Globals* globals_, EOS *eos_, IC* ic
@@ -713,7 +714,9 @@ void ParticleSystem::computeGradients(int i, double x0){
 
 
     if(globals->axial_density_mode >= 1){
-        _N5_[i] += -3.*Nc/(2.*pi*pi)*(
+        _N5_[i] += //-3.*Nc/(2.*pi*pi)
+                   //-g1*g1/16./pi/pi*x0*(
+                   -Nc*vecParticipant.size()/(2.*pi*pi)*(
             (E[0][i] + Es[0][i])*(B[0][i] + Bs[0][i]) -
             (E[1][i] + Es[1][i])*(B[1][i] + Bs[1][i]) - 
             (E[2][i] + Es[2][i])*(B[2][i] + Bs[2][i]) - 
@@ -1061,10 +1064,10 @@ void ParticleSystem::ConservedCharge(double x0){
     for(int i = 0; i < vecParticle.size(); i++){
         Ne_charge += vecParticle[i]->nu/vecParticle[i]->d*(vecParticle[i]->ne*vecParticle[i]->u[0] + vecParticle[i]->Ve[0])*x0;
         Nb_charge += vecParticle[i]->nu/vecParticle[i]->d*(vecParticle[i]->nb*vecParticle[i]->u[0] + vecParticle[i]->Vb[0])*x0;
-        //Ns_charge += vecParticle[i]->nu/vecParticle[i]->d*(vecParticle[i]->ns*vecParticle[i]->u[0] + vecParticle[i]->Vs[0])*x0;
+        Ns_charge += vecParticle[i]->nu/vecParticle[i]->d*(vecParticle[i]->ns*vecParticle[i]->u[0] + vecParticle[i]->Vs[0])*x0;
         Ve_charge += vecParticle[i]->nu/vecParticle[i]->d*vecParticle[i]->Ve[0]*x0;
         Vb_charge += vecParticle[i]->nu/vecParticle[i]->d*vecParticle[i]->Vb[0]*x0;
-        //Vs += vecParticle[i]->nu/vecParticle[i]->d*vecParticle[i]->Vs[0]*x0;
+        Vs_charge += vecParticle[i]->nu/vecParticle[i]->d*vecParticle[i]->Vs[0]*x0;
         S += vecParticle[i]->nu/vecParticle[i]->d*s[i]*vecParticle[i]->u[0]*x0;
         N5_charge += vecParticle[i]->nu/vecParticle[i]->d*(vecParticle[i]->n5*vecParticle[i]->u[0] + vecParticle[i]->V5[0])*x0;
         V5_charge += vecParticle[i]->nu/vecParticle[i]->d*vecParticle[i]->V5[0]*x0;
@@ -1207,25 +1210,7 @@ void ParticleSystem::initializeElectromagnetism(){
         vecParticle[i]->By = By;
 
         Je[0][i] = J0;
-
-        /*E[1][i] = u[0][i]*Ex - u[3][i]*By*x0*x0;
-        E[2][i] = u[0][i]*Ey + u[3][i]*Bx*x0*x0;
-        E[3][i] = u[0][i]*Eeta + u[1][i]*By - u[2][i]*Bx;
-
-        B[1][i] = u[0][i]*Bx*x0 - u[2][i]*Eeta*x0 + u[3][i]*Ey/x0*x0*x0;
-        B[2][i] = u[0][i]*By*x0 + u[1][i]*Eeta*x0 - u[3][i]*Ex/x0*x0*x0;
-        B[3][i] = - u[1][i]*Ey/x0 + u[2][i]*Ex/x0;
-
-        B[0][i] = (B[1][i]*u[1][i] + B[2][i]*u[2][i] + B[3][i]*u[3][i]*x0*x0)/u[0][i];
-        E[0][i] = (E[1][i]*u[1][i] + E[2][i]*u[2][i] + E[3][i]*u[3][i]*x0*x0)/u[0][i];
-
-
-        
-        vecParticle[i]->ne = Je[0][i]*u[0][i] - Je[1][i]*u[1][i] - Je[2][i]*u[2][i] - Je[3][i]*u[3][i]*x[0][i]*x[0][i];
-        for(int ii = 0; ii < 4; ii++) vecParticle[i]->Ve[ii] = Je[ii][i] - vecParticle[i]->ne*u[ii][i];*/
     }
-
-
 
     #pragma omp parallel for 
     for(int i = 0; i < vecParticle.size(); i++){
@@ -1306,12 +1291,8 @@ void ParticleSystem::initializeElectromagnetism(){
     }
     std::cout<<" Initial N charge = "<<N<<std::endl;
 
-    double factor = 1.0;//*double(protons)/double(N);
-
     #pragma omp parallel for 
     for(int i = 0; i < vecParticle.size(); i++){
-        Je[0][i] *= factor;
-
         vecParticle[i]->E[0] = E[0][i];
         vecParticle[i]->E[1] = E[1][i];
         vecParticle[i]->E[2] = E[2][i];
@@ -1372,7 +1353,10 @@ void ParticleSystem::initializeElectromagnetism(){
 
     #pragma omp parallel for 
     for(int i = 0; i < vecParticle.size(); i++){
-        vecParticle[i]->n5 = (1.23)*(1.23)/16./pi/pi*globals->initial_time*(
+
+        computeSpectatorField(0,x0);
+
+        vecParticle[i]->n5 = - g1*g1/16./pi/pi*globals->initial_time*(
             (E[0][i] + Es[0][i])*(B[0][i] + Bs[0][i]) -
             (E[1][i] + Es[1][i])*(B[1][i] + Bs[1][i]) - 
             (E[2][i] + Es[2][i])*(B[2][i] + Bs[2][i]) - 
@@ -1391,7 +1375,7 @@ void ParticleSystem::initializeElectromagnetism(){
         mu_5[i] = (uu + vv) / 2.0;
         mu_e[i] = (uu - vv) / 2.0;
 
-        for(int ii = 0; ii < 4; ii++) vecParticle[i]->V5[ii] = 3.*Nc/(2.*pi*pi)*mu_e[i]*(1.-mu_e[i]*vecParticle[i]->ne/(e[i]+p[i]))*(B[ii][i] + Bs[ii][i]) ;
+        //for(int ii = 0; ii < 4; ii++) vecParticle[i]->V5[ii] = 0;// 3.*Nc/(2.*pi*pi)*mu_e[i]*(1.-mu_e[i]*vecParticle[i]->ne/(e[i]+p[i]))*(B[ii][i] + Bs[ii][i]) ;
     }
 
     /*for(int i = 0; i < vecParticle.size(); i++){
@@ -1748,8 +1732,7 @@ void ParticleSystem::getValues(double x1, double x2, double x3, double* e, doubl
     
 };
 
-#include <cmath>
-#include <iostream>
+
 
 void ParticleSystem::inversion4x4(double (*M)[4], double (*Minv)[4]) {
     // parâmetros que você pode ajustar
@@ -1870,99 +1853,6 @@ void ParticleSystem::inversion4x4(double (*M)[4], double (*Minv)[4]) {
         std::cerr << "[inversion4x4] usado regularizador lambda = " << used_lambda << std::endl;
     }
 }
-
-
-/*void ParticleSystem::inversion4x4(double (*M)[4], double (*Minv)[4]) {
-    // Calcula o determinante da matriz M 4x4
-    double det = 
-        M[0][0] * (M[1][1] * (M[2][2] * M[3][3] - M[2][3] * M[3][2]) -
-                 M[1][2] * (M[2][1] * M[3][3] - M[2][3] * M[3][1]) +
-                 M[1][3] * (M[2][1] * M[3][2] - M[2][2] * M[3][1])) -
-        M[0][1] * (M[1][0] * (M[2][2] * M[3][3] - M[2][3] * M[3][2]) -
-                 M[1][2] * (M[2][0] * M[3][3] - M[2][3] * M[3][0]) +
-                 M[1][3] * (M[2][0] * M[3][2] - M[2][2] * M[3][0])) +
-        M[0][2] * (M[1][0] * (M[2][1] * M[3][3] - M[2][3] * M[3][1]) -
-                 M[1][1] * (M[2][0] * M[3][3] - M[2][3] * M[3][0]) +
-                 M[1][3] * (M[2][0] * M[3][1] - M[2][1] * M[3][0])) -
-        M[0][3] * (M[1][0] * (M[2][1] * M[3][2] - M[2][2] * M[3][1]) -
-                 M[1][1] * (M[2][0] * M[3][2] - M[2][2] * M[3][0]) +
-                 M[1][2] * (M[2][0] * M[3][1] - M[2][1] * M[3][0]));
-
-    if (fabs(det) < 1e-15) {  // Usando um epsilon para verificar singularidade
-        std::cout << "A matriz é singular e não possui inversa (det = " << det << ")." << std::endl;
-
-        for(int i = 0; i <= 3; i++){
-            for(int j = 0; j <= 3; j++){
-                std::cout<<M[i][j];
-                if (j == 3) std::cout<<std::endl;
-                else std::cout<<"\t";
-            }
-        }
-
-        //std::cout<<"Freeze-Out Particles: "<<fo->nf<<" from "<<partsys->vecParticle.size()<<std::endl;
-        //fo->FreezeoutExport();
-        exit(1);
-    }
-
-    double invDet = 1.0 / det;
-
-    // Calcula a matriz de cofatores (adjunta transposta) com sinais corretos
-    // Linha 0
-    Minv[0][0] = invDet * (M[1][1] * (M[2][2] * M[3][3] - M[2][3] * M[3][2]) -
-                          M[1][2] * (M[2][1] * M[3][3] - M[2][3] * M[3][1]) +
-                          M[1][3] * (M[2][1] * M[3][2] - M[2][2] * M[3][1]));
-    Minv[0][1] = -invDet * (M[0][1] * (M[2][2] * M[3][3] - M[2][3] * M[3][2]) -
-                           M[0][2] * (M[2][1] * M[3][3] - M[2][3] * M[3][1]) +
-                           M[0][3] * (M[2][1] * M[3][2] - M[2][2] * M[3][1]));
-    Minv[0][2] = invDet * (M[0][1] * (M[1][2] * M[3][3] - M[1][3] * M[3][2]) -
-                          M[0][2] * (M[1][1] * M[3][3] - M[1][3] * M[3][1]) +
-                          M[0][3] * (M[1][1] * M[3][2] - M[1][2] * M[3][1]));
-    Minv[0][3] = -invDet * (M[0][1] * (M[1][2] * M[2][3] - M[1][3] * M[2][2]) -
-                            M[0][2] * (M[1][1] * M[2][3] - M[1][3] * M[2][1]) +
-                            M[0][3] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]));
-
-    // Linha 1
-    Minv[1][0] = -invDet * (M[1][0] * (M[2][2] * M[3][3] - M[2][3] * M[3][2]) -
-                           M[1][2] * (M[2][0] * M[3][3] - M[2][3] * M[3][0]) +
-                           M[1][3] * (M[2][0] * M[3][2] - M[2][2] * M[3][0]));
-    Minv[1][1] = invDet * (M[0][0] * (M[2][2] * M[3][3] - M[2][3] * M[3][2]) -
-                         M[0][2] * (M[2][0] * M[3][3] - M[2][3] * M[3][0]) +
-                         M[0][3] * (M[2][0] * M[3][2] - M[2][2] * M[3][0]));
-    Minv[1][2] = -invDet * (M[0][0] * (M[1][2] * M[3][3] - M[1][3] * M[3][2]) -
-                            M[0][2] * (M[1][0] * M[3][3] - M[1][3] * M[3][0]) +
-                            M[0][3] * (M[1][0] * M[3][2] - M[1][2] * M[3][0]));
-    Minv[1][3] = invDet * (M[0][0] * (M[1][2] * M[2][3] - M[1][3] * M[2][2]) -
-                        M[0][2] * (M[1][0] * M[2][3] - M[1][3] * M[2][0]) +
-                        M[0][3] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]));
-
-    // Linha 2
-    Minv[2][0] = invDet * (M[1][0] * (M[2][1] * M[3][3] - M[2][3] * M[3][1]) -
-                        M[1][1] * (M[2][0] * M[3][3] - M[2][3] * M[3][0]) +
-                        M[1][3] * (M[2][0] * M[3][1] - M[2][1] * M[3][0]));
-    Minv[2][1] = -invDet * (M[0][0] * (M[2][1] * M[3][3] - M[2][3] * M[3][1]) -
-                            M[0][1] * (M[2][0] * M[3][3] - M[2][3] * M[3][0]) +
-                            M[0][3] * (M[2][0] * M[3][1] - M[2][1] * M[3][0]));
-    Minv[2][2] = invDet * (M[0][0] * (M[1][1] * M[3][3] - M[1][3] * M[3][1]) -
-                        M[0][1] * (M[1][0] * M[3][3] - M[1][3] * M[3][0]) +
-                        M[0][3] * (M[1][0] * M[3][1] - M[1][1] * M[3][0]));
-    Minv[2][3] = -invDet * (M[0][0] * (M[1][1] * M[2][3] - M[1][3] * M[2][1]) -
-                            M[0][1] * (M[1][0] * M[2][3] - M[1][3] * M[2][0]) +
-                            M[0][3] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]));
-
-    // Linha 3
-    Minv[3][0] = -invDet * (M[1][0] * (M[2][1] * M[3][2] - M[2][2] * M[3][1]) -
-                            M[1][1] * (M[2][0] * M[3][2] - M[2][2] * M[3][0]) +
-                            M[1][2] * (M[2][0] * M[3][1] - M[2][1] * M[3][0]));
-    Minv[3][1] = invDet * (M[0][0] * (M[2][1] * M[3][2] - M[2][2] * M[3][1]) -
-                        M[0][1] * (M[2][0] * M[3][2] - M[2][2] * M[3][0]) +
-                        M[0][2] * (M[2][0] * M[3][1] - M[2][1] * M[3][0]));
-    Minv[3][2] = -invDet * (M[0][0] * (M[1][1] * M[3][2] - M[1][2] * M[3][1]) -
-                            M[0][1] * (M[1][0] * M[3][2] - M[1][2] * M[3][0]) +
-                            M[0][2] * (M[1][0] * M[3][1] - M[1][1] * M[3][0]));
-    Minv[3][3] = invDet * (M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) -
-                      M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) +
-                      M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]));
-};*/
 
 double ParticleSystem::delta_ij(int i, int j){
     return (i == j) ? 1. : 0.;
