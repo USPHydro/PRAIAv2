@@ -969,6 +969,7 @@ Globals::Globals(int argc, char** argv){
               <<" electric_density_mode = " << electric_density_mode << " \n"
               <<" electric_diffusion_mode = " << electric_diffusion_mode << " \n"
               <<" electromagnetic_field_mode = " << electromagnetic_field_mode << " \n"
+              <<" spectator_field_mode = " << spectator_field_mode << " \n"
               <<" eos = " << eos << " \n"
               <<" integrator = " << integrator << " \n"
               <<" freezeout = " << freezeout << " \n"
@@ -983,6 +984,7 @@ Globals::Globals(int argc, char** argv){
               <<" y_max = " << y_max << " \n"
               <<" eta_max = " << eta_max << " \n"
               <<" tfo = " << tfo*hbarc << " \n"
+              <<" efo = " << efo*hbarc << " \n"
               <<" save_evolution_step = " << save_evolution_step  << " \n"
               <<" hx = " << hx << " \n"
               <<" hy = " << hy << " \n"
@@ -994,5 +996,46 @@ Globals::Globals(int argc, char** argv){
               <<" sigmat = " << sigmaT << " \n"
               <<" tauvt = " << tauvT << std::endl;
     std::cout<<"#######################################################################################"<<std::endl;
-    std::cout<<"#######################################################################################"<<std::endl;
+
+    std::ofstream outfile(data_path+"/config.cfg");
+
+    outfile   <<"#Selected Parameters: \n";
+    outfile   <<"hydrodynamic_mode = " << hydrodynamic_mode << " \n"
+              <<"reset_velocity = " << reset_velocity << " \n"
+              <<"bulk_viscosity_mode = " << bulk_viscosity_mode << " \n"
+              <<"shear_viscosity_mode = " << shear_viscosity_mode << " \n"
+              <<"baryon_density_mode = " << baryon_density_mode << " \n"
+              <<"baryon_diffusion_mode = " << baryon_diffusion_mode << " \n"
+              <<"electric_density_mode = " << electric_density_mode << " \n"
+              <<"electric_diffusion_mode = " << electric_diffusion_mode << " \n"
+              <<"electromagnetic_field_mode = " << electromagnetic_field_mode << " \n"
+              <<"spectator_field_mode = " << spectator_field_mode << " \n"
+              <<"eos = " << eos << " \n"
+              <<"integrator = " << integrator << " \n"
+              <<"freezeout = " << freezeout << " \n"
+              <<"save_evolution = " << save_evolution << " \n"
+              <<"initial_time = " << initial_time << " \n"
+              <<"final_time = " << final_time << " \n"
+              <<"time_step = " << time_step << " \n"
+              <<"x_min = " << x_min << " \n"
+              <<"y_min = " << y_min << " \n"
+              <<"eta_min = " << eta_min << " \n"
+              <<"x_max = " << x_max << " \n"
+              <<"y_max = " << y_max << " \n"
+              <<"eta_max = " << eta_max << " \n"
+              <<"tfo = " << tfo*hbarc << " \n"
+              <<"efo = " << efo*hbarc << " \n"
+              <<"save_evolution_step = " << save_evolution_step  << " \n"
+              <<"hx = " << hx << " \n"
+              <<"hy = " << hy << " \n"
+              <<"heta = "<< heta << " \n"
+              <<"eos_path = " << eos_path << " \n"
+              <<"ic_path = " << ic_path << " \n"
+              <<"surface_path = " << surface_path << " \n"
+              <<"data_path = "<< data_path << "\n"
+              <<"sigmat = " << sigmaT << " \n"
+              <<"tauvt = " << tauvT << std::endl;
+
+    outfile.close();
+
 }

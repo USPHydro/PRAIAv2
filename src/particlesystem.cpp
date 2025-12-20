@@ -772,7 +772,7 @@ void ParticleSystem::update(double x0, int rk){
                 vecParticle[i]->Es[nu] = Es[nu][i];
                 vecParticle[i]->Bs[nu] = Bs[nu][i];
                 vecParticle[i]->deltdx[nu] = deltdx[nu][i];
-                vecParticle[i]->deledx[nu] = deltdx[nu][i];
+                vecParticle[i]->deledx[nu] = deledx[nu][i];
             }
         }
     }
@@ -848,6 +848,7 @@ void ParticleSystem::evolve(double x0){
             vecParticle[i]->_u[nu] = vecParticle[i]->u[nu];
             vecParticle[i]->_x[nu] = vecParticle[i]->x[nu];
             vecParticle[i]->_deltdx[nu] = vecParticle[i]->deltdx[nu];
+            vecParticle[i]->_deledx[nu] = vecParticle[i]->deledx[nu];
         }
 
         vecParticle[i]->_d = vecParticle[i]->d;
