@@ -929,4 +929,5 @@ void ParticleSystem::loadDynamics(int i, double x0){
     stress[0][0][i] = stress[1][1][i] + stress[2][2][i] + stress[3][3][i]*x0*x0;
 
     deltdx[0][i] = delt_de[i]*de[i] + delt_dnb[i]*dnb[i] - v[1][i]*deltdx[1][i] - v[2][i]*deltdx[2][i] - v[3][i]*deltdx[3][i];
+    deledx[0][i] = de[i] - v[1][i]*deledx[1][i] - v[2][i]*deledx[2][i] - v[3][i]*deledx[3][i];
 }

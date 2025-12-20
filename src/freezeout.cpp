@@ -126,6 +126,7 @@ void Freezeout::getPoint(Particle *part){
             fz_x[4] = {0, 0, 0, 0}, 
             fz_u[4] = {0, 0, 0, 0}, 
             fz_deltdx[4] = {0, 0, 0, 0}, 
+            fz_deledx[4] = {0, 0, 0, 0}, 
             fz_e = 0, 
             fz_d = 0, 
             fz_ds = 0,
@@ -153,16 +154,28 @@ void Freezeout::getPoint(Particle *part){
         fz_x[ii] = FREEZEOUT(x[ii]);
         fz_u[ii] = FREEZEOUT(u[ii]);
         fz_deltdx[ii] =  FREEZEOUT(deltdx[ii]);
+        fz_deledx[ii] =  FREEZEOUT(deledx[ii]);
     }
     
     fz_e  = FREEZEOUT(e);
     fz_d  = FREEZEOUT(d);
     fz_ds = fz_d/fz_x[0]/fz_u[0];
-    fz_ucdotn = fabs(fz_u[0]*fz_deltdx[0] + fz_u[1]*fz_deltdx[1] + fz_u[2]*fz_deltdx[2] + fz_u[3]*fz_deltdx[3]);
-    
-    for(int ii = 0; ii <=3; ii++){
-        fz_dsigma_[ii] = - fz_nu/fz_ds*fz_deltdx[ii]/fz_ucdotn;            
-    }      
+
+    if(globals->freezeout == 1){
+        fz_ucdotn = fabs(fz_u[0]*fz_deltdx[0] + fz_u[1]*fz_deltdx[1] + fz_u[2]*fz_deltdx[2] + fz_u[3]*fz_deltdx[3]);
+        
+        for(int ii = 0; ii <=3; ii++){
+            fz_dsigma_[ii] = - fz_nu/fz_ds*fz_deltdx[ii]/fz_ucdotn;            
+        }   
+    }   
+
+    if(globals->freezeout == 2){
+        fz_ucdotn = fabs(fz_u[0]*fz_deledx[0] + fz_u[1]*fz_deledx[1] + fz_u[2]*fz_deledx[2] + fz_u[3]*fz_deledx[3]);
+        
+        for(int ii = 0; ii <=3; ii++){
+            fz_dsigma_[ii] = - fz_nu/fz_ds*fz_deledx[ii]/fz_ucdotn;            
+        }   
+    }   
 
     if(globals->bulk_viscosity_mode >= 1)
         fz_bulk = FREEZEOUT(bulk);

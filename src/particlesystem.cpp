@@ -212,6 +212,7 @@ void ParticleSystem::startDerivativesandGradients(){
 
         delpdx[mu] = new double[vecParticle.size()];
         deltdx[mu] = new double[vecParticle.size()];
+        deledx[mu] = new double[vecParticle.size()];
         delmu_b_t_dx[mu] = new double[vecParticle.size()];
     }
 
@@ -406,6 +407,7 @@ void ParticleSystem::cleanCache(int i, int rk){
 
         delpdx[mu][i] = 0.0;
         deltdx[mu][i] = 0.0;
+        deledx[mu][i] = 0.0;
         delmu_b_t_dx[mu][i] = 0.0;
     }
 
@@ -667,16 +669,19 @@ void ParticleSystem::computeGradients(int i, double x0){
                 deltdx[ii][i] += part_j->nu*(
                     (t[i]/d[i]/d[i] + t[j]/d[j]/d[j])*gk[ii]
                 );
+                deledx[ii][i] += part_j->nu*(
+                    (e[i]/d[i]/d[i] + e[j]/d[j]/d[j])*gk[ii]
+                );
             }
 
 
-            if(globals->eos >= 2){
+            /*if(globals->eos >= 2){
                 for(int ii = 1; ii <= 3; ii++){
                     delmu_b_t_dx[ii][i] += part_j->nu*(
                         ((mu_b[i]/t[i])/d[i]/d[i] + (mu_b[j]/t[j])/d[j]/d[j])*gk[ii]
                     );
                 }
-            }
+            }*/
 
         }
     }
@@ -690,6 +695,7 @@ void ParticleSystem::computeGradients(int i, double x0){
             d_iuj[ij][nu][i] /= d[i];
         }
         deltdx[ij][i] *= d[i];
+        deledx[ij][i] *= d[i];
         delmu_b_t_dx[ij][i] *= d[i];
     }
     
@@ -710,8 +716,6 @@ void ParticleSystem::computeGradients(int i, double x0){
             }
         }
     }
-
-
 
     if(globals->axial_density_mode >= 1){
         _N5_[i] += //-3.*Nc/(2.*pi*pi)
@@ -768,6 +772,7 @@ void ParticleSystem::update(double x0, int rk){
                 vecParticle[i]->Es[nu] = Es[nu][i];
                 vecParticle[i]->Bs[nu] = Bs[nu][i];
                 vecParticle[i]->deltdx[nu] = deltdx[nu][i];
+                vecParticle[i]->deledx[nu] = deltdx[nu][i];
             }
         }
     }
@@ -1304,6 +1309,8 @@ void ParticleSystem::initializeElectromagnetism(){
         vecParticle[i]->B[3] = B[3][i];
 
         vecParticle[i]->ne = Je[0][i]*u[0][i] - Je[1][i]*u[1][i] - Je[2][i]*u[2][i] - Je[3][i]*u[3][i]*x[0][i]*x[0][i];
+
+        if(globals->electric_diffusion_mode < 1) continue;
         for(int ii = 0; ii < 4; ii++) vecParticle[i]->Ve[ii] = Je[ii][i] - vecParticle[i]->ne*u[ii][i];
     }
 

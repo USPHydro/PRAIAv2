@@ -88,7 +88,7 @@ class ParticleSystem{
     ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     
     // gradients
-    double *deltdx[4], *delpdx[4], *delbulkdx[4], *delmu_b_t_dx[4];
+    double *deltdx[4], *deledx[4], *delpdx[4], *delbulkdx[4], *delmu_b_t_dx[4];
     double *_T_[4], *_F_[4], *_G_[4], *_Nb_, *_Ne_, *_Ns_, *_N5_, *_sigma_;
     double *d_iuj[4][4];
 

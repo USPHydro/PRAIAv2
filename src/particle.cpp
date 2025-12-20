@@ -72,6 +72,7 @@ Particle::Particle(Globals* globals){
         x[ii] = 0;
         u[ii] = 0;
         deltdx[ii] = 0;
+        deledx[ii] = 0;
         Vb[ii] = 0;
         Ve[ii] = 0;
         Vs[ii] = 0;
@@ -102,6 +103,7 @@ Particle::Particle(Globals* globals){
         _x[ii] = 0;
         _u[ii] = 0;
         _deltdx[ii] = 0;
+        _deledx[ii] = 0;
         _Vb[ii] = 0;
         _Ve[ii] = 0;
         _Vs[ii] = 0;
