@@ -127,6 +127,7 @@ class ParticleSystem{
     double N, N5_charge, V5_charge, Ne_charge, Ve_charge, Nb_charge, Vb_charge, Ns_charge, Vs_charge, E_, S;
     double one, zero;
     double Nspecific;
+    double tmax, emax;
     //double **dEa, *dEb;
 
 

@@ -75,6 +75,8 @@ void Simulation::evolve(){
                      <<" | S = "<<partsys->S  
                      <<" | E = "<<partsys->E_
                      <<" | Ns = "<<partsys->Nspecific  
+                     <<" | tmax = "<<partsys->tmax*hbarc
+                     <<" | emax = "<<partsys->emax*hbarc
                      <<" at time "<<time<<" fm and step "<<step<<std::endl;
 
               outfile<<time<<" "                        // 0 - Time
@@ -112,7 +114,9 @@ void Simulation::evolve(){
                    <<j_j<<" "                           // 32 - j_j
                    <<vorticity<<" "                     // 33 - vorticity
                    <<stress<<" "                     // 34 - vorticity2
-                   <<partsys->Nspecific<<std::endl;     // 35 - Total Specific Charge
+                   <<partsys->Nspecific<<" " // 35 - Total Specific Charge
+                   <<partsys->tmax*hbarc<<" "
+                   <<partsys->emax*hbarc<<std::endl;    
 
             if(globals->save_evolution == 1){
                 if(step % (globals->save_evolution_step) == 0){

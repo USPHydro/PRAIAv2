@@ -1025,7 +1025,7 @@ void ParticleSystem::evolve(double x0){
 
     }
     setGridsatEvolution();
-    setNu();
+    //setNu();
     update(x0+globals->time_step, 0);
 };
 
@@ -1066,8 +1066,15 @@ void ParticleSystem::ConservedCharge(double x0){
     
     }*/
 
+    tmax = 0.; emax = 0.;
+
     //#pragma omp parallel for
     for(int i = 0; i < vecParticle.size(); i++){
+
+
+        if(t[i] > tmax) tmax = t[i];
+        if(e[i] > emax) emax = e[i];
+
         Ne_charge += vecParticle[i]->nu/vecParticle[i]->d*(vecParticle[i]->ne*vecParticle[i]->u[0] + vecParticle[i]->Ve[0])*x0;
         Nb_charge += vecParticle[i]->nu/vecParticle[i]->d*(vecParticle[i]->nb*vecParticle[i]->u[0] + vecParticle[i]->Vb[0])*x0;
         Ns_charge += vecParticle[i]->nu/vecParticle[i]->d*(vecParticle[i]->ns*vecParticle[i]->u[0] + vecParticle[i]->Vs[0])*x0;
@@ -1205,8 +1212,6 @@ void ParticleSystem::initializeElectromagnetism(){
                 By   +=-alpha*sinh(ETA)*X/(r * r * r)/x0*f_dist*p*dy;
                 J0   += J0factor*kernelb(ETA, scaling)*f_dist*p*dy;
             }
-
-            
         }
 
         vecParticle[i]->Ex = Ex;
@@ -1216,6 +1221,11 @@ void ParticleSystem::initializeElectromagnetism(){
         vecParticle[i]->By = By;
 
         Je[0][i] = J0;
+
+        vecParticle[i]->ne = Je[0][i]*u[0][i] - Je[1][i]*u[1][i] - Je[2][i]*u[2][i] - Je[3][i]*u[3][i]*x[0][i]*x[0][i];
+
+        if(globals->electric_diffusion_mode < 1) continue;
+        for(int ii = 0; ii < 4; ii++) vecParticle[i]->Ve[ii] = Je[ii][i] - vecParticle[i]->ne*u[ii][i];
     }
 
     #pragma omp parallel for 
@@ -1279,16 +1289,42 @@ void ParticleSystem::initializeElectromagnetism(){
         } 
         }
 
-        E[1][i] = u[0][i]*Ex - u[3][i]*By*x0*x0;
-        E[2][i] = u[0][i]*Ey + u[3][i]*Bx*x0*x0;
-        E[3][i] = u[0][i]*Eeta + u[1][i]*By - u[2][i]*Bx;
+        FF[1][0][i] = Ex;
+        FF[2][0][i] = Ey;
+        FF[3][0][i] = Eeta;
+        FF[3][1][i] = -By;
+        FF[3][2][i] = Bx;
 
-        B[1][i] = u[0][i]*Bx*x0 - u[2][i]*Eeta*x0 + u[3][i]*Ey/x0*x0*x0;
-        B[2][i] = u[0][i]*By*x0 + u[1][i]*Eeta*x0 - u[3][i]*Ex/x0*x0*x0;
-        B[3][i] = - u[1][i]*Ey/x0 + u[2][i]*Ex/x0;
+        FF[0][1][i] = -Ex;
+        FF[0][2][i] = -Ey;
+        FF[0][3][i] = -Eeta;
+        FF[1][3][i] = By;
+        FF[2][3][i] = -Bx;
 
-        B[0][i] = (B[1][i]*u[1][i] + B[2][i]*u[2][i] + B[3][i]*u[3][i]*x0*x0)/u[0][i];
-        E[0][i] = (E[1][i]*u[1][i] + E[2][i]*u[2][i] + E[3][i]*u[3][i]*x0*x0)/u[0][i];
+
+        // Levi-Civita Terms
+        for(int ii = 0; ii < 12; ii++){
+            int mu = even[ii][0];
+            int nu = even[ii][1];
+            int alpha = even[ii][2];
+            int beta = even[ii][3];
+
+            GG[mu][nu][i] -= (1./2.)*FF[alpha][beta][i]*g_[alpha][alpha]*g_[beta][beta]/x0;
+
+            mu = odd[ii][0];
+            nu = odd[ii][1];
+            alpha = odd[ii][2];
+            beta = odd[ii][3];
+
+            GG[mu][nu][i] += (1./2.)*FF[alpha][beta][i]*g_[alpha][alpha]*g_[beta][beta]/x0;
+        }
+
+        for(int mu = 0; mu <=3; mu++){            
+        for(int nu = 0; nu <=3; nu++){
+            vecParticle[i]->E[mu] += FF[mu][nu][i]*u_[nu][i];
+            vecParticle[i]->B[mu] += GG[mu][nu][i]*u_[nu][i];
+        }
+        }
     }
 
     N = 0.;
@@ -1296,24 +1332,6 @@ void ParticleSystem::initializeElectromagnetism(){
         N += vecParticle[i]->nu/d[i]*Je[0][i]*x0;
     }
     std::cout<<" Initial N charge = "<<N<<std::endl;
-
-    #pragma omp parallel for 
-    for(int i = 0; i < vecParticle.size(); i++){
-        vecParticle[i]->E[0] = E[0][i];
-        vecParticle[i]->E[1] = E[1][i];
-        vecParticle[i]->E[2] = E[2][i];
-        vecParticle[i]->E[3] = E[3][i];
-
-        vecParticle[i]->B[0] = B[0][i];
-        vecParticle[i]->B[1] = B[1][i];
-        vecParticle[i]->B[2] = B[2][i];
-        vecParticle[i]->B[3] = B[3][i];
-
-        vecParticle[i]->ne = Je[0][i]*u[0][i] - Je[1][i]*u[1][i] - Je[2][i]*u[2][i] - Je[3][i]*u[3][i]*x[0][i]*x[0][i];
-
-        if(globals->electric_diffusion_mode < 1) continue;
-        for(int ii = 0; ii < 4; ii++) vecParticle[i]->Ve[ii] = Je[ii][i] - vecParticle[i]->ne*u[ii][i];
-    }
 
     /*#pragma omp parallel for
     for(int i = 0; i < vecParticle.size(); i++){
@@ -1331,8 +1349,8 @@ void ParticleSystem::initializeElectromagnetism(){
             int alpha = even[ii][2];
             int beta = even[ii][3];
 
-            FF[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*B[beta][i]/x0;
-            GG[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*E[beta][i]/x0;
+            FF[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*B[beta][i]/x0;
+            GG[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*E[beta][i]/x0;
 
 
             mu = odd[ii][0];
@@ -1340,8 +1358,8 @@ void ParticleSystem::initializeElectromagnetism(){
             alpha = odd[ii][2];
             beta = odd[ii][3];
 
-            FF[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*B[beta][i]/x0;
-            GG[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*E[beta][i]/x0;
+            FF[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*B[beta][i]/x0;
+            GG[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*E[beta][i]/x0;
         }
     }
 
@@ -1351,7 +1369,6 @@ void ParticleSystem::initializeElectromagnetism(){
         std::cout<<"Ez/F30"<<" = "<<vecParticle[i]->Eeta/(FF[0][3][i])<<std::endl;
         std::cout<<"-By/F31"<<" = "<<-vecParticle[i]->By/(FF[1][3][i])<<std::endl;
         std::cout<<"Bx/F32"<<" = "<<vecParticle[i]->Bx/(FF[2][3][i])<<std::endl;
-        //std::cout<<Je[0][i]<<" "<<Je[1][i]<<" "<<Je[2][i]<<" "<<Je[3][i]<<" "<<std::endl;
     }
 
     exit(0);*/
@@ -1385,16 +1402,6 @@ void ParticleSystem::initializeElectromagnetism(){
 
         //for(int ii = 0; ii < 4; ii++) vecParticle[i]->V5[ii] = 0;// 3.*Nc/(2.*pi*pi)*mu_e[i]*(1.-mu_e[i]*vecParticle[i]->ne/(e[i]+p[i]))*(B[ii][i] + Bs[ii][i]) ;
     }
-
-    /*for(int i = 0; i < vecParticle.size(); i++){
-        std::cout<<"mu_e = "<<mu_e[i]<<" mu_5 = "<<mu_5[i]<<std::endl;
-        std::cout<<"ne = "<<vecParticle[i]->ne<<" n5 = "<<vecParticle[i]->n5<<std::endl;
-        std::cout<<"v1 = "<<vecParticle[i]->B[0]<<std::endl;
-    }*/
-
-
-
-
 }
 
 int ParticleSystem::getGridx1(double x1){

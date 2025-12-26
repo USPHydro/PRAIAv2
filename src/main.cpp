@@ -71,7 +71,7 @@ int main(int argc, char** argv){
 
     std::cout<<" 1 - Loading EOS "<<std::endl;    
     EOS *eos = new EOS(globals->eos_path, globals->eos);
-    
+
     std::cout<<" 2 - Load Initial Conditions"<<std::endl;
     IC* ic = new IC(globals, eos);
     ParticleSystem* partsys;
@@ -98,7 +98,7 @@ int main(int argc, char** argv){
     double e = 0.,
            e_min = 0.01/hbarc,
            e_max = 1500./hbarc,
-           n = 10000.,
+           n = 100000.,
            de = (e_max - e_min)/(n-1.);
 
     

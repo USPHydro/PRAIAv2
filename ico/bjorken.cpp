@@ -12,7 +12,11 @@
 #define NUM_PRTC 1001
 #define ERR1 1e-6
 
-const double hbarc = 0.1973269803877310725946111142021;
+// pi
+const double pi = 3.14159265358979323846264338327950288419716939937510;
+const double hbarc = 0.1973269803877310725946111142021; // GeV·fm
+const double alpha = 0.0072973525643;
+const double mu0 = 4.*pi*alpha;
 //g++ -O3 -fopenmp -o bjorken bjorken.cpp && ./bjorken
 
 class runge_kutta{
@@ -369,7 +373,7 @@ int main(int argc, char* argv[]) {
         std::stringstream filename;
 //        filename << "initial_conditions/saida_" << std::fixed << std::setprecision(3) 
 //             << tau << ".csv";
-        filename << "initial_conditions/" //<< std::fixed << std::setprecision(3) 
+        filename << "ico_bjorken/" //<< std::fixed << std::setprecision(3) 
              << i << ".dat";
 
         std::ofstream myfile(filename.str());
@@ -398,31 +402,47 @@ int main(int argc, char* argv[]) {
                 sh_to_h p = prtc[j];
 
                 double tau = p.y.xmu[0];
+                double eta_s = p.y.xmu[3];
 
-                double taup = sqrtf(tau*tau+2.*Deltat*tau*cosh(p.y.xmu[3])+Deltat*Deltat);
-                double etap = atanh(tau*sinh(p.y.xmu[3])/(tau*cosh(p.y.xmu[3])+Deltat));//asinh(taup/tau*sinh(p.y.xmu[3]));
-                //double taupp = sqrtf(tau*tau-2.*Deltat*tau*cosh(p.y.xmu[3])+Deltat*Deltat);
-                //std::cout<<taup<<std::endl;
+                double t = tau*cosh(eta_s);
+                double z = tau*sinh(eta_s);
+                double tprime = t + Deltat;
+                double zprime = z;
 
-                dxMDdxM[0][0] = (tau+Deltat*cosh(p.y.xmu[3]))/taup;
-                dxMDdxM[0][3] = tau*Deltat*sinh(p.y.xmu[3])/taup;
-                dxMDdxM[3][0] = Deltat*sinh(p.y.xmu[3])/(taup*taup);
-                dxMDdxM[3][3] = tau*(tau+Deltat*cosh(p.y.xmu[3]))/(taup*taup);
+                double taup = sqrt(tprime*tprime - zprime*zprime);
+                double etap = atanh(zprime/tprime);
+
+                dxMDdxM[0][0] = cosh(etap - eta_s);
+                dxMDdxM[0][3] = taup*sinh(etap - eta_s);
+                dxMDdxM[3][0] = sinh(etap - eta_s)/tau;
+                dxMDdxM[3][3] = taup/tau*cosh(etap - eta_s);
                 dxMDdxM[1][1] = 1.;
                 dxMDdxM[2][2] = 1.;
 
-                E_M[1] = 0.;//1./taup;//p.y.xmu[0];
+                double u_b[4] = {1.,0,0,0};
+                double u_sb[4] = {0,0,0,0};
+
+                for(int mu=0; mu<4; mu++){
+                    for(int nu=0; nu<4; nu++){
+                        u_sb[mu] += dxMDdxM[mu][nu]*u_b[nu];
+                    }
+                }
+
+
+                E_M[1] = 0;
                 E_M[2] = 0.;//-1./taup;//p.y.xmu[0];
-                E_M[3] = 1./taup*sinh(p.y.xmu[3]);
+                E_M[3] = cosh(etap)/taup;//sinh(etap)/taup;0;//1./taup*sinh(p.y.xmu[3]);
+
+                double ne = sinh(etap)/taup/mu0;//cosh(etap)/taup/mu0;
 
                 /*if(p.y.xmu[3] > 0)
                     E_M[3] = 1./taup;//p.y.xmu[0];
                 else 
                     E_M[3] = -1./taup;//p.y.xmu[0];*/
 
-                B_M[1] = 1./taup;//p.y.xmu[0];
-                B_M[2] = -1./taup;//p.y.xmu[0];
-                B_M[3] = 0.;//1./taup*p.y.xmu[3];
+                B_M[1] = 1./taup;//1./taup;//p.y.xmu[0];
+                B_M[2] = 1./taup;//-1./taup;//p.y.xmu[0];
+                B_M[3] = 0;//1./taup;//*p.y.xmu[3];
 
                 for(int ii = 0; ii < 4; ii++){
                 for(int ij = 0; ij < 4; ij++){
@@ -434,9 +454,9 @@ int main(int argc, char* argv[]) {
                 myfile << p.y.xmu[1] << " "
                        << p.y.xmu[2] << " "
                        << p.y.xmu[3] << " "
-                       << p.y.umu[1] << " "
-                       << p.y.umu[2] << " "
-                       << p.y.umu[3] << " "
+                       << 0. << " "
+                       << 0. << " "
+                       << u_sb[3] << " "
                        << p.y.enrg   << " "
                        << p.y.bulk   << " "
                        << p.pimunu[4*1+1] << " "
@@ -445,13 +465,14 @@ int main(int argc, char* argv[]) {
                        << p.pimunu[4*1+3] << " "
                        << p.pimunu[4*2+3] << " "
                        << p.pimunu[4*3+3] << " "
-                       << 0. << " "
+                       << ne << " "
                        << E_D[1] << " "
                        << E_D[2] << " "
                        << E_D[3] << " "
                        << B_D[1] << " "
                        << B_D[2] << " "
                        << B_D[3] << std::endl;
+                       
                        
 
                 

@@ -386,9 +386,9 @@ void IC::initializeNucleons(){
     }
     spec_file.close();
     
-    std::cout<<"Protons = "<<protons<<std::endl;
-    std::cout<<"Participants = "<<participants<<std::endl;
-    std::cout<<"Spectators = "<<spectators<<std::endl;
+    std::cout<<"\t Protons = "<<protons<<std::endl;
+    std::cout<<"\t Participants = "<<participants<<std::endl;
+    std::cout<<"\t Spectators = "<<spectators<<std::endl;
 }
 
 

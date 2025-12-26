@@ -361,7 +361,7 @@ int main(int argc, char* argv[]) {
 
         std::cout << "write" << std::endl;
         std::stringstream filename;
-        filename << "initial_conditions_gubser/"
+        filename << "ico_gubser/"
              << int(i) << ".csv";
         std::ofstream myfile(filename.str());
 
@@ -402,7 +402,7 @@ int main(int argc, char* argv[]) {
 
                     double rho = asinh(-(1-tau*tau + rr*rr)/(2.*tau));
                     double theta = atan2((2.*rr),(1 + tau*tau - rr*rr));
-                    double a = 4.;// 1e-16;
+                    
 
                     double b3 = 4./(1.+2.*(tau*tau + rr*rr) + pow(tau*tau - rr*rr,2.))/tau*cos(theta);
 
@@ -420,22 +420,20 @@ int main(int argc, char* argv[]) {
                     hatg_munu[1][1] = - pow(cosh(rho),2);
                     hatg_munu[2][2] = - pow(sin(theta)*cosh(rho),2);
                     hatg_munu[3][3] = - 1.;
-
-                    hatGmunu[1][0] =  0.;//a/pow(cosh(rho),2)/sin(theta);
-                    hatGmunu[2][0] =  0.;//a/pow(cosh(rho),2)*sin(theta);//*sin(theta);
-                    hatGmunu[3][0] =  a/pow(cosh(rho),2);//a/pow(cosh(rho),2)*sin(theta);//*sin(theta);
-                    //hatGmunu[0][1] = - hatGmunu[1][0];
-                    //hatFmunu[2][3] = hatGmunu[1][0];
-                    //hatFmunu[3][2] = - hatFmunu[2][3];
+ 
+                    double a = 4.;// 1e-16;
 
                     hatFmunu[1][0] = a/pow(cosh(rho),2)*sin(theta);
                     hatFmunu[2][0] = 0;//-a/pow(cosh(rho),2)*sin(theta);
-                    hatFmunu[3][0] = 0.;//a/pow(cosh(rho),2);//*sin(theta);
-                    //hatFmunu[0][1] =  - hatFmunu[1][0];
-                    //hatGmunu[2][3] = hatFmunu[1][0];
-                    //hatGmunu[3][2] = - hatGmunu[2][3];
+                    hatFmunu[3][0] = a/pow(cosh(rho),2);//*sin(theta);
 
                     double ne = (2./tau/tau/tau)/mu0*a*cos(theta)/cosh(rho)/cosh(rho);
+            
+                    double b = 1.;
+
+                    hatGmunu[1][0] =  0;//b/pow(cosh(rho),2)/sin(theta);
+                    hatGmunu[2][0] =  0;///pow(cosh(rho)*sin(theta),2);//sin(theta);//*sin(theta);
+                    hatGmunu[3][0] =  b/pow(cosh(rho),2);//a/pow(cosh(rho),2)*sin(theta);//*sin(theta);
 
                     if(rr == 0.){
                         delxMC_delxM[1][1] = 0.;// cos(phi);
@@ -484,8 +482,8 @@ int main(int argc, char* argv[]) {
                     myfile  << p.y.xmu[1] << " "
                             << p.y.xmu[2] << " "
                             << p.y.xmu[3] << " "
-                            << p.y.umu[1] << " "
-                            << p.y.umu[2] << " "
+                            << u1 << " "
+                            << u2 << " "
                             << 0. << " "
                             << p.y.enrg   << " "
                             << 0.  << " "

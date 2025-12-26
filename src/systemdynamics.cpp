@@ -124,8 +124,8 @@ void ParticleSystem::updateQuantites(int i, int rk, double x0){
             int alpha = even[ii][2];
             int beta = even[ii][3];
 
-            FF[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*B[beta][i]/x0;
-            GG[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*E[beta][i]/x0;
+            FF[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*B[beta][i]/x0;
+            GG[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*E[beta][i]/x0;
 
 
             mu = odd[ii][0];
@@ -133,8 +133,8 @@ void ParticleSystem::updateQuantites(int i, int rk, double x0){
             alpha = odd[ii][2];
             beta = odd[ii][3];
 
-            FF[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*B[beta][i]/x0;
-            GG[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*E[beta][i]/x0;
+            FF[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*B[beta][i]/x0;
+            GG[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*E[beta][i]/x0;
         }
     }
 
@@ -203,23 +203,17 @@ void ParticleSystem::computeSpectatorField(int i, double x0){
         By   += -alpha*sinh(ETA)*X/(r * r * r)/x0;
     }
 
-    Es[1][i] = u[0][i]*Ex - u[3][i]*By*x0*x0;
-    Es[2][i] = u[0][i]*Ey + u[3][i]*Bx*x0*x0;
-    Es[3][i] = u[0][i]*Eeta + u[1][i]*By - u[2][i]*Bx;
+    FFs[1][0][i] = Ex;
+    FFs[2][0][i] = Ey;
+    FFs[3][0][i] = Eeta;
+    FFs[3][1][i] = -By;
+    FFs[3][2][i] = Bx;
 
-    Bs[1][i] = u[0][i]*Bx*x0 - u[2][i]*Eeta*x0 + u[3][i]*Ey/x0*x0*x0;
-    Bs[2][i] = u[0][i]*By*x0 + u[1][i]*Eeta*x0 - u[3][i]*Ex/x0*x0*x0;
-    Bs[3][i] = - u[1][i]*Ey/x0 + u[2][i]*Ex/x0;
-
-    Bs[0][i] = (Bs[1][i]*u[1][i] + Bs[2][i]*u[2][i] + Bs[3][i]*u[3][i]*x0*x0)/u[0][i];
-    Es[0][i] = (Es[1][i]*u[1][i] + Es[2][i]*u[2][i] + Es[3][i]*u[3][i]*x0*x0)/u[0][i];
-
-    for (int mu = 0; mu <= 3; ++mu) {
-    for (int nu = 0; nu <= 3; ++nu) {
-        FFs[mu][nu][i] = Es[mu][i]*u[nu][i] - Es[nu][i]*u[mu][i];
-        GGs[mu][nu][i] = Bs[mu][i]*u[nu][i] - Bs[nu][i]*u[mu][i];
-    }
-    }
+    FFs[0][1][i] = -Ex;
+    FFs[0][2][i] = -Ey;
+    FFs[0][3][i] = -Eeta;
+    FFs[1][3][i] = By;
+    FFs[2][3][i] = -Bx;
 
     // Levi-Civita Terms
     for(int ii = 0; ii < 12; ii++){
@@ -228,18 +222,31 @@ void ParticleSystem::computeSpectatorField(int i, double x0){
         int alpha = even[ii][2];
         int beta = even[ii][3];
 
-        FFs[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*Bs[beta][i]/x0;
-        GGs[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*Es[beta][i]/x0;
-
+        GGs[mu][nu][i] -= (1./2.)*FFs[alpha][beta][i]*g_[alpha][alpha]*g_[beta][beta]/x0;
 
         mu = odd[ii][0];
         nu = odd[ii][1];
         alpha = odd[ii][2];
         beta = odd[ii][3];
 
-        FFs[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*Bs[beta][i]/x0;
-        GGs[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*Es[beta][i]/x0;
+        GGs[mu][nu][i] += (1./2.)*FFs[alpha][beta][i]*g_[alpha][alpha]*g_[beta][beta]/x0;
     }
+
+
+    for(int mu = 0; mu <=3; mu++){
+    for(int nu = 0; nu <=3; nu++){
+        GGs[mu][nu][i] = -GGs[nu][mu][i];
+    }
+    }
+
+
+    for(int mu = 0; mu <=3; mu++){            
+    for(int nu = 0; nu <=3; nu++){
+        E[mu][i] += FFs[mu][nu][i]*u_[nu][i];
+        B[mu][i] += GGs[mu][nu][i]*u_[nu][i];
+    }
+    }
+
 }
 
 void ParticleSystem::getShearTransportCoefficients(int i){    
@@ -250,7 +257,7 @@ void ParticleSystem::getShearTransportCoefficients(int i){
     //tau_shear[i] = 1;
     //tau_shear[i] = 1.;//5.*eta_shear[i]/(e[i]+p[i]);
 
-    double t_eta = 0.223/hbarc,
+    /*double t_eta = 0.223/hbarc,
            eta_s_kink  = 0.096,
            a_low = - 0.776*hbarc,
            a_high =  0.37*hbarc,
@@ -266,7 +273,7 @@ void ParticleSystem::getShearTransportCoefficients(int i){
     if(eta_shear[i] < 0.) {
         eta_shear[i] = 0.;
         tau_shear[i] = 1.;//b_sh;
-    }
+    }*/
 };
 
 void ParticleSystem::getBaryonDiffusionTransportCoefficients(int i){
@@ -296,8 +303,8 @@ void ParticleSystem::getEletricDiffusionTransportCoefficients(int i){
 
 void ParticleSystem::getBulkTransportCoefficients(int i){
 
-    //zeta[i] = 0.2*s[i];
-    //tau_bulk[i] = 5.*zeta[i]/(e[i]+p[i]);
+    zeta[i] = 0.2*s[i];
+    tau_bulk[i] = 5.*zeta[i]/(e[i]+p[i]);
 
 
     //zeta[i]     = 0.2*s[i];//1.5/hbarc;
@@ -317,7 +324,7 @@ void ParticleSystem::getBulkTransportCoefficients(int i){
 
     //// JETSCAPE PARAMETERIZATION
     //if(globals->visc_transport_coef == 3){
-       double  o_zeta      = 0.072/hbarc, 
+       /*double  o_zeta      = 0.072/hbarc, 
                //o_zeta = 0.05/hbarc,
                t_zeta      = 0.12/hbarc,
                zeta_s_max  = 0.133,
@@ -326,7 +333,7 @@ void ParticleSystem::getBulkTransportCoefficients(int i){
                L           = o_zeta*(1.+l_zeta*sgn(t[i]-t_zeta)),
                b_bulk      = 1./14.55;
         zeta[i]     = zeta_s_max*L*L/(L*L + (t[i]-t_zeta)*(t[i]-t_zeta))*s[i];
-        tau_bulk[i] = b_bulk*zeta[i]/((1./3.-cs2[i])*(1./3.-cs2[i]))/(e[i]+p[i]);
+        tau_bulk[i] = b_bulk*zeta[i]/((1./3.-cs2[i])*(1./3.-cs2[i]))/(e[i]+p[i]);*/
     //}
 
     //std::cout<<" bbd "<<std::endl;
@@ -339,7 +346,6 @@ void ParticleSystem::loadBulkDynamics(int i, double x0){
         M_bulk[mu][i] = -(bulk[i] + zeta[i]/tau_bulk[i])*M_theta[mu][i];
     }
 }
-
 
 void ParticleSystem::loadShearDynamics(int i, double x0){
     for(int ij = 1; ij <= 3; ij++){
@@ -526,32 +532,36 @@ void ParticleSystem::loadElectromagneticDynamics(int i, double x0){
     for(int ij = 0; ij < 12; ij++){
 
         int ii;
-        int mu;// = even[ij][2];
-        int nu;// = even[ij][3];
+        int jj;// = even[ij][2];
+        int kk;// = even[ij][3];
 
         if(even[ij][0] == 0){
             ii = even[ij][1];
-            mu = even[ij][2];
-            nu = even[ij][3];
+            jj = even[ij][2];
+            kk = even[ij][3];
 
             for(int alpha = 0; alpha <= 3; alpha++){
-                M_B_F[ii][alpha][i] += g_[nu][alpha]*u_[mu][i]/x0; //   *g_[mu][mu]*g_[nu][mu]*u[mu][i]/x0;
-                M_U_F[ii][alpha][i] += g_[mu][alpha]*g_[nu][nu]*B[nu][i]/x0;   //*g_[mu][mu]*g_[nu][mu]*B[mu][i]/x0;
-                M_E_G[ii][alpha][i] -= g_[nu][alpha]*u_[mu][i]/x0; //   *g_[mu][mu]*g_[nu][mu]*u[mu][i]/x0;
-                M_U_G[ii][alpha][i] -= g_[mu][alpha]*g_[nu][nu]*E[nu][i]/x0;   //*g_[mu][mu]*g_[nu][mu]*B[mu][i]/x0;
+                M_B_F[ii][alpha][i] -= g_[kk][alpha]*u_[jj][i]/x0; 
+                M_U_F[ii][alpha][i] -= g_[jj][alpha]*g_[kk][kk]*B[kk][i]/x0; 
+                
+                
+
+                M_E_G[ii][alpha][i] += g_[kk][alpha]*u_[jj][i]/x0; 
+                M_U_G[ii][alpha][i] += g_[jj][alpha]*g_[kk][kk]*E[kk][i]/x0;   
             }
         }
 
         if(odd[ij][0] == 0){
             ii = odd[ij][1];
-            mu = odd[ij][2];
-            nu = odd[ij][3];
+            jj = odd[ij][2];
+            kk = odd[ij][3];
 
             for(int alpha = 0; alpha <= 3; alpha++){
-                M_B_F[ii][alpha][i] -= g_[nu][alpha]*u_[mu][i]/x0; //   *g_[mu][mu]*g_[nu][mu]*u[mu][i]/x0;
-                M_U_F[ii][alpha][i] -= g_[mu][alpha]*g_[nu][nu]*B[nu][i]/x0;   //*g_[mu][mu]*g_[nu][mu]*B[mu][i]/x0;
-                M_E_G[ii][alpha][i] += g_[nu][alpha]*u_[mu][i]/x0; //   *g_[mu][mu]*g_[nu][mu]*u[mu][i]/x0;
-                M_U_G[ii][alpha][i] += g_[mu][alpha]*g_[nu][nu]*E[nu][i]/x0;   //*g_[mu][mu]*g_[nu][mu]*B[mu][i]/x0;
+                M_B_F[ii][alpha][i] += g_[kk][alpha]*u_[jj][i]/x0;
+                M_U_F[ii][alpha][i] += g_[jj][alpha]*g_[kk][kk]*B[kk][i]/x0;   
+                
+                M_E_G[ii][alpha][i] -= g_[kk][alpha]*u_[jj][i]/x0; 
+                M_U_G[ii][alpha][i] -= g_[jj][alpha]*g_[kk][kk]*E[kk][i]/x0;   
             }
         }
     }
