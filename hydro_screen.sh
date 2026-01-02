@@ -5,8 +5,8 @@ export OMP_NUM_THREADS=40
 start_time=$(date +%s)
 
 #./PRAIA ./configs/ampt_em2.cfg
-#./PRAIA ./configs/gubser.cfg
-./PRAIA ./configs/bjorken.cfg
+./PRAIA ./configs/gubser.cfg
+#./PRAIA ./configs/bjorken.cfg
 
 
 end_time=$(date +%s)

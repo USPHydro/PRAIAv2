@@ -1,4 +1,3 @@
-
 #include <iostream>
 #include <string>
 #include <fstream>
@@ -291,7 +290,9 @@ void Simulation::exportData(int step){
                 << partsys->vecParticle[i]-> V5[2] << " "
                 << partsys->vecParticle[i]-> V5[3] << " "
                 << partsys->mu_e[i] << " "
-                << partsys->mu_5[i]<< std::endl;
+                << partsys->mu_5[i] << " "
+                << partsys->mu_b[i]*hbarc << " "
+                << partsys->s[i]/partsys->nb[i] <<std::endl;
     }
     outfile.close(); 
 

@@ -921,8 +921,8 @@ Globals::Globals(int argc, char** argv){
     }
 
     // other doubles
-    this->sigmaT = getDbl("sigmat");
-    this->tauvT  = getDbl("tauvt");
+    this->sigmaT = getDbl("sigmat", 1.);
+    this->tauvT  = getDbl("tauvt", 1.);
 
     // ------------------------
     // setup integrator (Runge-Kutta) arrays (keeps original logic)

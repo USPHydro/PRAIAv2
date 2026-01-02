@@ -175,7 +175,20 @@ void IC::hydrodynamic_mode1(){
     //# Lx = 28
     //# Ly = 28
     //# Leta = 12
-    //#x y eta epsilon ux uy ueta trace pitautau pitaux pitauy pitaueta pixx pixy pixeta piyy piyeta pietaeta rhob qt qx qy qeta rhoe q0e q1e q2e q3e rhos q0s q1s q2s q3s
+    /*
+    x y eta 
+    epsilon 
+    ux uy ueta 
+    trace pitautau 
+    pitaux pitauy pitaueta 
+    pixx pixy pixeta 
+    piyy piyeta 
+    pietaeta 
+    rhob qt qx qy qeta 
+    rhoe q0e q1e q2e q3e 
+    rhos q0s q1s q2s q3s
+    
+    */
     // pi00 pi01 pi02 pi03
     //      pi11 pi12 pi13
     //           pi22 pi23
@@ -209,8 +222,8 @@ void IC::hydrodynamic_mode1(){
                 >> shear11 >> shear21 >> shear31 
                 >> shear22 >> shear32 
                 >> shear33
-                >> ne >> dummy >> Ve1 >> Ve2 >> Ve3
                 >> nb >> dummy >> Vb1 >> Vb2 >> Vb3
+                >> ne >> dummy >> Ve1 >> Ve2 >> Ve3
                 >> dummy >> dummy >> dummy >> dummy >> dummy         
             )){
             std::cout<<"Invalid ICO File. Data line must be"<<std::endl;

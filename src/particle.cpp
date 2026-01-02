@@ -12,7 +12,6 @@ Particle::Particle(Globals* globals){
     de   = new double[globals->rkn + 1];
     dnb = new double[globals->rkn + 1];
     dd   = new double[globals->rkn + 1];
-    dsigma = new double[globals->rkn + 1];
     dbulk = new double[globals->rkn + 1];
 
     for(int ii = 0; ii < 4; ii++){
@@ -37,15 +36,13 @@ Particle::Particle(Globals* globals){
 
 
     for(int i = 0; i < globals->rkn+1; i++){
-
         for(int ii = 0; ii < 4; ii++){
             du[ii][i] = 0.;
             dx[ii][i] = 0.;
         }
 
         de[i]   = 0.;
-        dd[i]   = 0.;
-        dsigma[i]   = 0.;   
+        dd[i]   = 0.; 
         dnb[i] = 0.;
         dbulk[i] = 0.;
 
@@ -88,9 +85,7 @@ Particle::Particle(Globals* globals){
     }
 
 	e     = 0;
-    dds   = 0;
     d     = 0;
-    sigma = 0;
     bulk  = 0;
     nb    = 0;
     ne    = 0;
@@ -118,9 +113,7 @@ Particle::Particle(Globals* globals){
     }
 
 	_e     = 0;
-    _dds   = 0;
     _d     = 0;
-    _sigma = 0;
     _bulk  = 0;
     _nb    = 0;
     _ne    = 0;

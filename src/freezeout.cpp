@@ -79,6 +79,8 @@ void Freezeout::FreezeoutCheck(){
 
 void Freezeout::getPoint(Particle *part){
 
+    if(part->x[0] <= globals->initial_time) return;
+
     double aux = 0;
 
     double e_aux, nb_aux, 
@@ -204,7 +206,7 @@ void Freezeout::getPoint(Particle *part){
 
     if(globals->electric_diffusion_mode >= 1){  
         for(int ii = 0; ii < 4; ii++){
-            fz_Ve[ii] = FREEZEOUT(Ve[ii]);
+            fz_Ve[ii] = part->Ve[ii]; //FREEZEOUT(Ve[ii]);
         }
     }
 

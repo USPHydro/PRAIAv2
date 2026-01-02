@@ -1,4 +1,4 @@
-#ifndef GRID_
+/*#ifndef GRID_
 #define GRID_
 
 #include "particle.hpp"
@@ -17,4 +17,4 @@ class Grid{
 };
 
 
-#endif // GRID_
+#endif // GRID_*/

@@ -431,9 +431,9 @@ int main(int argc, char* argv[]) {
 
                 E_M[1] = 0;
                 E_M[2] = 0.;//-1./taup;//p.y.xmu[0];
-                E_M[3] = cosh(etap)/taup;//sinh(etap)/taup;0;//1./taup*sinh(p.y.xmu[3]);
+                E_M[3] = etap/taup;//sinh(etap)/taup;0;//1./taup*sinh(p.y.xmu[3]);
 
-                double ne = sinh(etap)/taup/mu0;//cosh(etap)/taup/mu0;
+                double ne = 1./taup/mu0;//cosh(etap)/taup/mu0;
 
                 /*if(p.y.xmu[3] > 0)
                     E_M[3] = 1./taup;//p.y.xmu[0];

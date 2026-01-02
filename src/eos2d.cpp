@@ -406,9 +406,18 @@ void EOS::getValues(double e_aux, double nb_aux,
         *cs2_aux   = (w11 * cs2[i][idx11] + w12 * cs2[i][idx12]
             + w21 * cs2[i][idx21] + w22 * cs2[i][idx22]) / (de[i] * dn[i]);
 
-        nb_aux *= nnn;
+        if(nb_aux != 0.){
 
-        if(nb_aux != 0.) *mu_b_aux = ((e_aux + *p_aux) - (*t_aux)*(*s_aux))/(nb_aux);
+            *mu_b_aux   = (w11 * u[i][idx11] + w12 * u[i][idx12]
+                + w21 * u[i][idx21] + w22 * u[i][idx22]) / (de[i] * dn[i]);
+
+
+        }
+
+        nb_aux *= nnn;
+        *mu_b_aux *= nnn;
+
+        //if(nb_aux != 0.) *mu_b_aux = ((e_aux + *p_aux) - (*t_aux)*(*s_aux))/(nb_aux);
 
         *delp_de_aux= (
             (p[i][idx21] - p[i][idx11]) * deltan2 +
