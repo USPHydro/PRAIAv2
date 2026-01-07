@@ -14,6 +14,7 @@
 
 Freezeout::Freezeout(Globals* globals_, EOS* eos_, std::vector<Particle*> vecParticle_){
     tfo = globals_->tfo;
+    efo = globals_->efo;
     fo_output = globals_->data_path+"/"+globals_->surface_path;
     eos = eos_;
     startParticle = vecParticle_[0];
@@ -185,9 +186,7 @@ void Freezeout::getPoint(Particle *part){
     if(globals->shear_viscosity_mode >= 1){
         for(int ij = 1; ij <= 3 ; ij++){
             for(int ii = ij; ii <= 3; ii++){
-
                 fz_shear[ii][ij] = FREEZEOUT(shear[ii][ij]);
-
             }
         }
     }
@@ -206,7 +205,7 @@ void Freezeout::getPoint(Particle *part){
 
     if(globals->electric_diffusion_mode >= 1){  
         for(int ii = 0; ii < 4; ii++){
-            fz_Ve[ii] = part->Ve[ii]; //FREEZEOUT(Ve[ii]);
+            fz_Ve[ii] = FREEZEOUT(Ve[ii]);
         }
     }
 
@@ -253,15 +252,20 @@ void Freezeout::getPoint(Particle *part){
     s.push_back(s_aux);
     p.push_back(p_aux);
     e.push_back(fz_e);
-    nb.push_back(fz_nb);
-    ne.push_back(fz_ne);
-
+    
     bulk.push_back(fz_bulk);
 
-    V0.push_back(fz_Ve[0]);
-    V1.push_back(fz_Ve[1]);
-    V2.push_back(fz_Ve[2]);
-    V3.push_back(fz_Ve[3]);
+    ne.push_back(fz_ne);
+    V0e.push_back(fz_Ve[0]);
+    V1e.push_back(fz_Ve[1]);
+    V2e.push_back(fz_Ve[2]);
+    V3e.push_back(fz_Ve[3]);
+
+    nb.push_back(fz_nb);
+    V0b.push_back(fz_Vb[0]);
+    V1b.push_back(fz_Vb[1]);
+    V2b.push_back(fz_Vb[2]);
+    V3b.push_back(fz_Vb[3]);
     
     E0.push_back(fz_E[0]+fz_Es[0]);
     E1.push_back(fz_E[1]+fz_Es[1]);
@@ -306,11 +310,11 @@ int Freezeout::FreezeoutExport(){
                 <<(shear32[i]*hbarc)<<" "
                 <<(shear33[i]*hbarc)<<" "
 
-                <<(ne[i])<<" "
-                <<(V0[i])<<" "
-                <<(V1[i])<<" "
-                <<(V2[i])<<" "
-                <<(V3[i])<<" "
+                <<(nb[i])<<" "
+                <<(V0b[i])<<" "
+                <<(V1b[i])<<" "
+                <<(V2b[i])<<" "
+                <<(V3b[i])<<" "
 
                 <<(E0[i])<<" "
                 <<(E1[i])<<" "

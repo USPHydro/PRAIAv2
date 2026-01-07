@@ -880,7 +880,7 @@ Globals::Globals(int argc, char** argv){
     // main params
     this->eos                = getInt("eos");
     this->integrator         = getInt("integrator", 1); // default 1 as in original comment
-    this->freezeout          = getInt("freezeout", 1);
+    this->freezeout          = getInt("freezeout", 0);
     this->save_evolution     = getInt("save_evolution");
     this->save_evolution_step= getInt("save_evolution_step");
 

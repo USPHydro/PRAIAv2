@@ -24,7 +24,9 @@ class Freezeout{
                         dsigma_0, dsigma_1, dsigma_2, dsigma_3, 
                         t, p, e, s, nb, ne, bulk,
                         shear11, shear21, shear22, shear31, shear32, shear33,
-                        V0, V1, V2, V3,
+                        V0b, V1b, V2b, V3b,
+                        V0e, V1e, V2e, V3e,
+                        V0s, V1s, V2s, V3s,
                         E0, E1, E2, E3,
                         B0, B1, B2, B3;
     Globals* globals;

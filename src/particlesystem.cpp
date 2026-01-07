@@ -496,24 +496,25 @@ void ParticleSystem::computeGradients(int i, double x0){
 
             for(int ij = 1; ij <= 3; ij++){
                 for(int mu = 0; mu <= 3; mu++){
-                    d_iuj[ij][mu][i] += vecParticle[j]->nu*(u[mu][j] - u[mu][i])*gk[ij];
+                    d_iuj[ij][mu][i] += nu[j]*(u[mu][j] - u[mu][i])*gk[ij];
                 }
             }
 
             for(int ii = 1; ii <= 3; ii++){
                 for(int ij = 1; ij <= 3; ij++){
-                    _T_[ii][i] += vecParticle[j]->nu*x0*(
+                    _T_[ii][i] += nu[j]*x0*(
                         (TT[0][ii][i]*v[ij][i] - TT[ij][ii][i])/d[i]/d[i] +
                         (TT[0][ii][j]*v[ij][j] - TT[ij][ii][j])/d[j]/d[j] 
                     )*gk[ij];
                 }
             }
 
-            for(int ii = 1; ii <= 3; ii++) dd[i] += vecParticle[j]->nu*(v[ii][i]-v[ii][j])*gk[ii];
+            for(int ii = 1; ii <= 3; ii++) 
+                dd[i] += nu[j]*(v[ii][i]-v[ii][j])*gk[ii];
 
             if(globals->baryon_density_mode >= 1){
                 for(int ii = 1; ii <= 3; ii++){ 
-                    _Nb_[i] += vecParticle[j]->nu*x0*(
+                    _Nb_[i] += nu[j]*x0*(
                         (Jb[0][i]*v[ii][i] - Jb[ii][i])/d[i]/d[i] + 
                         (Jb[0][j]*v[ii][j] - Jb[ii][j])/d[j]/d[j] 
                     )*gk[ii];
@@ -522,7 +523,7 @@ void ParticleSystem::computeGradients(int i, double x0){
 
             if(globals->electric_density_mode >= 1){
                 for(int ii = 1; ii <= 3; ii++){ 
-                    _Ne_[i] += vecParticle[j]->nu*x0*(
+                    _Ne_[i] += nu[j]*x0*(
                         (Je[0][i]*v[ii][i] - Je[ii][i])/d[i]/d[i] + 
                         (Je[0][j]*v[ii][j] - Je[ii][j])/d[j]/d[j] 
                     )*gk[ii];
@@ -532,7 +533,7 @@ void ParticleSystem::computeGradients(int i, double x0){
 
             if(globals->axial_density_mode >= 1){
                 for(int ii = 1; ii <= 3; ii++){ 
-                    _N5_[i] += vecParticle[j]->nu*x0*(
+                    _N5_[i] += nu[j]*x0*(
                         (J5[0][i]*v[ii][i] - J5[ii][i])/d[i]/d[i] + 
                         (J5[0][j]*v[ii][j] - J5[ii][j])/d[j]/d[j] 
                     )*gk[ii];
@@ -542,12 +543,12 @@ void ParticleSystem::computeGradients(int i, double x0){
             if(globals->electromagnetic_field_mode >= 1){
                 for(int ii = 1; ii <= 3; ii++){ 
                     for(int ij = 1; ij <= 3; ij++){
-                        _F_[ii][i] += vecParticle[j]->nu*x0*(
+                        _F_[ii][i] += nu[j]*x0*(
                             (FF[0][ii][i]*v[ij][i] - FF[ij][ii][i])/d[i]/d[i] +
                             (FF[0][ii][j]*v[ij][j] - FF[ij][ii][j])/d[j]/d[j] 
                         )*gk[ij];
 
-                        _G_[ii][i] += vecParticle[j]->nu*x0*(
+                        _G_[ii][i] += nu[j]*x0*(
                             (GG[0][ii][i]*v[ij][i] - GG[ij][ii][i])/d[i]/d[i] +
                             (GG[0][ii][j]*v[ij][j] - GG[ij][ii][j])/d[j]/d[j] 
                         )*gk[ij];
@@ -556,10 +557,10 @@ void ParticleSystem::computeGradients(int i, double x0){
             }
 
             for(int ii = 1; ii <= 3; ii++){
-                deltdx[ii][i] += vecParticle[j]->nu*(
+                deltdx[ii][i] += nu[j]*(
                     (t[i]/d[i]/d[i] + t[j]/d[j]/d[j])*gk[ii]
                 );
-                deledx[ii][i] += vecParticle[j]->nu*(
+                deledx[ii][i] += nu[j]*(
                     (e[i]/d[i]/d[i] + e[j]/d[j]/d[j])*gk[ii]
                 );
             }
@@ -914,8 +915,10 @@ void ParticleSystem::evolve(double x0){
         }
     }
     
+
+
     setGrids();
-    //setNu();
+    setNu();
     update(x0+globals->time_step, 0);
 };
 

@@ -97,7 +97,7 @@ int main(int argc, char** argv){
     std::ofstream outfile(globals->data_path+"/eos_0.dat");
     double e = 0.,
            e_min = 0.01/hbarc,
-           e_max = 1500./hbarc,
+           e_max = 650./hbarc,
            n = 100000.,
            de = (e_max - e_min)/(n-1.);
 
@@ -121,6 +121,7 @@ int main(int argc, char** argv){
                     &cs2_aux);
 
         outfile<<t_aux*hbarc<<" "<<e/pow(t_aux,4)<<" "<<p_aux/pow(t_aux,4)<<" "<<s_aux/pow(t_aux,3)<<" "<<cs2_aux<<std::endl;
+        //std::cout<<s_aux*t_aux/(e + p_aux - mu_b_aux*nb_aux)<<" "<<mu_b_aux*nb_aux/(e + p_aux - s_aux*t_aux)<<std::endl;
 
     }
 

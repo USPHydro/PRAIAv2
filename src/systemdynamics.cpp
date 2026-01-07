@@ -250,30 +250,32 @@ void ParticleSystem::computeSpectatorField(int i, double x0){
 }
 
 void ParticleSystem::getShearTransportCoefficients(int i){    
-    eta_shear[i] = 0.2*s[i];
-    tau_shear[i] = 5.*eta_shear[i]/(e[i]+p[i]);
 
-    //eta_shear[i] = 0.;
-    //tau_shear[i] = 1;
-    //tau_shear[i] = 1.;//5.*eta_shear[i]/(e[i]+p[i]);
+    if(globals->hydrodynamic_mode == 0){
+        eta_shear[i] = 0.2*s[i];
+        tau_shear[i] = 5.*eta_shear[i]/(e[i]+p[i]);
+    }
 
-    /*double t_eta = 0.223/hbarc,
-           eta_s_kink  = 0.096,
-           a_low = - 0.776*hbarc,
-           a_high =  0.37*hbarc,
-           b_shear = 4.65;
-           eta_shear[i] = eta_s_kink;
+    if(globals->hydrodynamic_mode == 1){
+        //eta_shear[i] = 0.12*s[i];
+        //tau_shear[i] = 5.*eta_shear[i]/(e[i]+p[i]);
+        double t_eta = 0.223/hbarc,
+            eta_s_kink  = 0.096,
+            a_low = - 0.776*hbarc,
+            a_high =  0.37*hbarc,
+            b_shear = 4.65;
+            eta_shear[i] = eta_s_kink;
 
-    eta_shear[i] += a_low*(t[i] - t_eta)*theta_(t_eta-t[i]);
-    eta_shear[i] += a_high*(t[i] - t_eta)*theta_(t[i]-t_eta);
-    eta_shear[i] *= 0.1;
-    tau_shear[i] = b_shear*eta_shear[i]/t[i];
-    eta_shear[i] *= s[i];
+        eta_shear[i] += a_low*(t[i] - t_eta)*theta_(t_eta-t[i]);
+        eta_shear[i] += a_high*(t[i] - t_eta)*theta_(t[i]-t_eta);
+        tau_shear[i] = b_shear*eta_shear[i]/t[i];
+        eta_shear[i] *= s[i];
 
-    if(eta_shear[i] < 0.) {
-        eta_shear[i] = 0.;
-        tau_shear[i] = 1.;//b_sh;
-    }*/
+        if(eta_shear[i] < 0.) {
+            eta_shear[i] = 0.;
+            tau_shear[i] = 1.;//b_sh;
+        }
+    }
 };
 
 void ParticleSystem::getBaryonDiffusionTransportCoefficients(int i){
@@ -303,40 +305,23 @@ void ParticleSystem::getEletricDiffusionTransportCoefficients(int i){
 
 void ParticleSystem::getBulkTransportCoefficients(int i){
 
-    zeta_bulk[i] = 0.2*s[i];
-    tau_bulk[i] = 5.*zeta_bulk[i]/(e[i]+p[i]);
-
-
-    //zeta_bulk[i]     = 0.2*s[i];//1.5/hbarc;
-    //tau_bulk[i] = 5.0*zeta_bulk[i]/((1./3.-cs2[i])*(1./3.-cs2[i]))/(e[i]+p[i]);
-
-    //std::cout<<" bbb "<<std::endl;
-
-
-    //// JACQUI PARAMETERIZATION
-    //if(globals->visc_transport_coef == 7){
-
-    //    zeta_bulk[i]     = (1./8./pi)*(1./3.-cs2[i])*s[i];
-    //    tau_bulk[i] = 9.*zeta_bulk[i]/(e[i]-3.*p[i]);
-    //}
-
-    //std::cout<<" bbc "<<std::endl;*/
+    if(globals->hydrodynamic_mode == 0){
+        zeta_bulk[i] = 0.2*s[i];
+        tau_bulk[i] = 5.*zeta_bulk[i]/(e[i]+p[i]);
+    }
 
     //// JETSCAPE PARAMETERIZATION
-    //if(globals->visc_transport_coef == 3){
-       /*double  o_zeta_bulk      = 0.072/hbarc, 
-               //o_zeta_bulk = 0.05/hbarc,
+    if(globals->hydrodynamic_mode == 1){
+       double  o_zeta_bulk      = 0.072/hbarc, 
                t_zeta_bulk      = 0.12/hbarc,
                zeta_bulk_s_max  = 0.133,
-               //zeta_bulk_s_max  = 0.1,
                l_zeta_bulk      = -0.122,
-               L           = o_zeta_bulk*(1.+l_zeta_bulk*sgn(t[i]-t_zeta_bulk)),
-               b_bulk      = 1./14.55;
-        zeta_bulk[i]     = zeta_bulk_s_max*L*L/(L*L + (t[i]-t_zeta_bulk)*(t[i]-t_zeta_bulk))*s[i];
-        tau_bulk[i] = b_bulk*zeta_bulk[i]/((1./3.-cs2[i])*(1./3.-cs2[i]))/(e[i]+p[i]);*/
-    //}
-
-    //std::cout<<" bbd "<<std::endl;
+               L                = o_zeta_bulk*(1.+l_zeta_bulk*sgn(t[i]-t_zeta_bulk)),
+               b_bulk           = 1./14.55;
+        zeta_bulk[i] = zeta_bulk_s_max*L*L/(L*L + (t[i]-t_zeta_bulk)*(t[i]-t_zeta_bulk))*s[i];
+        tau_bulk[i] = b_bulk*zeta_bulk[i]/((1./3.-cs2[i])*(1./3.-cs2[i]))/(e[i]+p[i]);
+        //tau_bulk[i] = b_bulk*zeta_bulk[i]/((1./3.-delp_de[i])*(1./3.-delp_de[i]))/(e[i]+p[i]);
+    }
 };
 
 void ParticleSystem::loadBulkDynamics(int i, double x0){

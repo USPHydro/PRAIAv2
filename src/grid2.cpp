@@ -53,6 +53,12 @@ Grid::Grid(int dim, double *gmin, double *gmax, double *gsize, int num_particles
     grid_start_at_particle = new int[number_of_grid_cells];
     grid_end_at_particle = new int[number_of_grid_cells];
 
+    #pragma omp parallel for
+    for(int i=0;i<number_of_grid_cells;i++){
+        grid_start_at_particle[i] = -1;
+        grid_end_at_particle[i] = -1;    
+    }
+
     // Particle Information
 
     particle_grid = new int[number_of_particles];
@@ -65,11 +71,7 @@ Grid::Grid(int dim, double *gmin, double *gmax, double *gsize, int num_particles
     for(int i = 0; i < number_of_particles; i++)
     particle_position_at_grid[i] = i;
 
-    #pragma omp parallel for
-    for(int i=0;i<number_of_grid_cells;i++){
-        grid_start_at_particle[i] = -1;
-        grid_end_at_particle[i] = -1;    
-    }
+
 };
 
 Grid::~Grid(){

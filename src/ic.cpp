@@ -282,7 +282,7 @@ void IC::hydrodynamic_mode1(){
                         part->Ve[2] = Ve2;
                         part->Ve[3] = Ve3;
                         part->Ve[0] = (
-                                        part->Ve[1]*part->u[1] 
+                                    part->Ve[1]*part->u[1] 
                                     + part->Ve[2]*part->u[2] 
                                     + part->Ve[3]*part->u[3]*part->x[0]*part->x[0]
                                     )/part->u[0];
