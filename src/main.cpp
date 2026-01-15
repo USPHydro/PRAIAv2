@@ -179,6 +179,7 @@ int main(int argc, char** argv){
     for(int i = 0; i < int(n); i++){
 
         e = e_min + de*double(i);
+        //lalala
 
         eos->getValues(e, 15., 
                     &p_aux, &s_aux, &t_aux,  &mu_b_aux,
