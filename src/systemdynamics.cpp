@@ -20,6 +20,13 @@ void ParticleSystem::updateQuantites(int i, int rk, double x0){
 
     d[i] = vecParticle[i]->d + globals->rk1[rk]*vecParticle[i]->dd[rk];
     e[i] = vecParticle[i]->e + globals->rk1[rk]*vecParticle[i]->de[rk];
+
+    if(vecParticle[i]->e <= 0 || e[i] <= 0) {
+        std::cout<<vecParticle[i]->e<<" "<<e[i]<<" "<<rk<<std::endl;
+    }
+
+    if(e[i] <= 0) e[i] = vecParticle[i]->e;
+
     nu[i] = vecParticle[i]->nu;
 
 
@@ -257,24 +264,8 @@ void ParticleSystem::getShearTransportCoefficients(int i){
     }
 
     if(globals->hydrodynamic_mode == 1){
-        //eta_shear[i] = 0.12*s[i];
-        //tau_shear[i] = 5.*eta_shear[i]/(e[i]+p[i]);
-        double t_eta = 0.223/hbarc,
-            eta_s_kink  = 0.096,
-            a_low = - 0.776*hbarc,
-            a_high =  0.37*hbarc,
-            b_shear = 4.65;
-            eta_shear[i] = eta_s_kink;
-
-        eta_shear[i] += a_low*(t[i] - t_eta)*theta_(t_eta-t[i]);
-        eta_shear[i] += a_high*(t[i] - t_eta)*theta_(t[i]-t_eta);
-        tau_shear[i] = b_shear*eta_shear[i]/t[i];
-        eta_shear[i] *= s[i];
-
-        if(eta_shear[i] < 0.) {
-            eta_shear[i] = 0.;
-            tau_shear[i] = 1.;//b_sh;
-        }
+        eta_shear[i] = 0.08*s[i];
+        tau_shear[i] = 5.*eta_shear[i]/(e[i]+p[i]);
     }
 };
 
@@ -380,19 +371,18 @@ void ParticleSystem::loadShearDynamics(int i, double x0){
 
 void ParticleSystem::loadEnergyDensityDynamics(int i, double x0){
     for(int alpha = 0; alpha <= 3; alpha ++){
-        M_e[alpha][i] -= (
-            (e[i] + p[i] + bulk[i])*M_theta[alpha][i] 
-            - g_[alpha][alpha]*shear[0][alpha][i]/u[0][i]
-        );
+        M_e[alpha][i] = -(e[i] + p[i] + bulk[i])*M_theta[alpha][i] 
+                        + g_[alpha][alpha]*shear[0][alpha][i]/u[0][i]
+        ;
     }
 
-    F_e[i] -= (e[i] + p[i] + bulk[i])*F_theta[i];  
+    F_e[i] = - (e[i] + p[i] + bulk[i])*F_theta[i];  
 
     for(int ii = 1; ii <= 3; ii ++){
         for(int nu = 0; nu <= 3; nu ++){
             F_e[i] -= g_[nu][nu]*(shear[0][nu][i]*u[ii][i]/u[0][i] - shear[ii][nu][i]) *d_iuj[ii][nu][i] ;
         }
-    } 
+    }
 
     if(globals->electromagnetic_field_mode >= 1 && globals->electric_diffusion_mode >= 1){
         for(int mu = 0; mu <= 3; mu ++) F_e[i] += - (E[mu][i] + Es[mu][i])*Ve_[mu][i];
@@ -702,8 +692,8 @@ void ParticleSystem::loadDynamics(int i, double x0){
         for(int mu = nu; mu <= 3; mu++){
             for(int alpha = 0; alpha <= 3; alpha++){
                 M_stress[mu][nu][alpha][i] =                 
-                    - (( u[mu][i]*delta_ij(nu, alpha) + u[nu][i]*delta_ij(mu, alpha))/2.
-                    + (g[mu][nu] - u[mu][i]*u[nu][i])*M_theta[alpha][i]/3.);
+                    - (u[mu][i]*delta_ij(nu, alpha) + u[nu][i]*delta_ij(mu, alpha))/2.
+                    - (g[mu][nu] - u[mu][i]*u[nu][i])*M_theta[alpha][i]/3.;
 
                 M_vorticity[mu][nu][alpha][i] = 
                     - (u[mu][i]*delta_ij(nu, alpha) - u[nu][i]*delta_ij(mu, alpha))/2.;

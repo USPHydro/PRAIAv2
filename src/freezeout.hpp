@@ -22,7 +22,7 @@ class Freezeout{
     std::vector<double> x0, x1, x2, x3, 
                         u0, u1, u2, u3, 
                         dsigma_0, dsigma_1, dsigma_2, dsigma_3, 
-                        t, p, e, s, nb, ne, bulk,
+                        t, p, e, s, nb, ne, bulk, mub,
                         shear11, shear21, shear22, shear31, shear32, shear33,
                         V0b, V1b, V2b, V3b,
                         V0e, V1e, V2e, V3e,

@@ -252,6 +252,7 @@ void Freezeout::getPoint(Particle *part){
     s.push_back(s_aux);
     p.push_back(p_aux);
     e.push_back(fz_e);
+    mub.push_back(mu_b_aux);
     
     bulk.push_back(fz_bulk);
 
@@ -299,6 +300,7 @@ int Freezeout::FreezeoutExport(){
                 <<(e[i]*hbarc)<<" "
                 <<(p[i]*hbarc)<<" "
                 <<(t[i]*hbarc)<<" "
+                
                 <<(s[i])<<" "
 
                 <<(bulk[i]*hbarc)<<" "
@@ -310,6 +312,7 @@ int Freezeout::FreezeoutExport(){
                 <<(shear32[i]*hbarc)<<" "
                 <<(shear33[i]*hbarc)<<" "
 
+                <<(mub[i]*hbarc)<<" "
                 <<(nb[i])<<" "
                 <<(V0b[i])<<" "
                 <<(V1b[i])<<" "

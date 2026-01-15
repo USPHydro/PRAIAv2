@@ -65,19 +65,18 @@ int main(int argc, char** argv){
     std::cout<<"#######################################################################################"<<std::endl;
     std::cout<<"               Franção, V;  Grassi. F; Pala, K. ; Serenone, W.; Sola, J."               <<std::endl;
     std::cout<<"#######################################################################################"<<std::endl;
-
-    //std::cout<<" 0 - Loading Parameters "<<std::endl;    
+  
     Globals *globals = new Globals(argc, argv);
 
-    std::cout<<" 1 - Loading EOS "<<std::endl;    
+    std::cout<<"- Loading EOS -"<<std::endl;    
     EOS *eos = new EOS(globals->eos_path, globals->eos);
-
-    std::cout<<" 2 - Load Initial Conditions"<<std::endl;
+    
+    std::cout<<"- Load Initial Conditions -"<<std::endl;
     IC* ic = new IC(globals, eos);
     ParticleSystem* partsys;
     Simulation* sim;
 
-    std::cout<<" 3 - Allocating Particles and Starting System "<<std::endl;
+    std::cout<<"- Allocating Particles and Starting System -"<<std::endl;
     if(globals->freezeout >= 1){
         Freezeout* fo = new Freezeout(globals, eos, ic->vecParticle);
         partsys = new ParticleSystem(globals, eos, ic, fo);
@@ -87,47 +86,59 @@ int main(int argc, char** argv){
         sim = new Simulation(globals, eos, partsys);
     }
 
-    std::cout<<" 4 - Evolving "<<std::endl;
+    std::cout<<"- Evolving -"<<std::endl;
     sim->evolve();
 
 	return 0;
 };
 
     /*
-    std::ofstream outfile(globals->data_path+"/eos_0.dat");
+    std::ofstream outfile(globals->data_path+"/eos2_0.dat");
     double e = 0.,
+           n = 0., 
            e_min = 0.01/hbarc,
            e_max = 650./hbarc,
-           n = 100000.,
-           de = (e_max - e_min)/(n-1.);
+           n_min = 0.1,
+           n_max = 2.,
+           nn = 100000.,
+           de = (e_max - e_min)/(nn-1.),
+           dn = (n_max - n_min)/(nn-1.);
 
     
-    double e_aux, nb_aux, 
+    double e_aux = 100./hbarc, nb_aux, 
         p_aux, s_aux, t_aux, mu_b_aux,
         delp_de_aux, delp_dnb_aux, 
         delt_de_aux, delt_dnb_aux,
         delmu_b_de_aux, delmu_b_dnb_aux,
         cs2_aux;
 
-    for(int i = 0; i < int(n); i++){
+    for(int i = 0; i < int(nn); i++){
 
-        e = e_min + de*double(i);
+        //e = e_min + de*double(i);
+        n = n_min + dn*double(i);
 
-        eos->getValues(e, 0, 
+        eos->getValues(e_aux, n, 
                     &p_aux, &s_aux, &t_aux,  &mu_b_aux,
                     &delp_de_aux, &delp_dnb_aux, 
                     &delt_de_aux, &delt_dnb_aux,
                     &delmu_b_de_aux, &delmu_b_dnb_aux,
                     &cs2_aux);
 
-        outfile<<t_aux*hbarc<<" "<<e/pow(t_aux,4)<<" "<<p_aux/pow(t_aux,4)<<" "<<s_aux/pow(t_aux,3)<<" "<<cs2_aux<<std::endl;
-        //std::cout<<s_aux*t_aux/(e + p_aux - mu_b_aux*nb_aux)<<" "<<mu_b_aux*nb_aux/(e + p_aux - s_aux*t_aux)<<std::endl;
+        //outfile<<t_aux*hbarc<<" "<<e/pow(t_aux,4)<<" "<<p_aux/pow(t_aux,4)<<" "<<s_aux/pow(t_aux,3)<<" "<<cs2_aux<<std::endl;
+        //std::cout<<s_aux*t_aux/(e + p_aux - mu_b_aux*nb_aux)<<" "<<mu_b_aux*nb_aux/(e + p_aux - s_aux*t_aux)<<" "<<n<<std::endl;
+        std::cout<<s_aux*t_aux/(e_aux + p_aux - mu_b_aux*n)<<" "<<mu_b_aux*n/(e_aux + p_aux - s_aux*t_aux)<<" "<<s_aux*t_aux<<" "<<(e_aux + p_aux - mu_b_aux*n)<<std::endl;
+        outfile<<t_aux*hbarc<<" "<<n/pow(t_aux,3)<<std::endl;
 
     }
 
     outfile.close();
     
-    exit(0);*/
+    exit(0);
+    */
+
+
+
+
     /*double e_aux, nb_aux, 
         p_aux, s_aux, t_aux, mu_b_aux,
         delp_de_aux, delp_dnb_aux, 

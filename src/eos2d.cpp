@@ -131,8 +131,8 @@ EOS::EOS(std::string eos_path, int d_){
 
 
 
-            de[i] = (e_max[i] - e_min[i])/double(e_n[i] -1);
-            dn[i] = (n_max[i] - n_min[i])/double(n_n[i] -1);
+            de[i] = (e_max[i] - e_min[i])/double(e_n[i]);
+            dn[i] = (n_max[i] - n_min[i])/double(n_n[i]);
 
             p[i]   = new double[e_n[i]*n_n[i]];
             t[i]   = new double[e_n[i]*n_n[i]];
@@ -353,7 +353,7 @@ void EOS::getValues(double e_aux, double nb_aux,
 
         int ii = -1;
 
-        for(int i = 0; i <= 7; i++){
+        for(int i = 0; i < 7; i++){
             if(e_aux >= e_min[i] && e_aux < e_max[i]) {
                 ii = i;
                 break;
@@ -362,7 +362,7 @@ void EOS::getValues(double e_aux, double nb_aux,
 
         if(ii == -1){
             std::cerr << "getValues: (e,n) = (" << e_aux << ", " << nb_aux << ") out of EOS range!" << std::endl;
-            if(e_aux > e_max[6]) {e_aux = e_max[6]; ii = 5;}
+            if(e_aux > e_max[6]) {e_aux = e_max[5]; ii = 5;}
             if(e_aux < e_min[0]) {e_aux = e_min[0]; ii = 0;}
         }
 
@@ -375,9 +375,8 @@ void EOS::getValues(double e_aux, double nb_aux,
         nb_aux = fabs(nb_aux);
 
         en = (int)((e_n[i]-1)*(e_aux - e_min[i])/(e_max[i] - e_min[i]));
-        nn = (nb_aux <= n_min[i]) ? 0 : 
-            (nb_aux >= n_max[i]) ? n_n[i] - 2 : 
-            (int)((n_n[i]-1)*(nb_aux - n_min[i])/(n_max[i] - n_min[i]));
+        nn = (nb_aux >= n_max[i]) ? n_n[i] - 2 : 
+             (int)((n_n[i]-1)*(nb_aux - n_min[i])/(n_max[i] - n_min[i]));
 
         deltae1 = e_aux - (e_min[i] + en * de[i]); 
         deltae2 = (e_min[i] + (en+1) * de[i]) - e_aux;
@@ -394,28 +393,30 @@ void EOS::getValues(double e_aux, double nb_aux,
         int idx21 = nn     + n_n[i] * (en + 1);
         int idx22 = nn + 1 + n_n[i] * (en + 1);
 
-        *t_aux  = (w11 * t[i][idx11] + w12 * t[i][idx12]
-            + w21 * t[i][idx21] + w22 * t[i][idx22]) / (de[i] * dn[i]);
+        *t_aux  =       (w11 * t[i][idx11] + w12 * t[i][idx12]
+                        + w21 * t[i][idx21] + w22 * t[i][idx22]) / (de[i] * dn[i]);
 
-        *s_aux   = (w11 * s[i][idx11] + w12 * s[i][idx12]
-            + w21 * s[i][idx21] + w22 * s[i][idx22]) / (de[i] * dn[i]);
+        *s_aux   =      (w11 * s[i][idx11] + w12 * s[i][idx12]
+                        + w21 * s[i][idx21] + w22 * s[i][idx22]) / (de[i] * dn[i]);
 
-        *p_aux   = (w11 * p[i][idx11] + w12 * p[i][idx12]
-            + w21 * p[i][idx21] + w22 * p[i][idx22]) / (de[i] * dn[i]);
+        *p_aux   =      (w11 * p[i][idx11] + w12 * p[i][idx12]
+                        + w21 * p[i][idx21] + w22 * p[i][idx22]) / (de[i] * dn[i]);
 
-        *cs2_aux   = (w11 * cs2[i][idx11] + w12 * cs2[i][idx12]
-            + w21 * cs2[i][idx21] + w22 * cs2[i][idx22]) / (de[i] * dn[i]);
+        *cs2_aux   =    (w11 * cs2[i][idx11] + w12 * cs2[i][idx12]
+                        + w21 * cs2[i][idx21] + w22 * cs2[i][idx22]) / (de[i] * dn[i]);
 
         if(nb_aux != 0.){
 
-            *mu_b_aux   = (w11 * u[i][idx11] + w12 * u[i][idx12]
-                + w21 * u[i][idx21] + w22 * u[i][idx22]) / (de[i] * dn[i]);
+            *mu_b_aux =     (w11 * u[i][idx11] + w12 * u[i][idx12]
+                            + w21 * u[i][idx21] + w22 * u[i][idx22]) / (de[i] * dn[i]);
+            nb_aux *= nnn;
+            *mu_b_aux *= nnn;
 
-
+        } else {
+            *mu_b_aux = 0.;
         }
 
-        nb_aux *= nnn;
-        *mu_b_aux *= nnn;
+
 
         //if(nb_aux != 0.) *mu_b_aux = ((e_aux + *p_aux) - (*t_aux)*(*s_aux))/(nb_aux);
 

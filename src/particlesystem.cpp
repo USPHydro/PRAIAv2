@@ -918,7 +918,6 @@ void ParticleSystem::evolve(double x0){
 
 
     setGrids();
-    setNu();
     update(x0+globals->time_step, 0);
 };
 
