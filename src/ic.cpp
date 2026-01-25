@@ -233,18 +233,20 @@ void IC::hydrodynamic_mode1(){
             exit(1);
         } else {
 
-            double K = 1.;
-
-            e *= K/hbarc;
-            trace *= K/hbarc;
-            shear11 *= K/hbarc;
-            shear21 *= K/hbarc;
-            shear22 *= K/hbarc;
-            shear31 *= K/hbarc;
-            shear32 *= K/hbarc;
-            shear33 *= K/hbarc;
-
             if( e >= 1.5e-1){
+
+                double K = 1.;
+
+                e *= K/hbarc;
+                trace *= K/hbarc;
+                shear11 *= K/hbarc;
+                shear21 *= K/hbarc;
+                shear22 *= K/hbarc;
+                shear31 *= K/hbarc;
+                shear32 *= K/hbarc;
+                shear33 *= K/hbarc;
+
+            
                 part->e = e;
                 part->x[0] = globals->initial_time;
                 part->x[1] = x1;

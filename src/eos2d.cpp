@@ -126,6 +126,8 @@ EOS::EOS(std::string eos_path, int d_){
                     <<" nmax= "<<n_max[i]
                     <<" nn= "<<n_n[i]<<std::endl;*/
 
+
+
             e_min[i] /= hbarc;
             e_max[i] /= hbarc;
 
@@ -348,7 +350,7 @@ void EOS::getValues(double e_aux, double nb_aux,
             (u[i][idx22] - u[i][idx21]) * deltae1
         ) / denom;*/
 
-        int en, nn;
+        /*int en, nn;
         double deltae1, deltae2, deltan1, deltan2;
 
         int ii = -1;
@@ -362,7 +364,7 @@ void EOS::getValues(double e_aux, double nb_aux,
 
         if(ii == -1){
             std::cerr << "getValues: (e,n) = (" << e_aux << ", " << nb_aux << ") out of EOS range!" << std::endl;
-            if(e_aux > e_max[6]) {e_aux = e_max[5]; ii = 5;}
+            if(e_aux > e_max[6]) {e_aux = e_max[6]; ii = 6;}
             if(e_aux < e_min[0]) {e_aux = e_min[0]; ii = 0;}
         }
 
@@ -375,7 +377,7 @@ void EOS::getValues(double e_aux, double nb_aux,
         nb_aux = fabs(nb_aux);
 
         en = (int)((e_n[i]-1)*(e_aux - e_min[i])/(e_max[i] - e_min[i]));
-        nn = (nb_aux >= n_max[i]) ? n_n[i] - 2 : 
+        nn = (nb_aux >= n_max[i]) ? n_n[i] - 1 : 
              (int)((n_n[i]-1)*(nb_aux - n_min[i])/(n_max[i] - n_min[i]));
 
         deltae1 = e_aux - (e_min[i] + en * de[i]); 
@@ -448,7 +450,147 @@ void EOS::getValues(double e_aux, double nb_aux,
         *delmu_b_dnb_aux = (
             (u[i][idx12] - u[i][idx11]) * deltae2 +
             (u[i][idx22] - u[i][idx21]) * deltae1
-        ) / (dn[i] * de[i]);
+        ) / (dn[i] * de[i]);*/
+
+        int en, nn;
+        int ii = -1;
+
+        /*--------------------------------------
+        1) Identificar bloco em energia
+        --------------------------------------*/
+        for(int i = 0; i < 7; i++){
+            if(e_aux > e_min[i] && e_aux < e_max[i]) {
+                ii = i;
+                break;
+            }
+        }
+
+        if(ii == -1){
+            std::cerr << "getValues: (e,n) = (" 
+                    << e_aux << ", " << nb_aux 
+                    << ") out of EOS range!" << std::endl;
+
+            if(e_aux > e_max[6]) { e_aux = e_max[6]; ii = 6; }
+            if(e_aux <  e_min[0]) { e_aux = e_min[0]; ii = 0; }
+        }
+
+        int i = ii;
+
+        /*--------------------------------------
+        2) Tratar sinal de nb
+        --------------------------------------*/
+        double sign_nb = (nb_aux == 0.0 ? 0.0 : std::copysign(1.0, nb_aux));
+        double nb_abs  = std::abs(nb_aux);
+
+        /*--------------------------------------
+        3) Índices do grid
+        --------------------------------------*/
+        en = (int)((e_aux  - e_min[i]) / de[i]);
+        nn = (int)((nb_abs - n_min[i]) / dn[i]);
+
+        en = std::min(std::max(en, 0), e_n[i] - 2);
+        nn = std::min(std::max(nn, 0), n_n[i] - 2);
+
+        /*--------------------------------------
+        4) Coordenadas normalizadas
+        --------------------------------------*/
+        double xe = (e_aux  - (e_min[i] + en*de[i])) / de[i];
+        double xn = (nb_abs - (n_min[i] + nn*dn[i])) / dn[i];
+
+        if(xe < 0.0) xe = 0.0;
+        else if(xe > 1.0) xe = 1.0;
+
+        if(xn < 0.0) xn = 0.0;
+        else if(xn > 1.0) xn = 1.0;
+
+
+        /*--------------------------------------
+        5) Pesos bilineares
+        --------------------------------------*/
+        double w11 = (1.0 - xe)*(1.0 - xn);
+        double w12 = (1.0 - xe)*xn;
+        double w21 = xe*(1.0 - xn);
+        double w22 = xe*xn;
+
+        /*--------------------------------------
+        6) Índices lineares
+        --------------------------------------*/
+        int idx11 = nn     + n_n[i] * en;
+        int idx12 = nn + 1 + n_n[i] * en;
+        int idx21 = nn     + n_n[i] * (en + 1);
+        int idx22 = nn + 1 + n_n[i] * (en + 1);
+
+        /*--------------------------------------
+        7) Interpolação
+        --------------------------------------*/
+        *t_aux =
+            w11*t[i][idx11] + w12*t[i][idx12]
+        + w21*t[i][idx21] + w22*t[i][idx22];
+
+        *s_aux =
+            w11*s[i][idx11] + w12*s[i][idx12]
+        + w21*s[i][idx21] + w22*s[i][idx22];
+
+        *p_aux =
+            w11*p[i][idx11] + w12*p[i][idx12]
+        + w21*p[i][idx21] + w22*p[i][idx22];
+
+        *cs2_aux =
+            w11*cs2[i][idx11] + w12*cs2[i][idx12]
+        + w21*cs2[i][idx21] + w22*cs2[i][idx22];
+
+        /*--------------------------------------
+        8) Potencial químico bariônico
+        --------------------------------------*/
+        if(nb_abs > 0.0){
+            *mu_b_aux =
+                w11*u[i][idx11] + w12*u[i][idx12]
+            + w21*u[i][idx21] + w22*u[i][idx22];
+
+            *mu_b_aux *= sign_nb;
+        } else {
+            *mu_b_aux = 0.0;
+        }
+
+        /*--------------------------------------
+        9) Derivadas CONSISTENTES
+        --------------------------------------*/
+        *delp_de_aux =
+        (
+        (1.0 - xn)*(p[i][idx21] - p[i][idx11]) +
+                xn *(p[i][idx22] - p[i][idx12])
+        ) / de[i];
+
+        *delp_dnb_aux =
+        (
+        (1.0 - xe)*(p[i][idx12] - p[i][idx11]) +
+                xe *(p[i][idx22] - p[i][idx21])
+        ) / dn[i] * sign_nb;
+
+        *delt_de_aux =
+        (
+        (1.0 - xn)*(t[i][idx21] - t[i][idx11]) +
+                xn *(t[i][idx22] - t[i][idx12])
+        ) / de[i];
+
+        *delt_dnb_aux =
+        (
+        (1.0 - xe)*(t[i][idx12] - t[i][idx11]) +
+                xe *(t[i][idx22] - t[i][idx21])
+        ) / dn[i] * sign_nb;
+
+        *delmu_b_de_aux =
+        (
+        (1.0 - xn)*(u[i][idx21] - u[i][idx11]) +
+                xn *(u[i][idx22] - u[i][idx12])
+        ) / de[i] * sign_nb;
+
+        *delmu_b_dnb_aux =
+        (
+        (1.0 - xe)*(u[i][idx12] - u[i][idx11]) +
+                xe *(u[i][idx22] - u[i][idx21])
+        ) / dn[i];
+
 
     }
 };

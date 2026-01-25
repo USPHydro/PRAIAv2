@@ -156,50 +156,31 @@ void Simulation::exportData(int step){
     std::ofstream outfile(globals->data_path+"/"+std::to_string(step)+".dat");
     
     for(int i = 0; i < partsys->vecParticle.size(); i++){
+        double Ef0 = partsys->E[0][i],
+               Ef1 = partsys->E[1][i],
+               Ef2 = partsys->E[2][i],
+               Ef3 = partsys->E[3][i],
+               Es0 = partsys->Es[0][i],
+               Es1 = partsys->Es[1][i],
+               Es2 = partsys->Es[2][i],
+               Es3 = partsys->Es[3][i];
 
-        double e = partsys->vecParticle[i]->e,
-               nb = partsys->vecParticle[i]->nb,
-               x0 = partsys->vecParticle[i]->x[0];
-
-        double Ef0 = partsys->vecParticle[i]->E[0],
-               Ef1 = partsys->vecParticle[i]->E[1],
-               Ef2 = partsys->vecParticle[i]->E[2],
-               Ef3 = partsys->vecParticle[i]->E[3],
-               Es0 = partsys->vecParticle[i]->Es[0],
-               Es1 = partsys->vecParticle[i]->Es[1],
-               Es2 = partsys->vecParticle[i]->Es[2],
-               Es3 = partsys->vecParticle[i]->Es[3];
-
-        double Bf0 = partsys->vecParticle[i]->B[0],
-               Bf1 = partsys->vecParticle[i]->B[1],
-               Bf2 = partsys->vecParticle[i]->B[2],
-               Bf3 = partsys->vecParticle[i]->B[3],
-               Bs0 = partsys->vecParticle[i]->Bs[0],
-               Bs1 = partsys->vecParticle[i]->Bs[1],
-               Bs2 = partsys->vecParticle[i]->Bs[2],
-               Bs3 = partsys->vecParticle[i]->Bs[3];
+        double Bf0 = partsys->B[0][i],
+               Bf1 = partsys->B[1][i],
+               Bf2 = partsys->B[2][i],
+               Bf3 = partsys->B[3][i],
+               Bs0 = partsys->Bs[0][i],
+               Bs1 = partsys->Bs[1][i],
+               Bs2 = partsys->Bs[2][i],
+               Bs3 = partsys->Bs[3][i];
 
 
-        double EdotE_f = Ef0*Ef0 - Ef1*Ef1 - Ef2*Ef2 - x0*x0*Ef3*Ef3,
-               EdotE_s = Es0*Es0 - Es1*Es1 - Es2*Es2 - x0*x0*Es3*Es3,
-               EdotE_t = (Es0+Ef0)*(Es0+Ef0) - (Es1+Ef1)*(Es1+Ef1) - (Es2+Ef2)*(Es2+Ef2) - x0*x0*(Es3+Ef3)*(Es3+Ef3),
-               BdotB_f = Bf0*Bf0 - Bf1*Bf1 - Bf2*Bf2 - x0*x0*Bf3*Bf3,
-               BdotB_s = Bs0*Bs0 - Bs1*Bs1 - Bs2*Bs2 - x0*x0*Bs3*Bs3,
-               BdotB_t = (Bs0+Bf0)*(Bs0+Bf0) - (Bs1+Bf1)*(Bs1+Bf1) - (Bs2+Bf2)*(Bs2+Bf2) - x0*x0*(Bs3+Bf3)*(Bs3+Bf3);
-
-        double aa = pi*pi*partsys->t[i]*partsys->t[i],
-               b = 3.*pi*pi*partsys->vecParticle[i]->n5/Nc/Nf,
-               c = 3.*pi*pi*partsys->vecParticle[i]->ne/Nc/Nf,
-               p_u = aa,
-               q_u = -(b + c),
-               uu = solveCubic(p_u, q_u),
-               p_v = aa,
-               q_v = -(b - c),
-               vv = solveCubic(p_v, q_v);
-
-        partsys->mu_5[i] = (uu + vv) / 2.0;
-        partsys->mu_e[i] = (uu - vv) / 2.0;
-
+        double EdotE_f = Ef0*Ef0 - Ef1*Ef1 - Ef2*Ef2 - partsys->x[0][i]*partsys->x[0][i]*Ef3*Ef3,
+               EdotE_s = Es0*Es0 - Es1*Es1 - Es2*Es2 - partsys->x[0][i]*partsys->x[0][i]*Es3*Es3,
+               EdotE_t = (Es0+Ef0)*(Es0+Ef0) - (Es1+Ef1)*(Es1+Ef1) - (Es2+Ef2)*(Es2+Ef2) - partsys->x[0][i]*partsys->x[0][i]*(Es3+Ef3)*(Es3+Ef3),
+               BdotB_f = Bf0*Bf0 - Bf1*Bf1 - Bf2*Bf2 - partsys->x[0][i]*partsys->x[0][i]*Bf3*Bf3,
+               BdotB_s = Bs0*Bs0 - Bs1*Bs1 - Bs2*Bs2 - partsys->x[0][i]*partsys->x[0][i]*Bs3*Bs3,
+               BdotB_t = (Bs0+Bf0)*(Bs0+Bf0) - (Bs1+Bf1)*(Bs1+Bf1) - (Bs2+Bf2)*(Bs2+Bf2) - partsys->x[0][i]*partsys->x[0][i]*(Bs3+Bf3)*(Bs3+Bf3);
 
         double Kn_shear_aux = 0,
                Re_1_shear_aux = 0, 
@@ -220,8 +201,6 @@ void Simulation::exportData(int step){
                             partsys->g_[beta][delta]*
                             partsys->shear[alpha][beta][i]*
                             partsys->shear[gamma][delta][i];
-
-
        }
        }
        }
@@ -230,34 +209,34 @@ void Simulation::exportData(int step){
        double Kn_shear = partsys->tau_shear[i]*sqrt(Kn_shear_aux),
               Re_1_shear = sqrt(Re_1_shear_aux)/partsys->p[i];
 
-        outfile << x0 << " "
-                << partsys->vecParticle[i]->x[1] << " "
-                << partsys->vecParticle[i]->x[2] << " "
-                << partsys->vecParticle[i]->x[3] << " "
-                << partsys->vecParticle[i]->u[1] << " "
-                << partsys->vecParticle[i]->u[2] << " "
-                << partsys->vecParticle[i]->u[3] << " "
+        outfile << partsys->x[0][i] << " "
+                << partsys->x[1][i] << " "
+                << partsys->x[2][i] << " "
+                << partsys->x[3][i] << " "
+                << partsys->u[1][i] << " "
+                << partsys->u[2][i] << " "
+                << partsys->u[3][i] << " "
                 << partsys->e[i]*hbarc << " " 
                 << partsys->p[i]*hbarc << " " 
                 << partsys->t[i]*hbarc << " "
-                << partsys->vecParticle[i]-> d    << " " 
-                << partsys->vecParticle[i]-> bulk*hbarc << " "
-                << partsys->vecParticle[i]-> nb   << " " 
-                << partsys->vecParticle[i]-> Vb[1]   << " " 
-                << partsys->vecParticle[i]-> Vb[2]   << " "
-                << partsys->vecParticle[i]-> Vb[3]   << " " 
-                << partsys->vecParticle[i]-> ne   << " " 
-                << partsys->vecParticle[i]-> Ve[1]   << " " 
-                << partsys->vecParticle[i]-> Ve[2]   << " "
-                << partsys->vecParticle[i]-> Ve[3]   << " " 
-                << partsys->vecParticle[i]-> shear[1][1]*hbarc << " "
-                << partsys->vecParticle[i]-> shear[2][1]*hbarc << " "
-                << partsys->vecParticle[i]-> shear[2][2]*hbarc << " "
-                << partsys->vecParticle[i]-> shear[3][1]*hbarc << " "
-                << partsys->vecParticle[i]-> shear[3][2]*hbarc << " "
-                << partsys->vecParticle[i]-> shear[3][3]*hbarc << " "
-                << Ef1  << " "
-                << Ef2  << " "
+                << partsys->d[i]    << " " 
+                << partsys->bulk[i]*hbarc << " "
+                << partsys->nb[i]   << " " 
+                << partsys->Vb[1][i]   << " " 
+                << partsys->Vb[2][i]   << " "
+                << partsys->Vb[3][i]   << " " 
+                << partsys->ne[i]   << " " 
+                << partsys->Ve[1][i]   << " " 
+                << partsys->Ve[2][i]   << " "
+                << partsys->Ve[3][i]   << " " 
+                << partsys->shear[1][1][i]*hbarc << " "
+                << partsys->shear[2][1][i]*hbarc << " "
+                << partsys->shear[2][2][i]*hbarc << " "
+                << partsys->shear[3][1][i]*hbarc << " "
+                << partsys->shear[3][2][i]*hbarc << " "
+                << partsys->shear[3][3][i]*hbarc << " "
+                << Ef1 << " "
+                << Ef2 << " "
                 << Ef3 << " "
                 << Bf1 << " "
                 << Bf2 << " "
@@ -285,10 +264,10 @@ void Simulation::exportData(int step){
                 << BdotB_f<<" "
                 << BdotB_s<<" "
                 << BdotB_t<<" "
-                << partsys->vecParticle[i]-> n5 << " "
-                << partsys->vecParticle[i]-> V5[1] << " "
-                << partsys->vecParticle[i]-> V5[2] << " "
-                << partsys->vecParticle[i]-> V5[3] << " "
+                << partsys->n5[i] << " "
+                << partsys->V5[1][i] << " "
+                << partsys->V5[2][i] << " "
+                << partsys->V5[3][i] << " "
                 << partsys->mu_e[i] << " "
                 << partsys->mu_5[i] << " "
                 << partsys->mu_b[i]*hbarc << " "

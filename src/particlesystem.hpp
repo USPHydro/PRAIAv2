@@ -204,6 +204,7 @@ class ParticleSystem{
 
     void startDerivativesandGradients();
     void updateQuantites(int, int, double);
+    void loadingDynamics(int, int, double);
     void computeGradients(int, double);
     void cleanCache(int, int);
     void update(double, int);

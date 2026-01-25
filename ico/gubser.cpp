@@ -9,7 +9,7 @@
 #define PI       acos(-1.)
 #define RK_ORDER 2
 #define NUM_SPCE 2001
-#define NUM_PRTC 321
+#define NUM_PRTC 201
 
 // pi
 const double pi = 3.14159265358979323846264338327950288419716939937510;
@@ -288,7 +288,7 @@ int main(int argc, char* argv[]) {
     double dx0t   = 6./(NUM_SPCE-1.);
     double q      = 1.;
     double zetas  = .000;
-    double etas   = .000;
+    double etas   = .200;
     double b      = .0;
     double qa[3]  = {0.,0.,0.};
     double pab[5] = {.0,.0,.0,.0,.0};

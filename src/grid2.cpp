@@ -91,7 +91,7 @@ Grid::~Grid(){
 };
 
 int Grid::getGridIndex(int dim, double position){
-    if (position > grid_min[dim] && position < grid_max[dim]){
+    if (position >= grid_min[dim] && position <= grid_max[dim]){
         int igrid = int((position - grid_min[dim]) / grid_size[dim]);
         igrid = std::min(std::max(igrid, 0), ngrid[dim]-1);
         return igrid;

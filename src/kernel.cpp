@@ -55,8 +55,8 @@ double grad_kernelb(double x, double h){												// Função que calcular a d
 // kernel esférico
 double kernel(double x, double y, double z, double hx) {
 
-    double h = hx;//(hx + hy + hz)/3.0;
-    double r = std::sqrt(x*x + y*y + z*z);
+    double h = hx;
+    double r = sqrt(x*x + y*y + z*z);
 
     double q = r/h;
     double sigma = 1.0 / M_PI; // normalização 3D
@@ -99,7 +99,7 @@ static double dW_dr(double r, double h){
 double grad_kernel1(double x, double y, double z, double hx){
     double h = hx;//(hx + hy + hz)/3.0;
     double r = std::sqrt(x*x + y*y + z*z);
-    if(r == 0.0) return 0.0;
+    if(r < 1e-12) return 0.0;
 
     double d = dW_dr(r, h);
     return d * x/r;
@@ -108,7 +108,7 @@ double grad_kernel1(double x, double y, double z, double hx){
 double grad_kernel2(double x, double y, double z, double hx){
     double h = hx;//(hx + hy + hz)/3.0;
     double r = std::sqrt(x*x + y*y + z*z);
-    if(r == 0.0) return 0.0;
+    if(r < 1e-12) return 0.0;
 
     double d = dW_dr(r, h);
     return d * y/r;
@@ -117,7 +117,7 @@ double grad_kernel2(double x, double y, double z, double hx){
 double grad_kernel3(double x, double y, double z, double hx){
     double h = hx;//(hx + hy + hz)/3.0;
     double r = std::sqrt(x*x + y*y + z*z);
-    if(r == 0.0) return 0.0;
+    if(r < 1e-12) return 0.0;
 
     double d = dW_dr(r, h);
     return d * z/r;

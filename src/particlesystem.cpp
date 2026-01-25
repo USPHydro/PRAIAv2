@@ -51,7 +51,7 @@ ParticleSystem::ParticleSystem(
     
     double gmin[3] = {globals->x_min, globals->y_min, globals->eta_min};
     double gmax[3] = {globals->x_max, globals->y_max, globals->eta_max};
-    double gsize[3] = {2*globals->hx, 2.*globals->hx, 2.*globals->hx};
+    double gsize[3] = {2.*globals->hx, 2.*globals->hx, 2.*globals->hx};
 
     grid = new Grid(3, gmin, gmax, gsize, vecParticle.size());
     setGrids();
@@ -632,8 +632,18 @@ void ParticleSystem::update(double x0, int rk){
 
     #pragma omp parallel for 
     for(int i = 0; i < vecParticle.size(); i++){
-        updateQuantites(i, rk, x0);
+        loadingDynamics(i, rk, x0);
     }
+
+    #pragma omp parallel for 
+    for(int i = 0; i < vecParticle.size(); i++){
+        d[i] = getD(x[1][i], x[2][i], x[3][i]);
+    }
+
+    //#pragma omp parallel for 
+    //for(int i = 0; i < vecParticle.size(); i++){
+    //    updateQuantites(i, rk, x0);
+    //}
     
     if(globals->spectator_field_mode == 1){
         #pragma omp parallel for 
@@ -658,7 +668,7 @@ void ParticleSystem::update(double x0, int rk){
 
         #pragma omp parallel for 
         for(int i = 0; i < vecParticle.size(); i++){
-            //vecParticle[i]->nu = nu[i];
+            vecParticle[i]->d = d[i];
             for(int nu = 0; nu <= 3; nu++){
                 vecParticle[i]->Es[nu] = Es[nu][i];
                 vecParticle[i]->Bs[nu] = Bs[nu][i];
@@ -801,7 +811,7 @@ void ParticleSystem::evolve(double x0){
                 vecParticle[i]->x[j] += vecParticle[i]->dx[j][rk]*globals->rk2[rk-1];
             }
             vecParticle[i]->e += vecParticle[i]->de[rk]*globals->rk2[rk-1];
-            vecParticle[i]->d += vecParticle[i]->dd[rk]*globals->rk2[rk-1];
+            //vecParticle[i]->d += vecParticle[i]->dd[rk]*globals->rk2[rk-1];
         }
 
         vecParticle[i]->x[0] += globals->time_step;
@@ -901,7 +911,8 @@ void ParticleSystem::evolve(double x0){
             std::cout<<"DEU RUIM e = "<<vecParticle[i]->e<<std::endl;
             std::cout<<"x1 = "<<vecParticle[i]->_x[1]<<" x2 = "<<vecParticle[i]->_x[2]<<" x3 = "<<vecParticle[i]->_x[3]<<std::endl;
             std::cout<<"u1 = "<<vecParticle[i]->_u[1]<<" u2 = "<<vecParticle[i]->_u[2]<<" u3 = "<<vecParticle[i]->_u[3]<<std::endl;
-            vecParticle[i]->e = 1e-4;
+            std::cout<<"freezeout = "<<vecParticle[i]->fo<<std::endl;
+            vecParticle[i]->e = 1.5e-1;
             for(int mu = 0; mu < 3; mu++){
             for(int nu = 0; nu < 3; nu++){
                 vecParticle[i]->shear[mu][nu] = 0;
@@ -915,8 +926,6 @@ void ParticleSystem::evolve(double x0){
         }
     }
     
-
-
     setGrids();
     update(x0+globals->time_step, 0);
 };
@@ -1000,9 +1009,9 @@ double ParticleSystem::getD(double x1, double x2, double x3){
                 jj++){
 
             int j = grid->particle_position_at_grid[jj];
-            double 	r1 = x1 - vecParticle[j]->x[1],
-                    r2 = x2 - vecParticle[j]->x[2],
-                    r3 = x3 - vecParticle[j]->x[3];
+            double 	r1 = x1 - x[1][j],
+                    r2 = x2 - x[2][j],
+                    r3 = x3 - x[3][j];
             d += vecParticle[j]->nu*kernel(r1, r2, r3, globals->hx);
         }	
     }
@@ -1014,7 +1023,7 @@ double ParticleSystem::getD(double x1, double x2, double x3){
 void ParticleSystem::setNu(){
     #pragma omp parallel for 
     for(int i = 0; i < vecParticle.size(); i++){
-        double sum1 = 0;
+        /*double sum1 = 0;
 
         for(int l = grid->grid[i][0] - 1; l <= grid->grid[i][0] + 1; l++){
         for(int m = grid->grid[i][1] - 1; m <= grid->grid[i][1] + 1; m++){
@@ -1036,8 +1045,39 @@ void ParticleSystem::setNu(){
             }	
         }
         } 
+        }*/
+        vecParticle[i]->nu = 1;//vecParticle[i]->d/sum1;
+    }
+
+    #pragma omp parallel for 
+    for(int i = 0; i < vecParticle.size(); i++){
+        double d = 0.;
+        int igrid = grid->getGridIndex(0, vecParticle[i]->x[1]);
+        int jgrid = grid->getGridIndex(1, vecParticle[i]->x[2]);
+        int kgrid = grid->getGridIndex(2, vecParticle[i]->x[3]);
+
+        for(int l = igrid - 1; l <= igrid + 1; l++){
+        for(int m = jgrid - 1; m <= jgrid + 1; m++){
+        for(int n = kgrid - 1; n <= kgrid + 1; n++){ 
+
+            int i_grid = l + m*grid->ngrid[0] + n*grid->ngrid[0]*grid->ngrid[1];
+
+            if(grid->grid_start_at_particle[i_grid] == -1) continue;
+
+            for(int jj = grid->grid_start_at_particle[i_grid]; 
+                    jj <= grid->grid_end_at_particle[i_grid]; 
+                    jj++){
+
+                int j = grid->particle_position_at_grid[jj];
+                double 	r1 = vecParticle[i]->x[1] - vecParticle[j]->x[1],
+                        r2 = vecParticle[i]->x[2] - vecParticle[j]->x[2],
+                        r3 = vecParticle[i]->x[3] - vecParticle[j]->x[3];
+                d += vecParticle[j]->nu*kernel(r1, r2, r3, globals->hx);
+            }	
         }
-        vecParticle[i]->nu = vecParticle[i]->d/sum1;
+        }
+        }
+        vecParticle[i]->d = d;
     }
 }
 

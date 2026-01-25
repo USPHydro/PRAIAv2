@@ -70,7 +70,7 @@ int main(int argc, char** argv){
 
     std::cout<<"- Loading EOS -"<<std::endl;    
     EOS *eos = new EOS(globals->eos_path, globals->eos);
-    
+
     std::cout<<"- Load Initial Conditions -"<<std::endl;
     IC* ic = new IC(globals, eos);
     ParticleSystem* partsys;
@@ -163,8 +163,8 @@ int main(int argc, char** argv){
     std::ofstream outfile(globals->data_path+"/eos_0.dat");
     
     double e = 0.,
-           e_min = 0.1,
-           e_max = 2200.,
+           e_min = 0.1/hbarc,
+           e_max = 650./hbarc,
            n = 10000.,
            de = (e_max - e_min)/(n-1.);
 
