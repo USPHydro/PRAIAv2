@@ -9,7 +9,7 @@
 #define PI       acos(-1.)
 #define RK_ORDER 2
 #define NUM_SPCE 20001
-#define NUM_PRTC 1001
+#define NUM_PRTC 10001
 #define ERR1 1e-6
 
 // pi
@@ -321,7 +321,7 @@ int main(int argc, char* argv[]) {
     float intervalo = .1;//gera a cada .25 tau
     float eta_0  = -6.0;// eta minimo
     float eta_f  = +6.0;// eta maximo acho q n tem bo mudar aqui
-    float Deltat = 0.01;//Delta t do bjorken (.0 pra bjorken msm), uso .1 ou 1. pra desloc
+    float Deltat = 0.00;//Delta t do bjorken (.0 pra bjorken msm), uso .1 ou 1. pra desloc
     float zetas  = 0.2;//zeta bulk acho q n funciona
     float b      = .0;//ignora
     float Vba[3] = {0.,0.,00.};//V^a_ b usa apenas em 3

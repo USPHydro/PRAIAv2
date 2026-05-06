@@ -92,6 +92,49 @@ int main(int argc, char** argv){
 	return 0;
 };
 
+
+  /*std::ofstream outfile(globals->data_path+"/eos3_0.dat");
+    double e = 0.,
+           n = 0., 
+           e_min = 0/hbarc,
+           e_max = 650./hbarc,//650./hbarc,//0.8/hbarc,//
+           n_min = 0.1,
+           n_max = 11.,
+           nn = 1000000.,
+           de = (e_max - e_min)/(nn-1.),
+           dn = (n_max - n_min)/(nn-1.);
+
+    
+    double e_aux = 40./hbarc, nb_aux = 2., 
+        p_aux, s_aux, t_aux, mu_b_aux,
+        delp_de_aux, delp_dnb_aux, 
+        delt_de_aux, delt_dnb_aux,
+        delmu_b_de_aux, delmu_b_dnb_aux,
+        cs2_aux;
+
+    for(int i = 0; i < int(nn); i++){
+
+        e = e_min + de*double(i);
+        //n = n_min + dn*double(i);
+
+        eos->getValues(e, nb_aux, 
+                    &p_aux, &s_aux, &t_aux,  &mu_b_aux,
+                    &delp_de_aux, &delp_dnb_aux, 
+                    &delt_de_aux, &delt_dnb_aux,
+                    &delmu_b_de_aux, &delmu_b_dnb_aux,
+                    &cs2_aux);
+
+        //outfile<<t_aux*hbarc<<" "<<e/pow(t_aux,4)<<" "<<p_aux/pow(t_aux,4)<<" "<<s_aux/pow(t_aux,3)<<" "<<cs2_aux<<std::endl;
+        //std::cout<<s_aux*t_aux/(e + p_aux - mu_b_aux*nb_aux)<<" "<<mu_b_aux*nb_aux/(e + p_aux - s_aux*t_aux)<<" "<<n<<std::endl;
+        //std::cout<<s_aux*t_aux/(e_aux + p_aux - mu_b_aux*n)<<" "<<mu_b_aux*n/(e_aux + p_aux - s_aux*t_aux)<<" "<<s_aux*t_aux<<" "<<(e_aux + p_aux - mu_b_aux*n)<<std::endl;
+        //outfile<<t_aux*hbarc<<" "<<n/pow(t_aux,3)<<std::endl;
+        outfile<<t_aux*hbarc<<" "<<mu_b_aux*hbarc<<" "<<e/pow(t_aux,4)<<" "<<p_aux/pow(t_aux,4)<<" "<<s_aux/pow(t_aux,3)<<" "<<delp_dnb_aux<<" "<<delp_de_aux<<std::endl;
+    }
+
+    outfile.close();
+    
+    exit(0);*/
+
     /*
     std::ofstream outfile(globals->data_path+"/eos2_0.dat");
     double e = 0.,
@@ -160,12 +203,12 @@ int main(int argc, char** argv){
 
     /*
 
-    std::ofstream outfile(globals->data_path+"/eos_0.dat");
-    
+        std::ofstream outfile(globals->data_path+"/eos_0.dat");
+
     double e = 0.,
-           e_min = 0.1/hbarc,
+           e_min = 0.01/hbarc,
            e_max = 650./hbarc,
-           n = 10000.,
+           n = 100000.,
            de = (e_max - e_min)/(n-1.);
 
     
@@ -181,18 +224,20 @@ int main(int argc, char** argv){
         e = e_min + de*double(i);
         //lalala
 
-        eos->getValues(e, 15., 
+        eos->getValues(e, 0., 
                     &p_aux, &s_aux, &t_aux,  &mu_b_aux,
                     &delp_de_aux, &delp_dnb_aux, 
                     &delt_de_aux, &delt_dnb_aux,
                     &delmu_b_de_aux, &delmu_b_dnb_aux,
                     &cs2_aux);
 
-        outfile<<t_aux*hbarc<<" "<<e/pow(t_aux,4)<<" "<<p_aux/pow(t_aux,4)<<" "<<s_aux/pow(t_aux,3)<<" "<<cs2_aux<<std::endl;
-
+        //outfile<<t_aux*hbarc<<" "<<e/pow(t_aux,4)<<" "<<p_aux/pow(t_aux,4)<<" "<<s_aux/pow(t_aux,3)<<" "<<cs2_aux<<std::endl;
+        outfile<<t_aux*hbarc<<" "<<e*hbarc<<" "<<p_aux*hbarc<<" "<<s_aux<<" "<<cs2_aux<<std::endl;
 
     }
 
     outfile.close();
 
-    exit(0);*/
+    exit(0);
+    
+    */

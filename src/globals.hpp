@@ -70,6 +70,10 @@ class Globals{
     double sigmaT = 0.2,
            tauvT = 0.2; 
 
+    double sigmaB = 0.2;
+
+    double K = 1.;
+
     std::string eos_path = "eos.dat", 
                 ic_path = "ic.dat", 
                 surface_path = "surf.dat",

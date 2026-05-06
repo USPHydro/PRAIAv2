@@ -1,6 +1,7 @@
 #include "particlesystem.hpp"
 #include "kernel.hpp"
 #include <iostream>
+#include <algorithm> 
 
 void ParticleSystem::loadingDynamics(int i, int rk, double x0){
     for(int nu = 1; nu <= 3; nu++){ 
@@ -22,11 +23,37 @@ void ParticleSystem::loadingDynamics(int i, int rk, double x0){
 
     e[i] = vecParticle[i]->e + globals->rk1[rk]*vecParticle[i]->de[rk];
 
-    if(vecParticle[i]->e <= 0 || e[i] <= 0) {
+    /*if(vecParticle[i]->e <= 0 || e[i] <= 0) {
         std::cout<<vecParticle[i]->e<<" "<<e[i]<<" "<<rk<<std::endl;
-    }
+    }*/
 
-    if(e[i] <= 0) e[i] = vecParticle[i]->e;
+    //if(e[i] <= 0) e[i] = vecParticle[i]->e;
+
+    if (e[i] <= 0.0 || !std::isfinite(e[i])) {
+        #pragma omp critical
+        {
+            std::cout
+                << "\n[WARNING]"
+                << " i=" << i
+                << "\t rk=" << rk
+                << "\t e_old=" << vecParticle[i]->e
+                << "\t de=" << globals->rk1[rk] * vecParticle[i]->de[rk]
+                << "\t e_new=" << e[i]
+                << "\t bulk_old=" << vecParticle[i]->bulk
+                << "\t dbulk=" << globals->rk1[rk] * vecParticle[i]->dbulk[rk]
+                << "\t bulk_new=" << bulk[i]
+                << "\t u=("
+                << u[1][i] << ", "
+                << u[2][i] << ", "
+                << u[3][i] << ")"
+                << "\t x=("
+                << x[1][i] << ", "
+                << x[2][i] << ", "
+                << x[3][i] << ")"
+                << std::endl;
+        }
+        e[i] = vecParticle[i]->e; // Revert to old energy if new energy is non-physical
+    }
 
     
 
@@ -459,18 +486,10 @@ void ParticleSystem::computeSpectatorField(int i, double x0){
         GGs[mu][nu][i] += (1./2.)*FFs[alpha][beta][i]*g_[alpha][alpha]*g_[beta][beta]/x0;
     }
 
-
-    for(int mu = 0; mu <=3; mu++){
-    for(int nu = 0; nu <=3; nu++){
-        GGs[mu][nu][i] = -GGs[nu][mu][i];
-    }
-    }
-
-
     for(int mu = 0; mu <=3; mu++){            
     for(int nu = 0; nu <=3; nu++){
-        E[mu][i] += FFs[mu][nu][i]*u_[nu][i];
-        B[mu][i] += GGs[mu][nu][i]*u_[nu][i];
+        Es[mu][i] += FFs[mu][nu][i]*u_[nu][i];
+        Bs[mu][i] += GGs[mu][nu][i]*u_[nu][i];
     }
     }
 
@@ -484,35 +503,23 @@ void ParticleSystem::getShearTransportCoefficients(int i){
     }
 
     if(globals->hydrodynamic_mode == 1){
-        eta_shear[i] = 0.12*s[i];
-        tau_shear[i] = 5.*eta_shear[i]/(e[i]+p[i]);
+        eta_shear[i] = 0.08*(e[i]+p[i])/t[i];//s[i];//
+        tau_shear[i] = std::max(5.*eta_shear[i]/(e[i]+p[i]),0.005);
+    
+        /*double t_eta = 0.223/hbarc,
+            eta_s_kink  = 0.096,
+            a_low = - 0.776*hbarc,
+            a_high =  0.37*hbarc,
+            b_shear = 4.65;
+            eta_shear[i] = eta_s_kink;
+
+        eta_shear[i] += a_low*(t[i] - t_eta)*theta_(t_eta-t[i]);
+        eta_shear[i] += a_high*(t[i] - t_eta)*theta_(t[i]-t_eta);
+        //eta_shear[i] *= 0.1;
+        tau_shear[i] = std::max(b_shear*eta_shear[i]/t[i],0.005);
+        eta_shear[i] *= s[i];//(e[i]+p[i])/t[i];//s[i];//*/
     }
 };
-
-void ParticleSystem::getBaryonDiffusionTransportCoefficients(int i){
-    //std::cout<<" bba "<<std::endl;
-
-    //delta_VbVb[i] = 0.;
-    //tau_Vb[i] = 1.;
-
-    //std::cout<<" bbaa "<<std::endl;
-
-    //if(globals->visc_transport_coef == 1){
-    tau_Vb[i]    = globals->tauvT/t[i];//1.5/hbarc;
-    delta_VbVb[i] = tau_Vb[i];
-    sigma_b[i]  = globals->sigmaT*t[i];//2.;
-
-
-    //}
-
-    //std::cout<<" bbb "<<std::endl;
-};
-
-void ParticleSystem::getEletricDiffusionTransportCoefficients(int i){
-    sigma_e[i]  = globals->sigmaT*t[i];
-    tau_Ve[i]    = globals->tauvT/t[i];
-    delta_VeVe[i] = tau_Ve[i];
-}
 
 void ParticleSystem::getBulkTransportCoefficients(int i){
 
@@ -523,17 +530,37 @@ void ParticleSystem::getBulkTransportCoefficients(int i){
 
     //// JETSCAPE PARAMETERIZATION
     if(globals->hydrodynamic_mode == 1){
-       double  o_zeta_bulk      = 0.072/hbarc, 
-               t_zeta_bulk      = 0.12/hbarc,
-               zeta_bulk_s_max  = 0.133,
-               l_zeta_bulk      = -0.122,
-               L                = o_zeta_bulk*(1.+l_zeta_bulk*sgn(t[i]-t_zeta_bulk)),
-               b_bulk           = 1./14.55;
-        zeta_bulk[i] = zeta_bulk_s_max*L*L/(L*L + (t[i]-t_zeta_bulk)*(t[i]-t_zeta_bulk))*s[i];
-        tau_bulk[i] = b_bulk*zeta_bulk[i]/((1./3.-cs2[i])*(1./3.-cs2[i]))/(e[i]+p[i]);
-        //tau_bulk[i] = b_bulk*zeta_bulk[i]/((1./3.-delp_de[i])*(1./3.-delp_de[i]))/(e[i]+p[i]);
+
+        double t_trans = 0.15/hbarc,
+               t_scale = 0.01/hbarc,
+               x = t[i]/t_trans,
+               y = t_trans/t_scale,
+               pp = 2.,
+               A = 8.*pi/15.,
+               ff = 5.,
+               /*ff = 1./2.*(
+                (1. + pow(x,pp)) +
+                (1. - pow(x,pp))*tanh(y*(x-1))
+               ),*/
+               causal_cs2 = cs2[i] > 1. ? 1. : cs2[i],
+               zeta_over_s = A*ff*pow(1./3. - causal_cs2 , pp);
+
+        zeta_bulk[i] = zeta_over_s*(e[i]+p[i])/t[i];//*s[i];//
+        tau_bulk[i] = std::max(zeta_bulk[i]/(e[i] + p[i])/pow(1./3. - causal_cs2 ,pp)/15.,globals->time_step);
     }
 };
+
+void ParticleSystem::getBaryonDiffusionTransportCoefficients(int i){
+    tau_Vb[i]    = globals->tauvT/t[i];//1.5/hbarc;
+    delta_VbVb[i] = tau_Vb[i];
+    sigma_b[i]  = globals->sigmaT*t[i];//2.;
+};
+
+void ParticleSystem::getEletricDiffusionTransportCoefficients(int i){
+    sigma_e[i]  = globals->sigmaT*t[i];
+    tau_Ve[i]    = globals->tauvT/t[i];
+    delta_VeVe[i] = tau_Ve[i];
+}
 
 void ParticleSystem::loadBulkDynamics(int i, double x0){
     F_bulk[i] = -(bulk[i] + zeta_bulk[i]/tau_bulk[i])*F_theta[i]  - bulk[i]/tau_bulk[i];
@@ -582,7 +609,6 @@ void ParticleSystem::loadShearDynamics(int i, double x0){
         for(int ij = 1; ij <= 3; ij ++) F_shear[ii][0][i] += - F_shear[ii][ij][i]*u_[ij][i]/u_[0][i];
         F_shear[0][ii][i] = F_shear[ii][0][i];
     }
-
 
     // 0 component
     for(int mu = 0; mu <= 3; mu ++) M_shear[0][0][mu][i] = M_shear[1][1][mu][i] + M_shear[2][2][mu][i] + M_shear[3][3][mu][i]*x0*x0;
@@ -665,10 +691,15 @@ void ParticleSystem::loadElectricCharge(int i, double x0){
                 M_Ve[mu][alpha][i] = -(u[mu][i]*Ve_[alpha][i] + delta_VeVe[i]/tau_Ve[i]*Ve[mu][i]*M_theta[alpha][i]);
             }
 
+            double sigmab = globals->sigmaB*t[i];
+            double ecdotb = (E[0][i]+Es[0][i])*(B[0][i]+Bs[0][i]) - (E[1][i]+Es[1][i])*(B[1][i]+Bs[1][i]) - (E[2][i]+Es[2][i])*(B[2][i]+Bs[2][i]) - x[0][i]*x[0][i]*(E[3][i]+Es[3][i])*(B[3][i]+Bs[3][i]);
+            if(ecdotb != 0) ecdotb /= fabs(ecdotb);
+
             F_Ve[mu][i] =  - Ve[mu][i]/tau_Ve[i]
                            - delta_VeVe[i]/tau_Ve[i]*Ve[mu][i]*F_theta[i]
                            + sigma_e[i]/tau_Ve[i]*(E[mu][i]+Es[mu][i])
-                           + mu_5[i]*(B[mu][i] + Bs[mu][i])/2./pi/pi/tau_Ve[i]
+                           + sigmab/tau_Ve[i]*(B[mu][i]+Bs[mu][i])*ecdotb
+                           //+ mu_5[i]*(B[mu][i] + Bs[mu][i])/2./pi/pi/tau_Ve[i]
                            //+ Nc*vecParticipant.size()/(2.*pi*pi)*mu_5[i]*(1. - mu_5[i]*n5[i]/(e[i]+p[i]))*(B[mu][i] + Bs[mu][i])/tau_Ve[i]
             ;
         }
@@ -702,9 +733,7 @@ void ParticleSystem::loadElectricCharge(int i, double x0){
 }
 
 void ParticleSystem::loadElectromagneticDynamics(int i, double x0){
-
     //std::cout<<" loadeletro 1 "<<std::endl;
-
     for(int alpha = 0; alpha <= 3; alpha++){
         M_E_F[0][alpha][i] = -u_[alpha][i];
         M_B_F[0][alpha][i] = 0.;
@@ -738,9 +767,6 @@ void ParticleSystem::loadElectromagneticDynamics(int i, double x0){
             for(int alpha = 0; alpha <= 3; alpha++){
                 M_B_F[ii][alpha][i] -= g_[kk][alpha]*u_[jj][i]/x0; 
                 M_U_F[ii][alpha][i] -= g_[jj][alpha]*g_[kk][kk]*B[kk][i]/x0; 
-                
-                
-
                 M_E_G[ii][alpha][i] += g_[kk][alpha]*u_[jj][i]/x0; 
                 M_U_G[ii][alpha][i] += g_[jj][alpha]*g_[kk][kk]*E[kk][i]/x0;   
             }
@@ -754,7 +780,6 @@ void ParticleSystem::loadElectromagneticDynamics(int i, double x0){
             for(int alpha = 0; alpha <= 3; alpha++){
                 M_B_F[ii][alpha][i] += g_[kk][alpha]*u_[jj][i]/x0;
                 M_U_F[ii][alpha][i] += g_[jj][alpha]*g_[kk][kk]*B[kk][i]/x0;   
-                
                 M_E_G[ii][alpha][i] -= g_[kk][alpha]*u_[jj][i]/x0; 
                 M_U_G[ii][alpha][i] -= g_[jj][alpha]*g_[kk][kk]*E[kk][i]/x0;   
             }
@@ -1135,4 +1160,22 @@ void ParticleSystem::loadDynamics(int i, double x0){
 
     deltdx[0][i] = delt_de[i]*de[i] + delt_dnb[i]*dnb[i] - v[1][i]*deltdx[1][i] - v[2][i]*deltdx[2][i] - v[3][i]*deltdx[3][i];
     deledx[0][i] = de[i] - v[1][i]*deledx[1][i] - v[2][i]*deledx[2][i] - v[3][i]*deledx[3][i];
+
+    for(int ii = 0; ii < 12; ii++){
+        int mu = even[ii][0];
+        int nu = even[ii][1];
+        int alpha = even[ii][2];
+        int beta = even[ii][3];
+
+        vorticity_vector[mu][i] -= (1./2.)*u_[nu][i]*g[alpha][alpha]*d_iuj[alpha][beta][i]/x0;
+
+        mu = odd[ii][0];
+        nu = odd[ii][1];
+        alpha = odd[ii][2];
+        beta = odd[ii][3];
+
+        vorticity_vector[mu][i] += (1./2.)*u_[nu][i]*g[alpha][alpha]*d_iuj[alpha][beta][i]/x0;
+    }
+
+    vorticity_vector[0][i] = -(vorticity_vector[1][i]*u_[1][i] + vorticity_vector[2][i]*u_[2][i] + vorticity_vector[3][i]*u_[3][i])/u_[0][i];
 }

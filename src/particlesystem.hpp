@@ -15,7 +15,7 @@ class ParticleSystem{
 
     Globals* globals;       // global variables
     Particle *startParticle;
-
+    double sph_particle_number;
     std::vector<Particle*> vecParticle;          // particle vector
     std::vector<Spectator*> vecSpectator;        // spectator particle vector
     std::vector<Spectator*> vecParticipant;      // participant particle vector
@@ -87,6 +87,7 @@ class ParticleSystem{
            *B[4],                  // magnetic field
            *Es[4],                 // spectator electric field
            *Bs[4];                 // spectator magnetic field
+
 
     // Tensors   
     double *TT[4][4],              // fluid energy-momentum tensor
@@ -181,6 +182,9 @@ class ParticleSystem{
     double *M_E_F[4][4], *M_B_F[4][4], *M_U_F[4][4];
     double *M_E_G[4][4], *M_B_G[4][4], *M_U_G[4][4];
 
+    // KNUDSEN AND REYNOLDS NUMBERS
+    double *Kn_shear, *Re_1_shear, *Kn_bulk, *Re_1_bulk, *Kn_Vb, *Re_1_Vb, *Kn_Ve, *Re_1_Ve, *Kn_V5, *Re_1_V5;
+
     // Charges
     double N5_charge,                     // total axial charge
            V5_charge,                     // axial diffusion charge  
@@ -194,8 +198,27 @@ class ParticleSystem{
            S;                             // total entropy
     double Nspecific;                     // specific charge 
     double tmax,     // system maximum temperature 
-           emax;     // system maximum energy density
+           emax,     // system maximum energy density
+           nbmax,   // system maximum baryon density
+           mu_b_max, // system maximum baryon chemical potential 
+           Re_1_bulk_min,
+           Re_1_shear_min, 
+           Re_1_bulk_max,
+           Re_1_shear_max,
+           Kn_bulk_min,
+           Kn_shear_min,
+           Kn_bulk_max,
+           Kn_shear_max;
 
+    double total_internal_energy,
+           transverse_momentum_anisotropy,
+           transverse_geometry_anisotropy,
+           longitudinal_momentum_anisotropy,
+           longitudinal_geometry_anisotropy,
+           vortices,
+           vb_aligment,
+           torque[4],
+           power;
 
     // Constructor   
     ParticleSystem(Globals*, EOS*, IC*);
@@ -246,6 +269,8 @@ class ParticleSystem{
                      double* f21s, double* f31s, double* f32s);
     void getValues4(double *jx, double *jy, double *jz, double *j_j);
     void getValues5(double *, double *);
+
+    void getThermo(double *, double *);
 
     void inversion3x3(double (*M)[3], double (*Minv)[3]);
     void inversion4x4(double (*M)[4], double (*Minv)[4]);

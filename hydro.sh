@@ -12,7 +12,7 @@ echo $SLURM_NTASKS              #Total number of cores for job
 
 start_time=$(date +%s)
 #srun /PRAIA configs/ampt_em2.cfg
-srun ./PRAIA configs/gubser.cfg
+srun ./PRAIA $1
 #srun ./PRAIA configs/bjorken.cfg
 end_time=$(date +%s)
 elapsed_time=$((end_time - start_time))

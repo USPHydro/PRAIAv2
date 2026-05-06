@@ -33,10 +33,10 @@ void Simulation::evolve(){
     // FILE TO SAVE SOME QUANTITIES
     std::ofstream outfile(globals->data_path+"/evolution.dat");
 
-    double f10t = 0, f20t = 0, f30t = 0,
-           f21t = 0, f31t = 0, f32t = 0,
-           f10s = 0, f20s = 0, f30s = 0,
-           f21s = 0, f31s = 0, f32s = 0;
+    double f10t = 0., f20t = 0., f30t = 0.,
+           f21t = 0., f31t = 0., f32t = 0.,
+           f10s = 0., f20s = 0., f30s = 0.,
+           f21s = 0., f31s = 0., f32s = 0.;
 
     double ee1= 0, ee2= 0, ee3= 0,
            bb1= 0, bb2= 0, bb3= 0;
@@ -45,22 +45,39 @@ void Simulation::evolve(){
 
     double stress = 0, vorticity = 0;
 
+    double epsilon = 0, baryondens = 0;
+
+    double p_aux, s_aux, t_aux, mu_b_aux,
+           delp_de_aux, delp_dnb_aux, 
+           delt_de_aux, delt_dnb_aux,
+           delmu_b_de_aux, delmu_b_dnb_aux,
+           cs2_aux;
 
     if(globals->freezeout >= 1){
         do{
-            partsys->getValues2(0.,0.,0., &ee1, &ee2, &ee3, &bb1, &bb2, &bb3);
-
-            partsys->getValues3(time, 
-                                &f10t, &f20t, &f30t, 
-                                &f21t, &f31t, &f32t, 
-                                &f10s, &f20s, &f30s, 
-                                &f21s, &f31s, &f32s);
-
-            partsys->getValues4(&jx, &jy, &jz, &j_j);
-
-            partsys->getValues5(&stress, &vorticity);
 
             partsys->ConservedCharge(time);
+
+            if(globals->spectator_field_mode == 1 || globals->electromagnetic_field_mode == 1){
+
+                partsys->getValues2(0.,0.,0., &ee1, &ee2, &ee3, &bb1, &bb2, &bb3);
+                partsys->getValues3(time, 
+                                    &f10t, &f20t, &f30t, 
+                                    &f21t, &f31t, &f32t, 
+                                    &f10s, &f20s, &f30s, 
+                                    &f21s, &f31s, &f32s);
+            }
+
+            partsys->getValues4(&jx, &jy, &jz, &j_j);
+            partsys->getValues5(&stress, &vorticity);
+            partsys->getThermo(&epsilon, &baryondens);
+
+            eos->getValues(epsilon, baryondens,                   
+                            &p_aux, &s_aux, &t_aux,  &mu_b_aux,
+                            &delp_de_aux, &delp_dnb_aux, 
+                            &delt_de_aux, &delt_dnb_aux,
+                            &delmu_b_de_aux, &delmu_b_dnb_aux,
+                            &cs2_aux);
             
             std::cout<<"Freeze-Out Particles: "<<fo->nf<<" from "<<partsys->vecParticle.size()
                      <<" | Nb = "<<partsys->Nb_charge
@@ -75,49 +92,86 @@ void Simulation::evolve(){
                      <<" | E = "<<partsys->E_
                      <<" | Ns = "<<partsys->Nspecific  
                      <<" | tmax = "<<partsys->tmax*hbarc
+                     <<" | mu_b_max = "<<partsys->mu_b_max*hbarc
                      <<" | emax = "<<partsys->emax*hbarc
+                     <<" | nbmax = "<<partsys->nbmax
+                     <<" | Re_1_bulk_min = "<<partsys->Re_1_bulk_min
+                     <<" | Re_1_bulk_max = "<<partsys->Re_1_bulk_max
+                     <<" | Re_1_shear_min = "<<partsys->Re_1_shear_min
+                     <<" | Re_1_shear_max = "<<partsys->Re_1_shear_max
+                     <<" | Kn_bulk_min = "<<partsys->Kn_bulk_min
+                     <<" | Kn_bulk_max = "<<partsys->Kn_bulk_max
+                     <<" | Kn_shear_min = "<<partsys->Kn_shear_min
+                     <<" | Kn_shear_max = "<<partsys->Kn_shear_max
                      <<" at time "<<time<<" fm and step "<<step<<std::endl;
 
-              outfile<<time<<" "                        // 0 - Time
-                   <<partsys->Nb_charge<<" "            // 1 - Total Baryon Charge
-                   <<partsys->Vb_charge<<" "            // 2 - Total Baryon Diffusion
-                   <<partsys->Ne_charge<<" "            // 3 - Total Electric Charge
-                   <<partsys->Ve_charge<<" "            // 4 - Total Electric Diffusion
-                   <<partsys->Ns_charge<<" "            // 5 - Total Strange Charge
-                   <<partsys->Vs_charge<<" "            // 6 - Total Strange Diffusion
-                   <<partsys->N5_charge<<" "            // 7 - Total Axial Charge
-                   <<partsys->V5_charge<<" "            // 8 - Total Axial Diffusion
-                   <<partsys->S<<" "                    // 9 - Total Entropy
-                   <<partsys->E_<<" "                   // 10 - Total Energy
-                   <<f10t<<" "                          // 11 - Ex total
-                   <<f20t<<" "                          // 12 - Ey total
-                   <<f30t<<" "                          // 13 - Ez total
-                   <<f21t<<" "                          // 14 - Bz total
-                   <<f31t<<" "                          // 15 - (-By) total
-                   <<f32t<<" "                          // 16 - Bx total
-                   <<f10s<<" "                          // 17 - Ex spec
-                   <<f20s<<" "                          // 18 - Ey spec
-                   <<f30s<<" "                          // 19 - Ez spec
-                   <<f21s<<" "                          // 20 - Bz spec
-                   <<f31s<<" "                          // 21 - (-By) spec
-                   <<f32s<<" "                          // 22 - Bx spec
-                   <<ee1<<" "                           // 23 - E.E fluid
-                   <<ee3<<" "                           // 24 - E.E total
-                   <<ee2<<" "                           // 25 - E.E spectator
-                   <<bb1<<" "                           // 26 - B.B fluid
-                   <<bb3<<" "                           // 27 - B.B total
-                   <<bb2<<" "                           // 28 - B.B spectator
-                   <<jx<<" "                            // 29 - u1
-                   <<jy<<" "                            // 30 - u2
-                   <<jz<<" "                            // 31 - u3
-                   <<j_j<<" "                           // 32 - j_j
-                   <<vorticity<<" "                     // 33 - vorticity
-                   <<stress<<" "                     // 34 - vorticity2
-                   <<partsys->Nspecific<<" " // 35 - Total Specific Charge
-                   <<partsys->tmax*hbarc<<" "
-                   <<partsys->emax*hbarc<<std::endl;    
+                    outfile<<time<<" "                        // 0 - Time
+                        <<partsys->Nb_charge<<" "            // 1 - Total Baryon Charge
+                        <<partsys->Vb_charge<<" "            // 2 - Total Baryon Diffusion
+                        <<partsys->Ne_charge<<" "            // 3 - Total Electric Charge
+                        <<partsys->Ve_charge<<" "            // 4 - Total Electric Diffusion
+                        <<partsys->Ns_charge<<" "            // 5 - Total Strange Charge
+                        <<partsys->Vs_charge<<" "            // 6 - Total Strange Diffusion
+                        <<partsys->N5_charge<<" "            // 7 - Total Axial Charge
+                        <<partsys->V5_charge<<" "            // 8 - Total Axial Diffusion
+                        <<partsys->S<<" "                    // 9 - Total Entropy
+                        <<partsys->E_<<" "                   // 10 - Total Energy
+                        <<f10t<<" "                          // 11 - Ex total
+                        <<f20t<<" "                          // 12 - Ey total
+                        <<f30t<<" "                          // 13 - Ez total
+                        <<f21t<<" "                          // 14 - Bz total
+                        <<f31t<<" "                          // 15 - (-By) total
+                        <<f32t<<" "                          // 16 - Bx total
+                        <<f10s<<" "                          // 17 - Ex spectator
+                        <<f20s<<" "                          // 18 - Ey spectator
+                        <<f30s<<" "                          // 19 - Ez spectator
+                        <<f21s<<" "                          // 20 - Bz spectator
+                        <<f31s<<" "                          // 21 - (-By) spectator
+                        <<f32s<<" "                          // 22 - Bx spectator
+                        <<ee1<<" "                           // 23 - E.E fluid
+                        <<ee3<<" "                           // 24 - E.E total
+                        <<ee2<<" "                           // 25 - E.E spectator
+                        <<bb1<<" "                           // 26 - B.B fluid
+                        <<bb3<<" "                           // 27 - B.B total
+                        <<bb2<<" "                           // 28 - B.B spectator
+                        <<jx<<" "                            // 29 - u1
+                        <<jy<<" "                            // 30 - u2
+                        <<jz<<" "                            // 31 - u3
+                        <<j_j<<" "                           // 32 - j_j
+                        <<vorticity<<" "                     // 33 - vorticity at center
+                        <<stress<<" "                        // 34 - sqrt(sigma_ab sigma^ab) at center
+                        <<partsys->Nspecific<<" "            // 35 - Total Specific Charge
+                        <<partsys->tmax*hbarc<<" "           // 36 - Maximum Temperature
+                        <<partsys->emax*hbarc<<" "           // 37 - Maximum Energy Density
+                        <<epsilon*hbarc<<" "                 // 38 - Energy Density at Center
+                        <<baryondens<<" "                    // 39 - Baryon Density at Center
+                        <<t_aux*hbarc<<" "                   // 40 - Temperature at Center
+                        <<mu_b_aux*hbarc<<" "                // 41 - Baryon Chemical Potential at Center
+                        <<p_aux*hbarc<<" "                   // 42 - Pressure at Center
+                        <<s_aux<<" "                         // 43 - Entropy Density at Center
+                        <<partsys->mu_b_max*hbarc<<" "       // 44 - Maximum Baryon Chemical Potential
+                        <<partsys->nbmax<<" "                // 45 - Maximum Baryon Density
+                        <<partsys->Re_1_bulk_min<<" "        // 46 - Minimum Inverse Reynolds Number - Bulk
+                        <<partsys->Re_1_bulk_max<<" "        // 47 - Maximum Inverse Reynolds Number - Bulk
+                        <<partsys->Re_1_shear_min<<" "       // 48 - Minimum Inverse Reynolds Number - Shear
+                        <<partsys->Re_1_shear_max<<" "       // 49 - Maximum Inverse Reynolds Number - Shear
+                        <<partsys->Kn_bulk_min<<" "          // 50 - Minimum Knudsen Number - Bulk
+                        <<partsys->Kn_bulk_max<<" "          // 51 - Maximum Knudsen Number - Bulk
+                        <<partsys->Kn_shear_min<<" "         // 52 - Minimum Knudsen Number - Shear
+                        <<partsys->Kn_shear_max<<" "         // 53 - Maximum Knudsen Number - Shear
+                        <<partsys->total_internal_energy<<" "                 // 54 - Integrated Internal Energy
+                        <<partsys->transverse_momentum_anisotropy<<" "         // 55 - Transverse Momentum Anisotropy
+                        <<partsys->transverse_geometry_anisotropy<<" "         // 56 - Transverse Geometry Anisotropy
+                        <<partsys->longitudinal_momentum_anisotropy<<" "       // 57 - Longitudinal-Transverse Momentum Anisotropy
+                        <<partsys->longitudinal_geometry_anisotropy<<" "       // 58 - Longitudinal Geometry Width
+                        <<partsys->vortices<<" "                               // 59 - RMS Relativistic Vorticity
+                        <<partsys->vb_aligment<<" "                            // 60 - Magnetic-Field--Vorticity Alignment
+                        <<partsys->torque[1]<<" "                              // 61 - Electromagnetic Torque Nx
+                        <<partsys->torque[2]<<" "                              // 62 - Electromagnetic Torque Ny
+                        <<partsys->torque[3]<<" "                              // 63 - Electromagnetic Torque Nz
+                        <<partsys->power<<std::endl;                           // 64 - Lorentz-Force Power
 
-            if(globals->save_evolution == 1){
+            if(globals->save_evolution == 1 || time == globals->initial_time){
                 if(step % (globals->save_evolution_step) == 0){
                     exportData(step);
                 }
@@ -127,7 +181,7 @@ void Simulation::evolve(){
             step++;
             time += globals->time_step;
             if(time > globals->final_time) break;
-        }while(fo->nf < partsys->vecParticle.size());
+        }while(fo->nf < partsys->vecParticle.size() && 1.);
         fo->FreezeoutExport();
         std::cout<<"Freeze-Out Particles: "<<fo->nf<<" from "<<partsys->vecParticle.size()<<" at time "<<(time)<<" fm "<<std::endl;
         std::cout<<"################################################################"<<std::endl;
@@ -182,10 +236,7 @@ void Simulation::exportData(int step){
                BdotB_s = Bs0*Bs0 - Bs1*Bs1 - Bs2*Bs2 - partsys->x[0][i]*partsys->x[0][i]*Bs3*Bs3,
                BdotB_t = (Bs0+Bf0)*(Bs0+Bf0) - (Bs1+Bf1)*(Bs1+Bf1) - (Bs2+Bf2)*(Bs2+Bf2) - partsys->x[0][i]*partsys->x[0][i]*(Bs3+Bf3)*(Bs3+Bf3);
 
-        double Kn_shear_aux = 0,
-               Re_1_shear_aux = 0, 
-               Kn_bulk = partsys->tau_bulk[i]*partsys->theta[i], 
-               Re_1_bulk = fabs(partsys->bulk[i])/partsys->p[i];
+        double Kn_shear_aux = 0;
 
        for(int alpha = 0; alpha<4; alpha++){
        for(int beta = 0; beta<4; beta++){
@@ -195,20 +246,12 @@ void Simulation::exportData(int step){
               Kn_shear_aux  += partsys->g_[alpha][gamma]*
                             partsys->g_[beta][delta]*
                             partsys->stress[alpha][beta][i]*
-                            partsys->stress[gamma][delta][i];
-
-              Re_1_shear_aux  += partsys->g_[alpha][gamma]*
-                            partsys->g_[beta][delta]*
-                            partsys->shear[alpha][beta][i]*
-                            partsys->shear[gamma][delta][i];
+                            partsys->stress[gamma][delta][i];;
        }
        }
        }
        }
        
-       double Kn_shear = partsys->tau_shear[i]*sqrt(Kn_shear_aux),
-              Re_1_shear = sqrt(Re_1_shear_aux)/partsys->p[i];
-
         outfile << partsys->x[0][i] << " "
                 << partsys->x[1][i] << " "
                 << partsys->x[2][i] << " "
@@ -242,10 +285,10 @@ void Simulation::exportData(int step){
                 << Bf2 << " "
                 << Bf3 << " "
                 << sqrt(Kn_shear_aux) << " "
-                << Kn_bulk << " "
-                << Kn_shear << " "
-                << Re_1_bulk << " "
-                << Re_1_shear << " "
+                << partsys->Kn_bulk[i] << " "
+                << partsys->Kn_shear[i] << " "
+                << partsys->Re_1_bulk[i] << " "
+                << partsys->Re_1_shear[i] << " "
                 << partsys->FF[1][0][i] << " "
                 << partsys->FF[2][0][i] << " "
                 << partsys->FF[3][0][i] << " "
@@ -275,7 +318,455 @@ void Simulation::exportData(int step){
     }
     outfile.close(); 
 
+/*double L = 10.;
+    double N = 101.;
+    double dx = 2.*L/double(N-1.);
 
+    
+    std::ofstream outfile1(globals->data_path+"/transversalxy_"+std::to_string(step)+".dat");
+
+    
+    for(int i = 0; i < N; i++){
+    for(int j = 0; j < N; j++){
+        double x1 = -L + i*dx;
+        double x2 = -L + j*dx;
+        double x3 = 0.;
+
+        double a = 0;
+
+        double EX_spec = 0., EY_spec = 0., Eeta_spec = 0.,
+               BX_spec = 0., BY_spec = 0., Beta_spec = 0.,
+               EX_fluid = 0., EY_fluid = 0., Eeta_fluid = 0.,
+               BX_fluid = 0., BY_fluid = 0., Beta_fluid = 0.,
+               EdotE_spec = 0., EdotE_fluid = 0., EdotE_total = 0.,
+               BdotB_spec = 0., BdotB_fluid = 0., BdotB_total = 0.;
+
+        double ne = 0.,
+               u1 = 0.,
+               u2 = 0.,
+               u3 = 0.,
+               V1 = 0., 
+               V2 = 0.,
+               V3 = 0.;
+
+        double x0 = partsys->vecParticle[0]->x[0];
+
+        int igrid = partsys->grid->getGridIndex(0, x1);
+        int jgrid = partsys->grid->getGridIndex(1, x2);
+        int kgrid = partsys->grid->getGridIndex(2, x3);
+
+        for(int l = igrid - 1; l <= igrid + 1; l++){
+        for(int m = jgrid - 1; m <= jgrid + 1; m++){
+        for(int n = kgrid - 1; n <= kgrid + 1; n++){
+            
+        int i_grid = l + m*partsys->grid->ngrid[0] + n*partsys->grid->ngrid[0]*partsys->grid->ngrid[1];
+
+        if(partsys->grid->grid_start_at_particle[i_grid] == -1) continue;
+
+        for(int jj = partsys->grid->grid_start_at_particle[i_grid]; 
+                jj <= partsys->grid->grid_end_at_particle[i_grid]; 
+                jj++){
+
+                int ijij = partsys->grid->particle_position_at_grid[jj];
+                double  r1 = x1 - partsys->x[1][ijij],
+                        r2 = x2 - partsys->x[2][ijij],
+                        r3 = x3 - partsys->x[3][ijij],
+                        k = kernel(r1, r2, r3, globals->hx);
+
+                double Ef0 = partsys->E[0][ijij], 
+                       Ef1 = partsys->E[1][ijij], 
+                       Ef2 = partsys->E[2][ijij], 
+                       Ef3 = partsys->E[3][ijij],
+                       Es0 = partsys->Es[0][ijij], 
+                       Es1 = partsys->Es[1][ijij], 
+                       Es2 = partsys->Es[2][ijij], 
+                       Es3 = partsys->Es[3][ijij];
+
+                double Bf0 = partsys->B[0][ijij], 
+                       Bf1 = partsys->B[1][ijij], 
+                       Bf2 = partsys->B[2][ijij], 
+                       Bf3 = partsys->B[3][ijij],
+                       Bs0 = partsys->Bs[0][ijij], 
+                       Bs1 = partsys->Bs[1][ijij], 
+                       Bs2 = partsys->Bs[2][ijij], 
+                       Bs3 = partsys->Bs[3][ijij];
+
+                //x0 = x[0];
+        
+                a += partsys->nu[j]/partsys->d[j];
+
+                double EdotE_f = Ef0*Ef0 - Ef1*Ef1 - Ef2*Ef2 - x0*x0*Ef3*Ef3,
+                       EdotE_s = Es0*Es0 - Es1*Es1 - Es2*Es2 - x0*x0*Es3*Es3,
+                       EdotE_t = (Es0+Ef0)*(Es0+Ef0) - (Es1+Ef1)*(Es1+Ef1) - (Es2+Ef2)*(Es2+Ef2) - x0*x0*(Es3+Ef3)*(Es3+Ef3),
+                       BdotB_f = Bf0*Bf0 - Bf1*Bf1 - Bf2*Bf2 - x0*x0*Bf3*Bf3,
+                       BdotB_s = Bs0*Bs0 - Bs1*Bs1 - Bs2*Bs2 - x0*x0*Bs3*Bs3,
+                       BdotB_t = (Bs0+Bf0)*(Bs0+Bf0) - (Bs1+Bf1)*(Bs1+Bf1) - (Bs2+Bf2)*(Bs2+Bf2) - x0*x0*(Bs3+Bf3)*(Bs3+Bf3);
+
+                EdotE_spec  += EdotE_s*k*partsys->nu[j]/partsys->d[j];
+                EdotE_fluid += EdotE_f*k*partsys->nu[j]/partsys->d[j];
+                EdotE_total += EdotE_t*k*partsys->nu[j]/partsys->d[j];
+
+                BdotB_spec  += BdotB_s*k*partsys->nu[j]/partsys->d[j];
+                BdotB_fluid += BdotB_f*k*partsys->nu[j]/partsys->d[j];
+                BdotB_total += BdotB_t*k*partsys->nu[j]/partsys->d[j];
+ 
+                EX_fluid   += partsys->FF[1][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                EY_fluid   += partsys->FF[2][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Eeta_fluid += partsys->FF[3][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BX_fluid   += partsys->FF[3][2][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BY_fluid   -= partsys->FF[3][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Beta_fluid += partsys->FF[2][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
+
+                EX_spec    += partsys->FFs[1][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                EY_spec    += partsys->FFs[2][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Eeta_spec  += partsys->FFs[3][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BX_spec    += partsys->FFs[3][2][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BY_spec    -= partsys->FFs[3][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Beta_spec  += partsys->FFs[2][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
+
+                ne += ne*k*partsys->nu[j]/partsys->d[j];
+                u1 += partsys->u[1][ijij]*k*partsys->nu[j]/partsys->d[j];
+                u2 += partsys->u[2][ijij]*k*partsys->nu[j]/partsys->d[j];
+                u3 += partsys->u[3][ijij]*k*partsys->nu[j]/partsys->d[j];
+                V1 += partsys->Ve[1][ijij]*k*partsys->nu[j]/partsys->d[j];
+                V2 += partsys->Ve[2][ijij]*k*partsys->nu[j]/partsys->d[j];
+                V3 += partsys->Ve[3][ijij]*k*partsys->nu[j]/partsys->d[j];
+
+            }	
+        }
+        } 
+        }
+
+        outfile1<<x0<<" "
+                <<x1<<" "
+                <<x2<<" "
+                <<x3<<" "
+                <<ne/a<<" "
+                <<u1/a<<" "
+                <<u2/a<<" "
+                <<u3/a<<" "
+                <<V1/a<<" "
+                <<V2/a<<" "
+                <<V3/a<<" "
+                <<EX_fluid/a<<" "
+                <<EY_fluid/a<<" "
+                <<Eeta_fluid/a<<" "
+                <<BX_fluid/a<<" "
+                <<BY_fluid/a<<" "   // 15
+                <<Beta_fluid/a<<" " // 16
+                <<EX_spec/a<<" "
+                <<EY_spec/a<<" "
+                <<Eeta_spec/a<<" "
+                <<BX_spec/a<<" "
+                <<BY_spec/a<<" "
+                <<Beta_spec/a<<" "
+                <<EdotE_fluid/a<<" "
+                <<EdotE_spec/a<<" "
+                <<EdotE_total/a<<" "
+                <<BdotB_fluid/a<<" "
+                <<BdotB_spec/a<<" "
+                <<BdotB_total/a
+                <<std::endl;
+    }    
+    }
+
+    outfile1.close();
+
+    std::ofstream outfile2(globals->data_path+"/transversalxz_"+std::to_string(step)+".dat");
+
+    for(int i = 0; i < N; i++){
+    for(int j = 0; j < N; j++){
+        double x1 = -L + i*dx;
+        double x3 = -L + j*dx;
+        double x2 = 0.;
+
+        double a = 0;
+
+        double EX_spec = 0., EY_spec = 0., Eeta_spec = 0.,
+               BX_spec = 0., BY_spec = 0., Beta_spec = 0.,
+               EX_fluid = 0., EY_fluid = 0., Eeta_fluid = 0.,
+               BX_fluid = 0., BY_fluid = 0., Beta_fluid = 0.,
+               EdotE_spec = 0., EdotE_fluid = 0., EdotE_total = 0.,
+               BdotB_spec = 0., BdotB_fluid = 0., BdotB_total = 0.;
+
+        double ne = 0.,
+               u1 = 0.,
+               u2 = 0.,
+               u3 = 0.,
+               V1 = 0., 
+               V2 = 0.,
+               V3 = 0.;
+
+        double x0 = partsys->vecParticle[0]->x[0];
+
+        int igrid = partsys->grid->getGridIndex(0, x1);
+        int jgrid = partsys->grid->getGridIndex(1, x2);
+        int kgrid = partsys->grid->getGridIndex(2, x3);
+
+        for(int l = igrid - 1; l <= igrid + 1; l++){
+        for(int m = jgrid - 1; m <= jgrid + 1; m++){
+        for(int n = kgrid - 1; n <= kgrid + 1; n++){
+            
+        int i_grid = l + m*partsys->grid->ngrid[0] + n*partsys->grid->ngrid[0]*partsys->grid->ngrid[1];
+
+        if(partsys->grid->grid_start_at_particle[i_grid] == -1) continue;
+
+        for(int jj = partsys->grid->grid_start_at_particle[i_grid]; 
+                jj <= partsys->grid->grid_end_at_particle[i_grid]; 
+                jj++){
+
+                int ijij = partsys->grid->particle_position_at_grid[jj];
+                double  r1 = x1 - partsys->x[1][ijij],
+                        r2 = x2 - partsys->x[2][ijij],
+                        r3 = x3 - partsys->x[3][ijij],
+                        k = kernel(r1, r2, r3, globals->hx);
+
+                double Ef0 = partsys->E[0][ijij], 
+                       Ef1 = partsys->E[1][ijij], 
+                       Ef2 = partsys->E[2][ijij], 
+                       Ef3 = partsys->E[3][ijij],
+                       Es0 = partsys->Es[0][ijij], 
+                       Es1 = partsys->Es[1][ijij], 
+                       Es2 = partsys->Es[2][ijij], 
+                       Es3 = partsys->Es[3][ijij];
+
+                double Bf0 = partsys->B[0][ijij], 
+                       Bf1 = partsys->B[1][ijij], 
+                       Bf2 = partsys->B[2][ijij], 
+                       Bf3 = partsys->B[3][ijij],
+                       Bs0 = partsys->Bs[0][ijij], 
+                       Bs1 = partsys->Bs[1][ijij], 
+                       Bs2 = partsys->Bs[2][ijij], 
+                       Bs3 = partsys->Bs[3][ijij];
+
+                //x0 = x[0];
+        
+                a += partsys->nu[j]/partsys->d[j];
+
+                double EdotE_f = Ef0*Ef0 - Ef1*Ef1 - Ef2*Ef2 - x0*x0*Ef3*Ef3,
+                       EdotE_s = Es0*Es0 - Es1*Es1 - Es2*Es2 - x0*x0*Es3*Es3,
+                       EdotE_t = (Es0+Ef0)*(Es0+Ef0) - (Es1+Ef1)*(Es1+Ef1) - (Es2+Ef2)*(Es2+Ef2) - x0*x0*(Es3+Ef3)*(Es3+Ef3),
+                       BdotB_f = Bf0*Bf0 - Bf1*Bf1 - Bf2*Bf2 - x0*x0*Bf3*Bf3,
+                       BdotB_s = Bs0*Bs0 - Bs1*Bs1 - Bs2*Bs2 - x0*x0*Bs3*Bs3,
+                       BdotB_t = (Bs0+Bf0)*(Bs0+Bf0) - (Bs1+Bf1)*(Bs1+Bf1) - (Bs2+Bf2)*(Bs2+Bf2) - x0*x0*(Bs3+Bf3)*(Bs3+Bf3);
+
+                EdotE_spec  += EdotE_s*k*partsys->nu[j]/partsys->d[j];
+                EdotE_fluid += EdotE_f*k*partsys->nu[j]/partsys->d[j];
+                EdotE_total += EdotE_t*k*partsys->nu[j]/partsys->d[j];
+
+                BdotB_spec  += BdotB_s*k*partsys->nu[j]/partsys->d[j];
+                BdotB_fluid += BdotB_f*k*partsys->nu[j]/partsys->d[j];
+                BdotB_total += BdotB_t*k*partsys->nu[j]/partsys->d[j];
+ 
+                EX_fluid   += partsys->FF[1][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                EY_fluid   += partsys->FF[2][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Eeta_fluid += partsys->FF[3][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BX_fluid   += partsys->FF[3][2][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BY_fluid   -= partsys->FF[3][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Beta_fluid += partsys->FF[2][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
+
+                EX_spec    += partsys->FFs[1][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                EY_spec    += partsys->FFs[2][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Eeta_spec  += partsys->FFs[3][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BX_spec    += partsys->FFs[3][2][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BY_spec    -= partsys->FFs[3][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Beta_spec  += partsys->FFs[2][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
+
+                ne += ne*k*partsys->nu[j]/partsys->d[j];
+                u1 += partsys->u[1][ijij]*k*partsys->nu[j]/partsys->d[j];
+                u2 += partsys->u[2][ijij]*k*partsys->nu[j]/partsys->d[j];
+                u3 += partsys->u[3][ijij]*k*partsys->nu[j]/partsys->d[j];
+                V1 += partsys->Ve[1][ijij]*k*partsys->nu[j]/partsys->d[j];
+                V2 += partsys->Ve[2][ijij]*k*partsys->nu[j]/partsys->d[j];
+                V3 += partsys->Ve[3][ijij]*k*partsys->nu[j]/partsys->d[j];
+
+            }	
+        }
+        } 
+        }
+
+        outfile2<<x0<<" "
+                <<x1<<" "
+                <<x2<<" "
+                <<x3<<" "
+                <<ne/a<<" "
+                <<u1/a<<" "
+                <<u2/a<<" "
+                <<u3/a<<" "
+                <<V1/a<<" "
+                <<V2/a<<" "
+                <<V3/a<<" "
+                <<EX_fluid/a<<" "
+                <<EY_fluid/a<<" "
+                <<Eeta_fluid/a<<" "
+                <<BX_fluid/a<<" "
+                <<BY_fluid/a<<" "   // 15
+                <<Beta_fluid/a<<" " // 16
+                <<EX_spec/a<<" "
+                <<EY_spec/a<<" "
+                <<Eeta_spec/a<<" "
+                <<BX_spec/a<<" "
+                <<BY_spec/a<<" "
+                <<Beta_spec/a<<" "
+                <<EdotE_fluid/a<<" "
+                <<EdotE_spec/a<<" "
+                <<EdotE_total/a<<" "
+                <<BdotB_fluid/a<<" "
+                <<BdotB_spec/a<<" "
+                <<BdotB_total/a
+                <<std::endl;
+    }    
+    }
+
+    outfile2.close();
+
+    std::ofstream outfile3(globals->data_path+"/transversalyz_"+std::to_string(step)+".dat");
+
+    for(int i = 0; i < N; i++){
+    for(int j = 0; j < N; j++){
+        double x2 = -L + i*dx;
+        double x3 = -L + j*dx;
+        double x1 = 0.;
+
+        double a = 0;
+
+        double EX_spec = 0., EY_spec = 0., Eeta_spec = 0.,
+               BX_spec = 0., BY_spec = 0., Beta_spec = 0.,
+               EX_fluid = 0., EY_fluid = 0., Eeta_fluid = 0.,
+               BX_fluid = 0., BY_fluid = 0., Beta_fluid = 0.,
+               EdotE_spec = 0., EdotE_fluid = 0., EdotE_total = 0.,
+               BdotB_spec = 0., BdotB_fluid = 0., BdotB_total = 0.;
+
+        double ne = 0.,
+               u1 = 0.,
+               u2 = 0.,
+               u3 = 0.,
+               V1 = 0., 
+               V2 = 0.,
+               V3 = 0.;
+
+        double x0 = partsys->vecParticle[0]->x[0];
+
+        int igrid = partsys->grid->getGridIndex(0, x1);
+        int jgrid = partsys->grid->getGridIndex(1, x2);
+        int kgrid = partsys->grid->getGridIndex(2, x3);
+
+        for(int l = igrid - 1; l <= igrid + 1; l++){
+        for(int m = jgrid - 1; m <= jgrid + 1; m++){
+        for(int n = kgrid - 1; n <= kgrid + 1; n++){
+            
+        int i_grid = l + m*partsys->grid->ngrid[0] + n*partsys->grid->ngrid[0]*partsys->grid->ngrid[1];
+
+        if(partsys->grid->grid_start_at_particle[i_grid] == -1) continue;
+
+        for(int jj = partsys->grid->grid_start_at_particle[i_grid]; 
+                jj <= partsys->grid->grid_end_at_particle[i_grid]; 
+                jj++){
+
+                int ijij = partsys->grid->particle_position_at_grid[jj];
+                double  r1 = x1 - partsys->x[1][ijij],
+                        r2 = x2 - partsys->x[2][ijij],
+                        r3 = x3 - partsys->x[3][ijij],
+                        k = kernel(r1, r2, r3, globals->hx);
+
+                double Ef0 = partsys->E[0][ijij], 
+                       Ef1 = partsys->E[1][ijij], 
+                       Ef2 = partsys->E[2][ijij], 
+                       Ef3 = partsys->E[3][ijij],
+                       Es0 = partsys->Es[0][ijij], 
+                       Es1 = partsys->Es[1][ijij], 
+                       Es2 = partsys->Es[2][ijij], 
+                       Es3 = partsys->Es[3][ijij];
+
+                double Bf0 = partsys->B[0][ijij], 
+                       Bf1 = partsys->B[1][ijij], 
+                       Bf2 = partsys->B[2][ijij], 
+                       Bf3 = partsys->B[3][ijij],
+                       Bs0 = partsys->Bs[0][ijij], 
+                       Bs1 = partsys->Bs[1][ijij], 
+                       Bs2 = partsys->Bs[2][ijij], 
+                       Bs3 = partsys->Bs[3][ijij];
+
+                //x0 = x[0];
+        
+                a += partsys->nu[j]/partsys->d[j];
+
+                double EdotE_f = Ef0*Ef0 - Ef1*Ef1 - Ef2*Ef2 - x0*x0*Ef3*Ef3,
+                       EdotE_s = Es0*Es0 - Es1*Es1 - Es2*Es2 - x0*x0*Es3*Es3,
+                       EdotE_t = (Es0+Ef0)*(Es0+Ef0) - (Es1+Ef1)*(Es1+Ef1) - (Es2+Ef2)*(Es2+Ef2) - x0*x0*(Es3+Ef3)*(Es3+Ef3),
+                       BdotB_f = Bf0*Bf0 - Bf1*Bf1 - Bf2*Bf2 - x0*x0*Bf3*Bf3,
+                       BdotB_s = Bs0*Bs0 - Bs1*Bs1 - Bs2*Bs2 - x0*x0*Bs3*Bs3,
+                       BdotB_t = (Bs0+Bf0)*(Bs0+Bf0) - (Bs1+Bf1)*(Bs1+Bf1) - (Bs2+Bf2)*(Bs2+Bf2) - x0*x0*(Bs3+Bf3)*(Bs3+Bf3);
+
+                EdotE_spec  += EdotE_s*k*partsys->nu[j]/partsys->d[j];
+                EdotE_fluid += EdotE_f*k*partsys->nu[j]/partsys->d[j];
+                EdotE_total += EdotE_t*k*partsys->nu[j]/partsys->d[j];
+
+                BdotB_spec  += BdotB_s*k*partsys->nu[j]/partsys->d[j];
+                BdotB_fluid += BdotB_f*k*partsys->nu[j]/partsys->d[j];
+                BdotB_total += BdotB_t*k*partsys->nu[j]/partsys->d[j];
+ 
+                EX_fluid   += partsys->FF[1][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                EY_fluid   += partsys->FF[2][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Eeta_fluid += partsys->FF[3][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BX_fluid   += partsys->FF[3][2][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BY_fluid   -= partsys->FF[3][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Beta_fluid += partsys->FF[2][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
+
+                EX_spec    += partsys->FFs[1][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                EY_spec    += partsys->FFs[2][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Eeta_spec  += partsys->FFs[3][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BX_spec    += partsys->FFs[3][2][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BY_spec    -= partsys->FFs[3][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Beta_spec  += partsys->FFs[2][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
+
+                ne += ne*k*partsys->nu[j]/partsys->d[j];
+                u1 += partsys->u[1][ijij]*k*partsys->nu[j]/partsys->d[j];
+                u2 += partsys->u[2][ijij]*k*partsys->nu[j]/partsys->d[j];
+                u3 += partsys->u[3][ijij]*k*partsys->nu[j]/partsys->d[j];
+                V1 += partsys->Ve[1][ijij]*k*partsys->nu[j]/partsys->d[j];
+                V2 += partsys->Ve[2][ijij]*k*partsys->nu[j]/partsys->d[j];
+                V3 += partsys->Ve[3][ijij]*k*partsys->nu[j]/partsys->d[j];
+
+            }	
+        }
+        } 
+        }
+
+        outfile3<<x0<<" "
+                <<x1<<" "
+                <<x2<<" "
+                <<x3<<" "
+                <<ne/a<<" "
+                <<u1/a<<" "
+                <<u2/a<<" "
+                <<u3/a<<" "
+                <<V1/a<<" "
+                <<V2/a<<" "
+                <<V3/a<<" "
+                <<EX_fluid/a<<" "
+                <<EY_fluid/a<<" "
+                <<Eeta_fluid/a<<" "
+                <<BX_fluid/a<<" "
+                <<BY_fluid/a<<" "   // 15
+                <<Beta_fluid/a<<" " // 16
+                <<EX_spec/a<<" "
+                <<EY_spec/a<<" "
+                <<Eeta_spec/a<<" "
+                <<BX_spec/a<<" "
+                <<BY_spec/a<<" "
+                <<Beta_spec/a<<" "
+                <<EdotE_fluid/a<<" "
+                <<EdotE_spec/a<<" "
+                <<EdotE_total/a<<" "
+                <<BdotB_fluid/a<<" "
+                <<BdotB_spec/a<<" "
+                <<BdotB_total/a
+                <<std::endl;
+    }    
+    }
+
+    outfile3.close();*/
 
 }
 
@@ -339,23 +830,23 @@ Simulation::~Simulation(){
                         r3 = x3 - partsys->vecParticle[ijij]->x[3],
                         k = kernel(r1, r2, r3, globals->hx, globals->hy, globals->heta);
 
-                double Ef0 = part_j->E[0], 
-                       Ef1 = part_j->E[1], 
-                       Ef2 = part_j->E[2], 
-                       Ef3 = part_j->E[3],
-                       Es0 = part_j->Es[0], 
-                       Es1 = part_j->Es[1], 
-                       Es2 = part_j->Es[2], 
-                       Es3 = part_j->Es[3];
+                double Ef0 = E[0], 
+                       Ef1 = E[1], 
+                       Ef2 = E[2], 
+                       Ef3 = E[3],
+                       Es0 = Es[0], 
+                       Es1 = Es[1], 
+                       Es2 = Es[2], 
+                       Es3 = Es[3];
 
-                double Bf0 = part_j->B[0], 
-                       Bf1 = part_j->B[1], 
-                       Bf2 = part_j->B[2], 
-                       Bf3 = part_j->B[3],
-                       Bs0 = part_j->Bs[0], 
-                       Bs1 = part_j->Bs[1], 
-                       Bs2 = part_j->Bs[2], 
-                       Bs3 = part_j->Bs[3];
+                double Bf0 = B[0], 
+                       Bf1 = B[1], 
+                       Bf2 = B[2], 
+                       Bf3 = B[3],
+                       Bs0 = Bs[0], 
+                       Bs1 = Bs[1], 
+                       Bs2 = Bs[2], 
+                       Bs3 = Bs[3];
         
                 double EdotE_f = Ef0*Ef0 - Ef1*Ef1 - Ef2*Ef2 - x0*x0*Ef3*Ef3,
                        EdotE_s = Es0*Es0 - Es1*Es1 - Es2*Es2 - x0*x0*Es3*Es3,
@@ -364,35 +855,35 @@ Simulation::~Simulation(){
                        BdotB_s = Bs0*Bs0 - Bs1*Bs1 - Bs2*Bs2 - x0*x0*Bs3*Bs3,
                        BdotB_t = (Bs0+Bf0)*(Bs0+Bf0) - (Bs1+Bf1)*(Bs1+Bf1) - (Bs2+Bf2)*(Bs2+Bf2) - x0*x0*(Bs3+Bf3)*(Bs3+Bf3);
 
-                EdotE_spec  += EdotE_s*k*part_j->nu/part_j->d;
-                EdotE_fluid += EdotE_f*k*part_j->nu/part_j->d;
-                EdotE_total += EdotE_t*k*part_j->nu/part_j->d;
+                EdotE_spec  += EdotE_s*k*partsys->nu[j]/partsys->d[j];
+                EdotE_fluid += EdotE_f*k*partsys->nu[j]/partsys->d[j];
+                EdotE_total += EdotE_t*k*partsys->nu[j]/partsys->d[j];
 
-                BdotB_spec  += BdotB_s*k*part_j->nu/part_j->d;
-                BdotB_fluid += BdotB_f*k*part_j->nu/part_j->d;
-                BdotB_total += BdotB_t*k*part_j->nu/part_j->d;
+                BdotB_spec  += BdotB_s*k*partsys->nu[j]/partsys->d[j];
+                BdotB_fluid += BdotB_f*k*partsys->nu[j]/partsys->d[j];
+                BdotB_total += BdotB_t*k*partsys->nu[j]/partsys->d[j];
  
-                EX_fluid   += partsys->FF[1][0][ijij]*part_j->nu/part_j->d*k;
-                EY_fluid   += partsys->FF[2][0][ijij]*part_j->nu/part_j->d*k;
-                Eeta_fluid += partsys->FF[3][0][ijij]*part_j->nu/part_j->d*k;
-                BX_fluid   += partsys->FF[3][2][ijij]*part_j->nu/part_j->d*k;
-                BY_fluid   -= partsys->FF[3][1][ijij]*part_j->nu/part_j->d*k;
-                Beta_fluid += partsys->FF[2][1][ijij]*part_j->nu/part_j->d*k;
+                EX_fluid   += partsys->FF[1][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                EY_fluid   += partsys->FF[2][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Eeta_fluid += partsys->FF[3][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BX_fluid   += partsys->FF[3][2][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BY_fluid   -= partsys->FF[3][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Beta_fluid += partsys->FF[2][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
 
-                EX_spec    += partsys->FFs[1][0][ijij]*part_j->nu/part_j->d*k;
-                EY_spec    += partsys->FFs[2][0][ijij]*part_j->nu/part_j->d*k;
-                Eeta_spec  += partsys->FFs[3][0][ijij]*part_j->nu/part_j->d*k;
-                BX_spec    += partsys->FFs[3][2][ijij]*part_j->nu/part_j->d*k;
-                BY_spec    -= partsys->FFs[3][1][ijij]*part_j->nu/part_j->d*k;
-                Beta_spec  += partsys->FFs[2][1][ijij]*part_j->nu/part_j->d*k;
+                EX_spec    += partsys->FFs[1][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                EY_spec    += partsys->FFs[2][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Eeta_spec  += partsys->FFs[3][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BX_spec    += partsys->FFs[3][2][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BY_spec    -= partsys->FFs[3][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Beta_spec  += partsys->FFs[2][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
 
-                ne += part_j->ne*k*part_j->nu/part_j->d;
-                u1 += part_j->u[1]*k*part_j->nu/part_j->d;
-                u2 += part_j->u[2]*k*part_j->nu/part_j->d;
-                u3 += part_j->u[3]*k*part_j->nu/part_j->d;
-                V1 += part_j->Ve[1]*k*part_j->nu/part_j->d;
-                V2 += part_j->Ve[2]*k*part_j->nu/part_j->d;
-                V3 += part_j->Ve[3]*k*part_j->nu/part_j->d;
+                ne += ne*k*partsys->nu[j]/partsys->d[j];
+                u1 += u[1]*k*partsys->nu[j]/partsys->d[j];
+                u2 += u[2]*k*partsys->nu[j]/partsys->d[j];
+                u3 += u[3]*k*partsys->nu[j]/partsys->d[j];
+                V1 += Ve[1]*k*partsys->nu[j]/partsys->d[j];
+                V2 += Ve[2]*k*partsys->nu[j]/partsys->d[j];
+                V3 += Ve[3]*k*partsys->nu[j]/partsys->d[j];
 
             }	
         }
@@ -483,25 +974,25 @@ Simulation::~Simulation(){
                         r3 = x3 - partsys->vecParticle[ijij]->x[3],
                         k = kernel(r1, r2, r3, globals->hx, globals->hy, globals->heta);
 
-                double Ef0 = part_j->E[0], 
-                       Ef1 = part_j->E[1], 
-                       Ef2 = part_j->E[2], 
-                       Ef3 = part_j->E[3],
-                       Es0 = part_j->Es[0], 
-                       Es1 = part_j->Es[1], 
-                       Es2 = part_j->Es[2], 
-                       Es3 = part_j->Es[3];
+                double Ef0 = E[0], 
+                       Ef1 = E[1], 
+                       Ef2 = E[2], 
+                       Ef3 = E[3],
+                       Es0 = Es[0], 
+                       Es1 = Es[1], 
+                       Es2 = Es[2], 
+                       Es3 = Es[3];
 
-                double Bf0 = part_j->B[0], 
-                       Bf1 = part_j->B[1], 
-                       Bf2 = part_j->B[2], 
-                       Bf3 = part_j->B[3],
-                       Bs0 = part_j->Bs[0], 
-                       Bs1 = part_j->Bs[1], 
-                       Bs2 = part_j->Bs[2], 
-                       Bs3 = part_j->Bs[3];
+                double Bf0 = B[0], 
+                       Bf1 = B[1], 
+                       Bf2 = B[2], 
+                       Bf3 = B[3],
+                       Bs0 = Bs[0], 
+                       Bs1 = Bs[1], 
+                       Bs2 = Bs[2], 
+                       Bs3 = Bs[3];
 
-                //x0 = part_j->x[0];
+                //x0 = x[0];
         
 
                 double EdotE_f = Ef0*Ef0 - Ef1*Ef1 - Ef2*Ef2 - x0*x0*Ef3*Ef3,
@@ -511,35 +1002,35 @@ Simulation::~Simulation(){
                        BdotB_s = Bs0*Bs0 - Bs1*Bs1 - Bs2*Bs2 - x0*x0*Bs3*Bs3,
                        BdotB_t = (Bs0+Bf0)*(Bs0+Bf0) - (Bs1+Bf1)*(Bs1+Bf1) - (Bs2+Bf2)*(Bs2+Bf2) - x0*x0*(Bs3+Bf3)*(Bs3+Bf3);
 
-                EdotE_spec  += EdotE_s*k*part_j->nu/part_j->d;
-                EdotE_fluid += EdotE_f*k*part_j->nu/part_j->d;
-                EdotE_total += EdotE_t*k*part_j->nu/part_j->d;
+                EdotE_spec  += EdotE_s*k*partsys->nu[j]/partsys->d[j];
+                EdotE_fluid += EdotE_f*k*partsys->nu[j]/partsys->d[j];
+                EdotE_total += EdotE_t*k*partsys->nu[j]/partsys->d[j];
 
-                BdotB_spec  += BdotB_s*k*part_j->nu/part_j->d;
-                BdotB_fluid += BdotB_f*k*part_j->nu/part_j->d;
-                BdotB_total += BdotB_t*k*part_j->nu/part_j->d;
+                BdotB_spec  += BdotB_s*k*partsys->nu[j]/partsys->d[j];
+                BdotB_fluid += BdotB_f*k*partsys->nu[j]/partsys->d[j];
+                BdotB_total += BdotB_t*k*partsys->nu[j]/partsys->d[j];
  
-                EX_fluid   += partsys->FF[1][0][ijij]*part_j->nu/part_j->d*k;
-                EY_fluid   += partsys->FF[2][0][ijij]*part_j->nu/part_j->d*k;
-                Eeta_fluid += partsys->FF[3][0][ijij]*part_j->nu/part_j->d*k;
-                BX_fluid   += partsys->FF[3][2][ijij]*part_j->nu/part_j->d*k;
-                BY_fluid   -= partsys->FF[3][1][ijij]*part_j->nu/part_j->d*k;
-                Beta_fluid += partsys->FF[2][1][ijij]*part_j->nu/part_j->d*k;
+                EX_fluid   += partsys->FF[1][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                EY_fluid   += partsys->FF[2][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Eeta_fluid += partsys->FF[3][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BX_fluid   += partsys->FF[3][2][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BY_fluid   -= partsys->FF[3][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Beta_fluid += partsys->FF[2][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
 
-                EX_spec    += partsys->FFs[1][0][ijij]*part_j->nu/part_j->d*k;
-                EY_spec    += partsys->FFs[2][0][ijij]*part_j->nu/part_j->d*k;
-                Eeta_spec  += partsys->FFs[3][0][ijij]*part_j->nu/part_j->d*k;
-                BX_spec    += partsys->FFs[3][2][ijij]*part_j->nu/part_j->d*k;
-                BY_spec    -= partsys->FFs[3][1][ijij]*part_j->nu/part_j->d*k;
-                Beta_spec  += partsys->FFs[2][1][ijij]*part_j->nu/part_j->d*k;
+                EX_spec    += partsys->FFs[1][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                EY_spec    += partsys->FFs[2][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Eeta_spec  += partsys->FFs[3][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BX_spec    += partsys->FFs[3][2][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BY_spec    -= partsys->FFs[3][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Beta_spec  += partsys->FFs[2][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
 
-                ne += part_j->ne*k*part_j->nu/part_j->d;
-                u1 += part_j->u[1]*k*part_j->nu/part_j->d;
-                u2 += part_j->u[2]*k*part_j->nu/part_j->d;
-                u3 += part_j->u[3]*k*part_j->nu/part_j->d;
-                V1 += part_j->Ve[1]*k*part_j->nu/part_j->d;
-                V2 += part_j->Ve[2]*k*part_j->nu/part_j->d;
-                V3 += part_j->Ve[3]*k*part_j->nu/part_j->d;
+                ne += ne*k*partsys->nu[j]/partsys->d[j];
+                u1 += u[1]*k*partsys->nu[j]/partsys->d[j];
+                u2 += u[2]*k*partsys->nu[j]/partsys->d[j];
+                u3 += u[3]*k*partsys->nu[j]/partsys->d[j];
+                V1 += Ve[1]*k*partsys->nu[j]/partsys->d[j];
+                V2 += Ve[2]*k*partsys->nu[j]/partsys->d[j];
+                V3 += Ve[3]*k*partsys->nu[j]/partsys->d[j];
 
             }	
         }
@@ -627,25 +1118,25 @@ Simulation::~Simulation(){
                         r3 = x3 - partsys->vecParticle[ijij]->x[3],
                         k = kernel(r1, r2, r3, globals->hx, globals->hy, globals->heta);
 
-                double Ef0 = part_j->E[0], 
-                       Ef1 = part_j->E[1], 
-                       Ef2 = part_j->E[2], 
-                       Ef3 = part_j->E[3],
-                       Es0 = part_j->Es[0], 
-                       Es1 = part_j->Es[1], 
-                       Es2 = part_j->Es[2], 
-                       Es3 = part_j->Es[3];
+                double Ef0 = E[0], 
+                       Ef1 = E[1], 
+                       Ef2 = E[2], 
+                       Ef3 = E[3],
+                       Es0 = Es[0], 
+                       Es1 = Es[1], 
+                       Es2 = Es[2], 
+                       Es3 = Es[3];
 
-                double Bf0 = part_j->B[0], 
-                       Bf1 = part_j->B[1], 
-                       Bf2 = part_j->B[2], 
-                       Bf3 = part_j->B[3],
-                       Bs0 = part_j->Bs[0], 
-                       Bs1 = part_j->Bs[1], 
-                       Bs2 = part_j->Bs[2], 
-                       Bs3 = part_j->Bs[3];
+                double Bf0 = B[0], 
+                       Bf1 = B[1], 
+                       Bf2 = B[2], 
+                       Bf3 = B[3],
+                       Bs0 = Bs[0], 
+                       Bs1 = Bs[1], 
+                       Bs2 = Bs[2], 
+                       Bs3 = Bs[3];
 
-                //x0 = part_j->x[0];
+                //x0 = x[0];
         
 
                 double EdotE_f = Ef0*Ef0 - Ef1*Ef1 - Ef2*Ef2 - x0*x0*Ef3*Ef3,
@@ -655,35 +1146,35 @@ Simulation::~Simulation(){
                        BdotB_s = Bs0*Bs0 - Bs1*Bs1 - Bs2*Bs2 - x0*x0*Bs3*Bs3,
                        BdotB_t = (Bs0+Bf0)*(Bs0+Bf0) - (Bs1+Bf1)*(Bs1+Bf1) - (Bs2+Bf2)*(Bs2+Bf2) - x0*x0*(Bs3+Bf3)*(Bs3+Bf3);
 
-                EdotE_spec  += EdotE_s*k*part_j->nu/part_j->d;
-                EdotE_fluid += EdotE_f*k*part_j->nu/part_j->d;
-                EdotE_total += EdotE_t*k*part_j->nu/part_j->d;
+                EdotE_spec  += EdotE_s*k*partsys->nu[j]/partsys->d[j];
+                EdotE_fluid += EdotE_f*k*partsys->nu[j]/partsys->d[j];
+                EdotE_total += EdotE_t*k*partsys->nu[j]/partsys->d[j];
 
-                BdotB_spec  += BdotB_s*k*part_j->nu/part_j->d;
-                BdotB_fluid += BdotB_f*k*part_j->nu/part_j->d;
-                BdotB_total += BdotB_t*k*part_j->nu/part_j->d;
+                BdotB_spec  += BdotB_s*k*partsys->nu[j]/partsys->d[j];
+                BdotB_fluid += BdotB_f*k*partsys->nu[j]/partsys->d[j];
+                BdotB_total += BdotB_t*k*partsys->nu[j]/partsys->d[j];
  
-                EX_fluid   += partsys->FF[1][0][ijij]*part_j->nu/part_j->d*k;
-                EY_fluid   += partsys->FF[2][0][ijij]*part_j->nu/part_j->d*k;
-                Eeta_fluid += partsys->FF[3][0][ijij]*part_j->nu/part_j->d*k;
-                BX_fluid   += partsys->FF[3][2][ijij]*part_j->nu/part_j->d*k;
-                BY_fluid   -= partsys->FF[3][1][ijij]*part_j->nu/part_j->d*k;
-                Beta_fluid += partsys->FF[2][1][ijij]*part_j->nu/part_j->d*k;
+                EX_fluid   += partsys->FF[1][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                EY_fluid   += partsys->FF[2][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Eeta_fluid += partsys->FF[3][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BX_fluid   += partsys->FF[3][2][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BY_fluid   -= partsys->FF[3][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Beta_fluid += partsys->FF[2][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
 
-                EX_spec    += partsys->FFs[1][0][ijij]*part_j->nu/part_j->d*k;
-                EY_spec    += partsys->FFs[2][0][ijij]*part_j->nu/part_j->d*k;
-                Eeta_spec  += partsys->FFs[3][0][ijij]*part_j->nu/part_j->d*k;
-                BX_spec    += partsys->FFs[3][2][ijij]*part_j->nu/part_j->d*k;
-                BY_spec    -= partsys->FFs[3][1][ijij]*part_j->nu/part_j->d*k;
-                Beta_spec  += partsys->FFs[2][1][ijij]*part_j->nu/part_j->d*k;
+                EX_spec    += partsys->FFs[1][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                EY_spec    += partsys->FFs[2][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Eeta_spec  += partsys->FFs[3][0][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BX_spec    += partsys->FFs[3][2][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                BY_spec    -= partsys->FFs[3][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
+                Beta_spec  += partsys->FFs[2][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
 
-                ne += part_j->ne*k*part_j->nu/part_j->d;
-                u1 += part_j->u[1]*k*part_j->nu/part_j->d;
-                u2 += part_j->u[2]*k*part_j->nu/part_j->d;
-                u3 += part_j->u[3]*k*part_j->nu/part_j->d;
-                V1 += part_j->Ve[1]*k*part_j->nu/part_j->d;
-                V2 += part_j->Ve[2]*k*part_j->nu/part_j->d;
-                V3 += part_j->Ve[3]*k*part_j->nu/part_j->d;
+                ne += ne*k*partsys->nu[j]/partsys->d[j];
+                u1 += u[1]*k*partsys->nu[j]/partsys->d[j];
+                u2 += u[2]*k*partsys->nu[j]/partsys->d[j];
+                u3 += u[3]*k*partsys->nu[j]/partsys->d[j];
+                V1 += Ve[1]*k*partsys->nu[j]/partsys->d[j];
+                V2 += Ve[2]*k*partsys->nu[j]/partsys->d[j];
+                V3 += Ve[3]*k*partsys->nu[j]/partsys->d[j];
 
             }	
         }

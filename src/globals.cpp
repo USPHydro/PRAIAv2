@@ -704,8 +704,16 @@ Globals::Globals(int argc, char** argv){
     sigmaT (double)
     )", cxxopts::value<double>())
 
+        ("sigmab", R"(
+    sigmaB (double)
+    )", cxxopts::value<double>())
+
         ("tauvt", R"(
     tauvT (double)
+    )", cxxopts::value<double>())
+
+        ("K", R"(
+    K (double)
     )", cxxopts::value<double>())
     ;
 
@@ -922,6 +930,8 @@ Globals::Globals(int argc, char** argv){
 
     // other doubles
     this->sigmaT = getDbl("sigmat", 1.);
+    this->sigmaB = getDbl("sigmab", 1.);
+    this->K = getDbl("K", 1.);
     this->tauvT  = getDbl("tauvt", 1.);
 
     // ------------------------
@@ -994,6 +1004,8 @@ Globals::Globals(int argc, char** argv){
               <<" surface_path = " << surface_path << " \n"
               <<" data_path = "<< data_path << "\n"
               <<" sigmat = " << sigmaT << " \n"
+              <<" sigmab = " << sigmaB << " \n"
+              <<" K = " << K << " \n"
               <<" tauvt = " << tauvT << std::endl;
     std::cout<<"#######################################################################################"<<std::endl;
 

@@ -151,7 +151,7 @@ void Freezeout::getPoint(Particle *part){
         }
     }
 
-    fz_nu  = FREEZEOUT(nu);
+    fz_nu = part->nu;// FREEZEOUT(nu);
 
     for(int ii = 0; ii < 4; ii++){
         fz_x[ii] = FREEZEOUT(x[ii]);
@@ -174,9 +174,11 @@ void Freezeout::getPoint(Particle *part){
 
     if(globals->freezeout == 2){
         fz_ucdotn = fabs(fz_u[0]*fz_deledx[0] + fz_u[1]*fz_deledx[1] + fz_u[2]*fz_deledx[2] + fz_u[3]*fz_deledx[3]);
+        //fz_ucdotn = fabs(fz_deledx[0]*fz_deledx[0] - fz_deledx[1]*fz_deledx[1] - fz_deledx[2]*fz_deledx[2] - fz_deledx[3]*fz_deledx[3]/fz_x[0]/fz_x[0]);
         
         for(int ii = 0; ii <=3; ii++){
-            fz_dsigma_[ii] = - fz_nu/fz_ds*fz_deledx[ii]/fz_ucdotn;            
+            fz_dsigma_[ii] = - fz_nu/fz_ds*fz_deledx[ii]/fz_ucdotn;
+            //fz_dsigma_[ii] = - fz_deledx[ii]/fz_ucdotn;            
         }   
     }   
 
@@ -189,7 +191,12 @@ void Freezeout::getPoint(Particle *part){
                 fz_shear[ii][ij] = FREEZEOUT(shear[ii][ij]);
             }
         }
+    
+        fz_shear[0][0] = fz_shear[1][1] + fz_shear[2][2] + fz_shear[3][3]*fz_x[0]*fz_x[0];  
+    
     }
+
+    
 
     if(globals->baryon_density_mode >= 1) 
         fz_nb = FREEZEOUT(nb);
@@ -240,7 +247,9 @@ void Freezeout::getPoint(Particle *part){
     dsigma_1.push_back(fz_dsigma_[1]);
     dsigma_2.push_back(fz_dsigma_[2]);
     dsigma_3.push_back(fz_dsigma_[3]);
+    nu_sigma.push_back(fz_nu/fz_ds);
 
+    shear00.push_back(fz_shear[0][0]);
     shear11.push_back(fz_shear[1][1]);
     shear21.push_back(fz_shear[2][1]);
     shear22.push_back(fz_shear[2][2]);
@@ -253,6 +262,9 @@ void Freezeout::getPoint(Particle *part){
     p.push_back(p_aux);
     e.push_back(fz_e);
     mub.push_back(mu_b_aux);
+    mus.push_back(0);
+    mue.push_back(0);
+    cs2.push_back(cs2_aux);
     
     bulk.push_back(fz_bulk);
 
@@ -267,6 +279,12 @@ void Freezeout::getPoint(Particle *part){
     V1b.push_back(fz_Vb[1]);
     V2b.push_back(fz_Vb[2]);
     V3b.push_back(fz_Vb[3]);
+
+    ns.push_back(0.);
+    V0s.push_back(0.);
+    V1s.push_back(0.);
+    V2s.push_back(0.);
+    V3s.push_back(0.);
     
     E0.push_back(fz_E[0]+fz_Es[0]);
     E1.push_back(fz_E[1]+fz_Es[1]);
@@ -283,42 +301,59 @@ void Freezeout::getPoint(Particle *part){
 int Freezeout::FreezeoutExport(){
     std::ofstream outfile(fo_output);
     for(int i = 0; i < x0.size(); i++){
-        outfile	<<(x0[i])<<" "
+        /*outfile <<(dsigma_0[i])<<" "
+                <<(dsigma_1[i])<<" "
+                <<(dsigma_2[i])<<" "
+                <<(dsigma_3[i])<<" "
+                
+                <<(u0[i])<<" "
+                <<(u1[i])<<" "
+                <<(u2[i])<<" "
+                <<(u3[i])<<" "
+                
+                <<(nu_sigma[i])<<" "
+                
+                <<(bulk[i])<< " "
+                <<(shear00[i])<<" " 
+                <<(shear11[i])<<" "
+                <<(shear22[i])<<" "
+                <<(shear33[i])<<" "
+                <<(shear21[i])<<" "
+                <<(shear31[i])<<" "
+                <<(shear32[i])<<" "
+		        
+                <<(x0[i])<<" "
                 <<(x1[i])<<" "
                 <<(x2[i])<<" "
                 <<(x3[i])<<" "
 
-                <<(u1[i])<<" "
-                <<(u2[i])<<" "
-                <<(u3[i])<<" "
-
-                <<(dsigma_1[i])<<" "
-                <<(dsigma_2[i])<<" "
-                <<(dsigma_3[i])<<" "
-                <<(dsigma_0[i])<<" "
-
-                <<(e[i]*hbarc)<<" "
-                <<(p[i]*hbarc)<<" "
+                <<(e[i])<<" "
                 <<(t[i]*hbarc)<<" "
+                <<(mub[i])<<" "
+                <<(mus[i])<<" "
+                <<(mue[i])<<" "
                 
-                <<(s[i])<<" "
-
-                <<(bulk[i]*hbarc)<<" "
-
-                <<(shear11[i]*hbarc)<<" "
-                <<(shear21[i]*hbarc)<<" "
-                <<(shear22[i]*hbarc)<<" "
-                <<(shear31[i]*hbarc)<<" "
-                <<(shear32[i]*hbarc)<<" "
-                <<(shear33[i]*hbarc)<<" "
-
-                <<(mub[i]*hbarc)<<" "
+                <<(e[i] + p[i])<<" "
+                <<(cs2[i])<<" "
                 <<(nb[i])<<" "
+                <<(ns[i])<<" "
+                <<(ne[i])<<" "
+
                 <<(V0b[i])<<" "
                 <<(V1b[i])<<" "
                 <<(V2b[i])<<" "
                 <<(V3b[i])<<" "
 
+                <<(V0s[i])<<" "
+                <<(V1s[i])<<" "
+                <<(V2s[i])<<" "
+                <<(V3s[i])<<" "
+
+                <<(V0e[i])<<" "
+                <<(V1e[i])<<" "
+                <<(V2e[i])<<" "
+                <<(V3e[i])<<" " 
+                
                 <<(E0[i])<<" "
                 <<(E1[i])<<" "
                 <<(E2[i])<<" "
@@ -327,7 +362,53 @@ int Freezeout::FreezeoutExport(){
                 <<(B0[i])<<" "
                 <<(B1[i])<<" "
                 <<(B2[i])<<" "
-                <<(B3[i])<<std::endl;
+                <<(B3[i])<<std::endl;*/
+        
+        outfile	<<(x0[i])<<" " //1
+                <<(x1[i])<<" " //2
+                <<(x2[i])<<" " //3
+                <<(x3[i])<<" " //4
+
+                <<(u1[i])<<" " //5
+                <<(u2[i])<<" " //6
+                <<(u3[i])<<" " //7
+
+                <<(dsigma_1[i])<<" " //8
+                <<(dsigma_2[i])<<" " //9
+                <<(dsigma_3[i])<<" " //10
+                <<(dsigma_0[i])<<" " //11
+
+                <<(e[i]*hbarc)<<" " //12
+                <<(p[i]*hbarc)<<" " //13
+                <<(t[i]*hbarc)<<" " //14
+
+                <<(s[i])<<" " //15
+
+                <<(bulk[i]*hbarc)<<" " //16 
+
+                <<(shear11[i]*hbarc)<<" " //17
+                <<(shear21[i]*hbarc)<<" " //18
+                <<(shear22[i]*hbarc)<<" " //19
+                <<(shear31[i]*hbarc)<<" " //20
+                <<(shear32[i]*hbarc)<<" " //21
+                <<(shear33[i]*hbarc)<<" " //22
+
+                <<(mub[i]*hbarc)<<" " //23
+                <<(nb[i])<<" " //24
+                <<(V0b[i])<<" " //25
+                <<(V1b[i])<<" " //26
+                <<(V2b[i])<<" " //27
+                <<(V3b[i])<<" " //28
+
+                <<(E0[i])<<" " //29
+                <<(E1[i])<<" " //30
+                <<(E2[i])<<" " //31
+                <<(E3[i])<<" " //32
+
+                <<(B0[i])<<" " //33
+                <<(B1[i])<<" " //34
+                <<(B2[i])<<" " //35
+                <<(B3[i])<<std::endl; //36
     }
     outfile.close();
 

@@ -209,6 +209,11 @@ void IC::hydrodynamic_mode1(){
            delmu_b_de_aux, delmu_b_dnb_aux,
            cs2_aux;
 
+        int bulkcont1 = 0;
+        int bulkcont2 = 0;
+        int bulkcont3 = 0;
+        int bulkcont4 = 0;
+
     while (getline(ic_file, line)){
 
         std::istringstream  iss(line);
@@ -233,12 +238,47 @@ void IC::hydrodynamic_mode1(){
             exit(1);
         } else {
 
-            if( e >= 1.5e-1){
+            //if( e >= 1.5e-1){
+            double umag = sqrt(u1*u1 + u2*u2 + u3*u3*globals->initial_time*globals->initial_time);
 
-                double K = 1.;
 
+            eos->getValues(e/hbarc , nb,                       
+                        &p_aux, &s_aux, &t_aux, &mu_b_aux,
+                        &delp_de_aux, &delp_dnb_aux, 
+                        &delt_de_aux, &delt_dnb_aux,
+                        &delmu_b_de_aux, &delmu_b_dnb_aux,
+                        &cs2_aux);
+
+// 
+            if( e > 1e-3 && fabs(mu_b_aux/t_aux) <= 2.15){
+            //if( e > 1e-3 ){
+
+
+
+                //u2 *= 0.0;
+                //u1 *= 0.0;
+                
+
+
+            //if( e >= 1e-5){
+                //if( e < 1e-3) e = 1e-3;
+                //if(umag > 10.){
+                //    double f = 8./umag;
+                //    u1 *= f;
+                //    u2 *= f;
+                //    u3 *= f;
+                //}
+
+                //double K = 1.5*1.1;
+                double K = globals->K;//3.5;
+                // 19p6 1.5*3.5*1.25
                 e *= K/hbarc;
+                
+                //K = 0.2;
+
                 trace *= K/hbarc;
+
+                //K = 0.;
                 shear11 *= K/hbarc;
                 shear21 *= K/hbarc;
                 shear22 *= K/hbarc;
@@ -301,6 +341,14 @@ void IC::hydrodynamic_mode1(){
                 if(globals->bulk_viscosity_mode == 1)                
                     part->bulk = (part->e - trace)/3. - p_aux;
 
+        double ratiooo = abs(part->bulk)/(part->e + p_aux);
+
+
+        if (ratiooo < 0.01) bulkcont1++;
+        if (ratiooo >= 0.01 && ratiooo < 0.1) bulkcont2++;
+        if (ratiooo >= 0.1 && ratiooo < 0.3) bulkcont3++;
+        if (ratiooo >= 0.3) bulkcont4++;
+
                 if(globals->shear_viscosity_mode == 1){
                     part->shear[1][1] = shear11;
                     part->shear[2][1] = shear21;
@@ -323,6 +371,12 @@ void IC::hydrodynamic_mode1(){
             }
         }
     }
+
+    std::cout << "Bulk viscous pressure distribution:" << std::endl;
+    std::cout << "Ratio |Pi|/(E+P) < 0.01: " << bulkcont1 << " cells" << std::endl;
+    std::cout << "0.01 <= Ratio |Pi|/(E+P) < 0.1: " << bulkcont2 << " cells" << std::endl;
+    std::cout << "0.1 <= Ratio |Pi|/(E+P) < 0.3: " << bulkcont3 << " cells" << std::endl;
+    std::cout << "Ratio |Pi|/(E+P) >= 0.3: " << bulkcont4 << " cells" << std::endl;
 
     vecParticle[l-1]->next = NULL;
     ic_file.close();
@@ -400,6 +454,8 @@ void IC::initializeNucleons(){
         }
     }
     spec_file.close();
+
+
     
     std::cout<<"\t Protons = "<<protons<<std::endl;
     std::cout<<"\t Participants = "<<participants<<std::endl;

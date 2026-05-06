@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <iomanip> 
 
 ParticleSystem::ParticleSystem(
     Globals* globals_, EOS *eos_, IC* ic
@@ -19,6 +20,7 @@ ParticleSystem::ParticleSystem(
     vecParticipant = ic->vecParticipant;
     eos = eos_;
     protons = ic->protons;
+        sph_particle_number = vecParticle.size();
 
     double gmin[3] = {globals->x_min, globals->y_min, globals->eta_min};
     double gmax[3] = {globals->x_max, globals->y_max, globals->eta_max};
@@ -48,6 +50,9 @@ ParticleSystem::ParticleSystem(
     vecParticipant = ic->vecParticipant; 
     eos = eos_;
     protons = ic->protons;
+    sph_particle_number = vecParticle.size();
+
+    std::cout<<"SPH Particles = "<<sph_particle_number<<std::endl;
     
     double gmin[3] = {globals->x_min, globals->y_min, globals->eta_min};
     double gmax[3] = {globals->x_max, globals->y_max, globals->eta_max};
@@ -167,6 +172,7 @@ void ParticleSystem::startDerivativesandGradients(){
         V5[mu] = new double[vecParticle.size()];
         V5_[mu] = new double[vecParticle.size()];
         J5[mu] = new double[vecParticle.size()];
+        vorticity_vector[mu] = new double[vecParticle.size()];
     }
 
     tau_Vb     = new double[vecParticle.size()];
@@ -267,20 +273,23 @@ void ParticleSystem::startDerivativesandGradients(){
         }
     }
 
-
     for(int mu = 0; mu <= 3; mu++){
     for(int nu = 0; nu <= 3; nu++){
-
         M_E_F[mu][nu] = new double[vecParticle.size()];
         M_B_F[mu][nu] = new double[vecParticle.size()];
         M_U_F[mu][nu] = new double[vecParticle.size()];
         M_E_G[mu][nu] = new double[vecParticle.size()];
         M_B_G[mu][nu] = new double[vecParticle.size()];
         M_U_G[mu][nu] = new double[vecParticle.size()];
-
-
     }
     }
+
+
+    // KNUDSEN AND REYNOLDS NUMBERS
+    Kn_shear = new double[vecParticle.size()];
+    Re_1_shear = new double[vecParticle.size()];
+    Kn_bulk = new double[vecParticle.size()];
+    Re_1_bulk = new double[vecParticle.size()];
 
 };
 
@@ -362,6 +371,7 @@ void ParticleSystem::cleanCache(int i, int rk){
         V5[mu][i] = 0.0;
         V5_[mu][i] = 0.0;
         J5[mu][i] = 0.0;
+        vorticity_vector[mu][i] = 0;
     }
 
     tau_Vb[i] = 0.0;
@@ -468,6 +478,13 @@ void ParticleSystem::cleanCache(int i, int rk){
         M_U_G[mu][nu][i] = 0.0;
     }
     }
+
+    // KNUDSEN AND REYNOLDS NUMBERS
+    Kn_shear[i] = 0.0;
+    Re_1_shear[i] = 0.0;
+    Kn_bulk[i] = 0.0;
+    Re_1_bulk[i] = 0.0;
+
 };
 
 void ParticleSystem::computeGradients(int i, double x0){
@@ -598,7 +615,7 @@ void ParticleSystem::computeGradients(int i, double x0){
 
     if(globals->hydrodynamic_mode == 0) eee = 0.; 
     
-    if(globals->electromagnetic_field_mode >= 1 || globals->spectator_field_mode == 1){
+    //if(globals->spectator_field_mode == 1){
         for(int ii = 1; ii <= 3; ii++){
             _T_[ii][i] += (E[ii][i] + Es[ii][i])*ne[i]*(x0/d[i])*eee;
             _F_[ii][i] += Je[ii][i]*(x0/d[i])*mu0;
@@ -606,7 +623,7 @@ void ParticleSystem::computeGradients(int i, double x0){
                 _T_[ii][i] += (FF[ii][nu][i] + FFs[ii][nu][i])*(Ve_[nu][i])*(x0/d[i])*eee;
             }
         }
-    }
+    //}
 
     if(globals->axial_density_mode >= 1){
         _N5_[i] += //-3.*Nc/(2.*pi*pi)
@@ -663,6 +680,43 @@ void ParticleSystem::update(double x0, int rk){
     }
 
     if(rk == 0){
+        // KNUDSEN AND REYNOLDS NUMBERS
+
+        #pragma omp parallel for 
+        for(int i = 0; i < vecParticle.size(); i++){
+
+            if(globals->bulk_viscosity_mode >= 1) {
+                Kn_bulk[i] = fabs(tau_bulk[i]*theta[i]);
+                Re_1_bulk[i] = fabs(bulk[i]/p[i]);
+            }
+
+            if(globals->shear_viscosity_mode >= 1) {
+                double Kn_shear_aux = 0,
+                        Re_1_shear_aux = 0;
+
+                for(int alpha = 0; alpha<4; alpha++){
+                for(int beta = 0; beta<4; beta++){
+                for(int gamma = 0; gamma<4; gamma++){
+                for(int delta = 0; delta<4; delta++){
+
+                        Kn_shear_aux  += g_[alpha][gamma]*
+                                        g_[beta][delta]*
+                                        stress[alpha][beta][i]*
+                                        stress[gamma][delta][i];
+
+                        Re_1_shear_aux  += g_[alpha][gamma]*
+                                        g_[beta][delta]*
+                                        shear[alpha][beta][i]*
+                                        shear[gamma][delta][i];
+                }
+                }
+                }
+                }
+                Kn_shear[i] = tau_shear[i]*sqrt(Kn_shear_aux),
+                Re_1_shear[i] = sqrt(Re_1_shear_aux)/p[i];
+            }
+        }
+
         if(globals->freezeout >= 1)
             fo->FreezeoutCheck();
 
@@ -805,12 +859,21 @@ void ParticleSystem::evolve(double x0){
     // ATUALIZE THE NEXT STEP
     #pragma omp parallel for 
     for(int i = 0; i < vecParticle.size(); i++){
+
+        double e_old = vecParticle[i]->e;
+        double de = 0.;
+
+        for(int rk = 1; rk < globals->rkn+1; rk++)
+            de += vecParticle[i]->de[rk]*globals->rk2[rk-1];
+
+        vecParticle[i]->e += de;
+
         for(int rk = 1; rk < globals->rkn+1; rk++){
             for(int j = 1; j <= 3; j++){ 
                 vecParticle[i]->u[j] += vecParticle[i]->du[j][rk]*globals->rk2[rk-1];
                 vecParticle[i]->x[j] += vecParticle[i]->dx[j][rk]*globals->rk2[rk-1];
             }
-            vecParticle[i]->e += vecParticle[i]->de[rk]*globals->rk2[rk-1];
+            
             //vecParticle[i]->d += vecParticle[i]->dd[rk]*globals->rk2[rk-1];
         }
 
@@ -903,16 +966,19 @@ void ParticleSystem::evolve(double x0){
                                   + vecParticle[i]->B[3]*vecParticle[i]->u[3]*vecParticle[i]->x[0]*vecParticle[i]->x[0])/vecParticle[i]->u[0];
         }
 
+
     }
+
 
     // Exclude negative-energy densities
     for(int i = 0; i < vecParticle.size(); i++){
         if(vecParticle[i]->e <= 0.) {
-            std::cout<<"DEU RUIM e = "<<vecParticle[i]->e<<std::endl;
-            std::cout<<"x1 = "<<vecParticle[i]->_x[1]<<" x2 = "<<vecParticle[i]->_x[2]<<" x3 = "<<vecParticle[i]->_x[3]<<std::endl;
-            std::cout<<"u1 = "<<vecParticle[i]->_u[1]<<" u2 = "<<vecParticle[i]->_u[2]<<" u3 = "<<vecParticle[i]->_u[3]<<std::endl;
+            std::cout<<"[WARNING]"<<std::endl;
+            std::cout<<"i = "<<i<<", e = "<<vecParticle[i]->e<<std::endl;
+            std::cout<<"x1 = ("<<vecParticle[i]->_x[1]<<", "<<vecParticle[i]->_x[2]<<", "<<vecParticle[i]->_x[3]<<")"<<std::endl;
+            std::cout<<"u1 = ("<<vecParticle[i]->_u[1]<<", "<<vecParticle[i]->_u[2]<<", "<<vecParticle[i]->_u[3]<<")"<<std::endl;
             std::cout<<"freezeout = "<<vecParticle[i]->fo<<std::endl;
-            vecParticle[i]->e = 1.5e-1;
+            vecParticle[i]->e = 1e-3/hbarc;//*(1.-0.5);
             for(int mu = 0; mu < 3; mu++){
             for(int nu = 0; nu < 3; nu++){
                 vecParticle[i]->shear[mu][nu] = 0;
@@ -964,29 +1030,285 @@ void ParticleSystem::ConservedCharge(double x0){
         }
         }  
         }
-    
     }*/
 
-    tmax = 0.; emax = 0.;
+    total_internal_energy = 0;
+    transverse_momentum_anisotropy  = 0;
+    transverse_geometry_anisotropy  = 0;
+    longitudinal_momentum_anisotropy  = 0;
+    longitudinal_geometry_anisotropy = 0;
+    vortices  = 0;
+    vb_aligment = 0;
+
+    torque[0] = 0;
+    torque[1] = 0;
+    torque[2] = 0;
+    torque[3] = 0;
+
+    
+    power = 0;
+
+    double tma_num = 0, tma_den = 0;
+    double lma_num = 0, lma_den = 0;
+
+    double vba_num = 0, vba_den1 = 0, vba_den2 = 0;
+
+    double average_x[4] = {0, 0, 0, 0};
+
+    int ii = 0;
+
+    // Primeiro loop: médias, energia, anisotropias de momento,
+    // vorticidade, alinhamento B-vorticidade, torque e potência.
+    for(int i = 0; i < int(sph_particle_number); i++){
+
+        if(e[i] > globals->efo){
+        //if(sqrt(x[1][i]*x[1][i] + x[2][i]*x[2][i] ) < 5.){
+        //if(fabs(x[3][i]) < 4.5){
+            ii++;
+
+            total_internal_energy += e[i]*x0*nu[i]/d[i];
+
+            average_x[1] += x[1][i]*e[i]*x0*nu[i]/d[i];
+            average_x[2] += x[2][i]*e[i]*x0*nu[i]/d[i];
+            average_x[3] += x[3][i]*e[i]*x0*nu[i]/d[i];
+
+            // ------------------------------------------------------------
+            // Anisotropia de momento transversa:
+            //
+            // epsilon_p = int (Txx - Tyy) dV / int (Txx + Tyy) dV
+            //
+            // Se TT já é o tensor energia-momento local, NÃO multiplique por e.
+            // ------------------------------------------------------------
+            tma_num += (TT[1][1][i] - TT[2][2][i])*x0*nu[i]/d[i];
+            tma_den += (TT[1][1][i] + TT[2][2][i])*x0*nu[i]/d[i];
+
+            // ------------------------------------------------------------
+            // Anisotropia longitudinal-transversa de momento:
+            //
+            // compara tau^2 T^{eta eta} com (Txx+Tyy)/2.
+            //
+            // Isso assume que TT[3][3] = T^{eta eta} contravariante em Milne.
+            // ------------------------------------------------------------
+            lma_num += (x0*x0*TT[3][3][i]
+                    - 0.5*(TT[1][1][i] + TT[2][2][i]))*x0*nu[i]/d[i];
+
+            lma_den += (x0*x0*TT[3][3][i]
+                    + 0.5*(TT[1][1][i] + TT[2][2][i]))*x0*nu[i]/d[i];
+
+            // ------------------------------------------------------------
+            // Alinhamento campo magnético-vorticidade.
+            //
+            // Em Milne:
+            // b_mu omega^mu =
+            // b0 w0 - bx wx - by wy - tau^2 beta weta.
+            //
+            // Para que alinhamento positivo corresponda a
+            // B . omega > 0 no LRF, usamos - b_mu omega^mu.
+            // ------------------------------------------------------------
+            vba_num += -(
+                        (B[0][i]+Bs[0][i])*vorticity_vector[0][i]
+                    - (B[1][i]+Bs[1][i])*vorticity_vector[1][i]
+                    - (B[2][i]+Bs[2][i])*vorticity_vector[2][i]
+                    - (B[3][i]+Bs[3][i])*vorticity_vector[3][i]*x[0][i]*x[0][i]
+                    )*e[i]*x0*nu[i]/d[i];
+
+            vba_den1 += std::abs(
+                        (B[0][i]+Bs[0][i])*(B[0][i]+Bs[0][i])
+                    - (B[1][i]+Bs[1][i])*(B[1][i]+Bs[1][i])
+                    - (B[2][i]+Bs[2][i])*(B[2][i]+Bs[2][i])
+                    - (B[3][i]+Bs[3][i])*(B[3][i]+Bs[3][i])*x[0][i]*x[0][i]
+                    )*e[i]*x0*nu[i]/d[i];
+
+            vba_den2 += std::abs(
+                        vorticity_vector[0][i]*vorticity_vector[0][i]
+                    - vorticity_vector[1][i]*vorticity_vector[1][i]
+                    - vorticity_vector[2][i]*vorticity_vector[2][i]
+                    - vorticity_vector[3][i]*vorticity_vector[3][i]*x[0][i]*x[0][i]
+                    )*e[i]*x0*nu[i]/d[i];
+
+            // ------------------------------------------------------------
+            // Norma rms da vorticidade relativística.
+            //
+            // omega^2 = omega_mu omega^mu.
+            // Como omega^mu é espacial no LRF, omega^2 < 0.
+            // Então usamos abs(omega^2).
+            // ------------------------------------------------------------
+            vortices += std::abs(
+                        vorticity_vector[0][i]*vorticity_vector[0][i]
+                        - vorticity_vector[1][i]*vorticity_vector[1][i]
+                        - vorticity_vector[2][i]*vorticity_vector[2][i]
+                        - vorticity_vector[3][i]*vorticity_vector[3][i]*x[0][i]*x[0][i]
+                        )*e[i]*x0*nu[i]/d[i];
+
+            // ------------------------------------------------------------
+            // Aqui você precisa preencher lorentz_force[0], [1], [2]
+            // com as componentes físicas da força de Lorentz.
+            //
+            // Assumindo:
+            // lorentz_force[0] = f_x
+            // lorentz_force[1] = f_y
+            // lorentz_force[2] = f_z
+            //
+            // Se sua terceira componente for f^eta, converta antes para f_z.
+            // ------------------------------------------------------------
+            double lorentz_force[4] = {0,0,0,0};
+
+            for(int mu = 0; mu <= 3; mu++){
+                for(int alpha = 0; alpha <= 3; alpha++){
+                    lorentz_force[mu] += (FF[mu][alpha][i] + FFs[mu][alpha][i])
+                                    * (ne[i]*u_[alpha][i] + Ve_[alpha][i]);
+                }
+            }
+
+
+            // torque espacial: N = r x f
+            //
+            // x_cart = x[1]
+            // y_cart = x[2]
+            // z_cart = tau sinh(eta)
+            //
+            // lorentz_force[0] = f^tau
+            // lorentz_force[1] = f^x
+            // lorentz_force[2] = f^y
+            // lorentz_force[3] = f^eta
+            double z_cart = x0*sinh(x[3][i]);
+
+            double force_z = sinh(x[3][i])*lorentz_force[0]
+                        + x0*cosh(x[3][i])*lorentz_force[3];
+
+            double weight = e[i]*x0*nu[i]/d[i];
+
+            torque[1] += (x[2][i]*force_z
+                        - z_cart*lorentz_force[2])*weight;
+
+            torque[2] += (z_cart*lorentz_force[1]
+                        - x[1][i]*force_z)*weight;
+
+            torque[3] += (x[1][i]*lorentz_force[2]
+                        - x[2][i]*lorentz_force[1])*weight;
+
+
+            // potência mecânica da força de Lorentz:
+            //
+            // usando componentes cartesianas espaciais:
+            // f . v = f_x v_x + f_y v_y + f_z v_z
+            //
+            // Aqui assume-se que v[1], v[2], v[3] são velocidades físicas cartesianas.
+            // Se v[3] for velocidade em eta/Milne, precisa converter também.
+            power += (lorentz_force[1]*v[1][i]
+                    + lorentz_force[2]*v[2][i]
+                    + force_z*v[3][i])*weight;
+        }
+    }
+
+    std::cout<<"Active Particles = "<<ii<<std::endl;
+
+    /*if(ii + fo->nf > int(sph_particle_number*1.01)){
+        std::cout<<"Active "<<ii<<std::endl;
+        std::cout<<"Freezeout "<<fo->nf<<std::endl;
+        std::cout<<"Tot "<<fo->nf + ii<<std::endl;
+        fo->FreezeoutExport();
+        std::cout<<"Freeze-Out Particles: "<<fo->nf<<" from "<<vecParticle.size()<<" at time "<<(time)<<" fm "<<std::endl;
+        std::cout<<"################################################################"<<std::endl;
+        std::cout<<"All fluid did Freezeout \\^._.^(  )ƨ "<<std::endl;
+        exit(0);
+    }*/
+
+    if(tma_den != 0){
+        transverse_momentum_anisotropy = tma_num/tma_den;
+    }
+
+    if(lma_den != 0){
+        longitudinal_momentum_anisotropy = lma_num/lma_den;
+    }
+
+    if(vba_den1 > 0 && vba_den2 > 0){
+        vb_aligment = vba_num/(sqrt(vba_den1)*sqrt(vba_den2));
+    }
+
+    if(total_internal_energy > 0){
+        vortices /= total_internal_energy;
+        vortices = sqrt(vortices);
+
+        average_x[1] /= total_internal_energy;
+        average_x[2] /= total_internal_energy;
+        average_x[3] /= total_internal_energy;
+
+        torque[1] /= total_internal_energy;
+        torque[2] /= total_internal_energy;
+        torque[3] /= total_internal_energy;
+
+        power /= total_internal_energy;
+    }
+
+
+    // Segundo loop: anisotropias geométricas usando o centro calculado acima.
+    double tga_num = 0, tga_den = 0;
+
+    for(int i = 0; i < int(sph_particle_number); i++){
+
+        if(e[i] > globals->efo){
+        //if(sqrt(x[1][i]*x[1][i] + x[2][i]*x[2][i] ) < 5.){
+        //if(fabs(x[3][i]) < 4.5){ 
+         tga_num += (
+                        pow(x[2][i] - average_x[2], 2)
+                    - pow(x[1][i] - average_x[1], 2)
+                    )*e[i]*x0*nu[i]/d[i];
+
+            tga_den += (
+                        pow(x[2][i] - average_x[2], 2)
+                    + pow(x[1][i] - average_x[1], 2)
+                    )*e[i]*x0*nu[i]/d[i];
+
+            longitudinal_geometry_anisotropy +=
+                    pow(x[3][i] - average_x[3], 2)
+                    *e[i]*x0*nu[i]/d[i];
+        }
+    }
+
+    if(tga_den != 0){
+        transverse_geometry_anisotropy = tga_num/tga_den;
+    }
+
+    if(total_internal_energy > 0){
+        longitudinal_geometry_anisotropy /= total_internal_energy;
+    }
+
+
+    tmax = 0.; emax = 0., nbmax = 0., mu_b_max = 0.;
+    Re_1_bulk_min = 1e10; Re_1_shear_min = 1e10;
+    Re_1_bulk_max = -1e10; Re_1_shear_max = -1e10;
+    Kn_bulk_min = 1e10; Kn_shear_min = 1e10;
+    Kn_bulk_max = -1e10; Kn_shear_max = -1e10;
 
     //#pragma omp parallel for
     for(int i = 0; i < vecParticle.size(); i++){
-
-
         if(t[i] > tmax) tmax = t[i];
         if(e[i] > emax) emax = e[i];
+        if(nb[i] > nbmax) nbmax = nb[i];
+        if(mu_b[i] > mu_b_max) mu_b_max = mu_b[i];
 
-        Ne_charge += vecParticle[i]->nu/vecParticle[i]->d*(vecParticle[i]->ne*vecParticle[i]->u[0] + vecParticle[i]->Ve[0])*x0;
-        Nb_charge += vecParticle[i]->nu/vecParticle[i]->d*(vecParticle[i]->nb*vecParticle[i]->u[0] + vecParticle[i]->Vb[0])*x0;
-        Ns_charge += vecParticle[i]->nu/vecParticle[i]->d*(vecParticle[i]->ns*vecParticle[i]->u[0] + vecParticle[i]->Vs[0])*x0;
-        Ve_charge += vecParticle[i]->nu/vecParticle[i]->d*vecParticle[i]->Ve[0]*x0;
-        Vb_charge += vecParticle[i]->nu/vecParticle[i]->d*vecParticle[i]->Vb[0]*x0;
-        Vs_charge += vecParticle[i]->nu/vecParticle[i]->d*vecParticle[i]->Vs[0]*x0;
-        S += vecParticle[i]->nu/vecParticle[i]->d*s[i]*vecParticle[i]->u[0]*x0;
-        N5_charge += vecParticle[i]->nu/vecParticle[i]->d*(vecParticle[i]->n5*vecParticle[i]->u[0] + vecParticle[i]->V5[0])*x0;
-        V5_charge += vecParticle[i]->nu/vecParticle[i]->d*vecParticle[i]->V5[0]*x0;
-        Nspecific += vecParticle[i]->nu;
-        E_ += vecParticle[i]->nu/vecParticle[i]->d*x0*(TT[0][0][i])*hbarc;
+        if(Re_1_bulk[i] < Re_1_bulk_min) Re_1_bulk_min = Re_1_bulk[i];
+        if(Re_1_shear[i] < Re_1_shear_min) Re_1_shear_min = Re_1_shear[i];
+        if(Re_1_bulk[i] > Re_1_bulk_max) Re_1_bulk_max = Re_1_bulk[i];
+        if(Re_1_shear[i] > Re_1_shear_max) Re_1_shear_max = Re_1_shear[i];
+        if(Kn_bulk[i] < Kn_bulk_min) Kn_bulk_min = Kn_bulk[i];
+        if(Kn_shear[i] < Kn_shear_min) Kn_shear_min = Kn_shear[i];
+        if(Kn_bulk[i] > Kn_bulk_max) Kn_bulk_max = Kn_bulk[i];
+        if(Kn_shear[i] > Kn_shear_max) Kn_shear_max = Kn_shear[i];
+
+        Ne_charge += nu[i]/d[i]*(ne[i]*u[0][i] + Ve[0][i])*x0;
+        Nb_charge += nu[i]/d[i]*(nb[i]*u[0][i] + Vb[0][i])*x0;
+        //Ns_charge += nu[i]/d[i]*(ns[i]*u[0][i] + Vs[0][i])*x0;
+        //N5_charge += nu[i]/d[i]*(n5[i]*u[0][i] + V5[0][i])*x0;
+        Ve_charge += nu[i]/d[i]*Ve[0][i]*x0;
+        Vb_charge += nu[i]/d[i]*Vb[0][i]*x0;
+        //Vs_charge += nu[i]/d[i]*Vs[0][i]*x0;
+        //V5_charge += nu[i]/d[i]*V5[0][i]*x0;
+        //Nspecific += nu[i];
+
+        S += nu[i]/d[i]*s[i]*u[0][i]*x0;
+        E_ += nu[i]/d[i]*x0*(TT[0][0][i])*hbarc;
     }
 }
 
@@ -1021,6 +1343,8 @@ double ParticleSystem::getD(double x1, double x2, double x3){
 };
 
 void ParticleSystem::setNu(){
+
+
     #pragma omp parallel for 
     for(int i = 0; i < vecParticle.size(); i++){
         /*double sum1 = 0;
@@ -1028,6 +1352,8 @@ void ParticleSystem::setNu(){
         for(int l = grid->grid[i][0] - 1; l <= grid->grid[i][0] + 1; l++){
         for(int m = grid->grid[i][1] - 1; m <= grid->grid[i][1] + 1; m++){
         for(int n = grid->grid[i][2] - 1; n <= grid->grid[i][2] + 1; n++){
+
+
 
             int i_grid = l + m*grid->ngrid[0] + n*grid->ngrid[0]*grid->ngrid[1];
             
@@ -1046,9 +1372,11 @@ void ParticleSystem::setNu(){
         }
         } 
         }*/
-        vecParticle[i]->nu = 1;//vecParticle[i]->d/sum1;
+        vecParticle[i]->nu = 1.;
+        //vecParticle[i]->nu = vecParticle[i]->d/sum1;
     }
 
+ 
     #pragma omp parallel for 
     for(int i = 0; i < vecParticle.size(); i++){
         double d = 0.;
@@ -1088,7 +1416,7 @@ void ParticleSystem::initializeElectromagnetism(){
         cleanCache(i,0);
     }
 
-    double scaling = 0.8*1.7125;//00.;
+    double scaling = 0.8;//00.;
 
     int n = 200;
     double y0 = fabs(vecSpectator[0]->y_b),
@@ -1097,6 +1425,8 @@ void ParticleSystem::initializeElectromagnetism(){
            dy = (yf - yi)/double(n-1),
            a = 1./2.;
     double x0 = globals->initial_time;
+
+    
 
     g_[3][3] = -x0*x0;
     g[3][3] = -1./x0/x0;
@@ -1115,6 +1445,7 @@ void ParticleSystem::initializeElectromagnetism(){
         }
 
     }
+
 
     #pragma omp parallel for 
     for(int i = 0; i < vecParticle.size(); i++){
@@ -1163,7 +1494,6 @@ void ParticleSystem::initializeElectromagnetism(){
         if(globals->electric_diffusion_mode < 1) continue;
         for(int ii = 0; ii < 4; ii++) vecParticle[i]->Ve[ii] = Je[ii][i] - vecParticle[i]->ne*u[ii][i];
     }
-
 
     /*// GRID FOR PARTICIPANTS 
 
@@ -1229,7 +1559,7 @@ void ParticleSystem::initializeElectromagnetism(){
         for(int m = grid->grid[i][1] - 1; m <= grid->grid[i][1] + 1; m++){
         for(int n = grid->grid[i][2] - 1; n <= grid->grid[i][2] + 1; n++){
 
-            int i_grid = grid->particle_grid[i];
+            int i_grid = l + m*grid->ngrid[0] + n*grid->ngrid[0]*grid->ngrid[1];//grid->particle_grid[i];
 
             if(grid->grid_start_at_particle[i_grid] == -1) continue;
             
@@ -1250,17 +1580,19 @@ void ParticleSystem::initializeElectromagnetism(){
         d[i] = 1.;
     }
 
+
     #pragma omp parallel for 
     for(int i = 0; i < vecParticle.size(); i++){
 
         double Ex = 0., Ey = 0., Eeta = 0.;
         double Bx = 0., By = 0., Beta = 0.;
+        double a = 0;
 
         for(int l = grid->grid[i][0] - 1; l <= grid->grid[i][0] + 1; l++){
         for(int m = grid->grid[i][1] - 1; m <= grid->grid[i][1] + 1; m++){
         for(int n = grid->grid[i][2] - 1; n <= grid->grid[i][2] + 1; n++){
 
-            int i_grid = grid->particle_grid[i];
+            int i_grid = l + m*grid->ngrid[0] + n*grid->ngrid[0]*grid->ngrid[1];//grid->particle_grid[i];
 
             if(grid->grid_start_at_particle[i_grid] == -1) continue;
             
@@ -1274,6 +1606,7 @@ void ParticleSystem::initializeElectromagnetism(){
                        r3 = x[3][i] - x[3][j],
                        k = kernelb(r1,scaling)*kernelb(r2,scaling)*kernelb(r3,scaling);
 
+                a += nu[j]/d[j]*k;
                 Ex   += nu[j]/d[j]*vecParticle[j]->Ex*k;
                 Ey   += nu[j]/d[j]*vecParticle[j]->Ey*k;
                 Eeta += nu[j]/d[j]*vecParticle[j]->Eeta*k;
@@ -1285,18 +1618,23 @@ void ParticleSystem::initializeElectromagnetism(){
         } 
         }
 
-        FF[1][0][i] = Ex;
-        FF[2][0][i] = Ey;
-        FF[3][0][i] = Eeta;
-        FF[3][1][i] = -By;
-        FF[3][2][i] = Bx;
+        FF[1][0][i] = Ex/a;
+        FF[2][0][i] = Ey/a;
+        FF[3][0][i] = Eeta/a;
+        FF[3][1][i] = -By/a;
+        FF[3][2][i] = Bx/a;
 
-        FF[0][1][i] = -Ex;
-        FF[0][2][i] = -Ey;
-        FF[0][3][i] = -Eeta;
-        FF[1][3][i] = By;
-        FF[2][3][i] = -Bx;
+        FF[0][1][i] = -Ex/a;
+        FF[0][2][i] = -Ey/a;
+        FF[0][3][i] = -Eeta/a;
+        FF[1][3][i] = By/a;
+        FF[2][3][i] = -Bx/a;
 
+        //vecParticle[i]->Ex = Ex;
+        //vecParticle[i]->Ey = Ey;
+        //vecParticle[i]->Eeta = Eeta;
+        //vecParticle[i]->Bx = Bx;
+        //vecParticle[i]->By = By;
 
         // Levi-Civita Terms
         for(int ii = 0; ii < 12; ii++){
@@ -1319,15 +1657,23 @@ void ParticleSystem::initializeElectromagnetism(){
         for(int nu = 0; nu <=3; nu++){
             vecParticle[i]->E[mu] += FF[mu][nu][i]*u_[nu][i];
             vecParticle[i]->B[mu] += GG[mu][nu][i]*u_[nu][i];
+            //E[mu][i] += FF[mu][nu][i]*u_[nu][i];
+            //B[mu][i] += GG[mu][nu][i]*u_[nu][i];
         }
         }
     }
 
-    int N = 0.;
+    std::cout<<x0<<std::endl;
+
+    double Ne_from_Je = 0.0;
     for(int i = 0; i < vecParticle.size(); i++){
-        N += vecParticle[i]->nu/d[i]*Je[0][i]*x0;
+        double vol = nu[i]/d[i] * x0;
+        Ne_from_Je   += vol * Je[0][i];
     }
-    std::cout<<" Initial N charge = "<<N<<std::endl;
+
+    std::cout << "Integral Je0        = " << Ne_from_Je << std::endl;
+
+    //exit(0);
 
     /*#pragma omp parallel for
     for(int i = 0; i < vecParticle.size(); i++){
@@ -1357,17 +1703,17 @@ void ParticleSystem::initializeElectromagnetism(){
             FF[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*B[beta][i]/x0;
             GG[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*E[beta][i]/x0;
         }
-    }
+    }*/
 
-    for(int i = 0; i < vecParticle.size(); i++){
-        std::cout<<"Ey/F10"<<" = "<<vecParticle[i]->Ex/(FF[0][1][i])<<std::endl;
-        std::cout<<"Ey/F20"<<" = "<<vecParticle[i]->Ey/(FF[0][2][i])<<std::endl;    
-        std::cout<<"Ez/F30"<<" = "<<vecParticle[i]->Eeta/(FF[0][3][i])<<std::endl;
-        std::cout<<"-By/F31"<<" = "<<-vecParticle[i]->By/(FF[1][3][i])<<std::endl;
-        std::cout<<"Bx/F32"<<" = "<<vecParticle[i]->Bx/(FF[2][3][i])<<std::endl;
-    }
-
-    exit(0);*/
+    // Lembrar de inicializar variáveis para fazer esse teste
+    //for(int i = 0; i < vecParticle.size(); i++){
+    //    std::cout<<"Ey/F10"<<" = "<<vecParticle[i]->Ex/(FF[0][1][i])<<std::endl;
+    //    std::cout<<"Ey/F20"<<" = "<<vecParticle[i]->Ey/(FF[0][2][i])<<std::endl;    
+    //    std::cout<<"Ez/F30"<<" = "<<vecParticle[i]->Eeta/(FF[0][3][i])<<std::endl;
+    //    std::cout<<"-By/F31"<<" = "<<-vecParticle[i]->By/(FF[1][3][i])<<std::endl;
+    //    std::cout<<"Bx/F32"<<" = "<<vecParticle[i]->Bx/(FF[2][3][i])<<std::endl;
+    //}
+    //exit(0);
 
 
     if(globals->axial_density_mode < 1) return;
@@ -1404,6 +1750,8 @@ void ParticleSystem::getValues5(double *_stress_, double *_vorticity_){
 
     *_stress_ = 0.;
     *_vorticity_ = 0;
+
+    double a = 0;
 
     int igrid = grid->getGridIndex(0, 0.);
     int jgrid = grid->getGridIndex(1, 0.);
@@ -1448,12 +1796,14 @@ void ParticleSystem::getValues5(double *_stress_, double *_vorticity_){
             
             *_stress_+= nu[j]/d[j]*wwwwww*W_ij;
             *_vorticity_ += nu[j]/d[j]*www*W_ij;
+            a += nu[j]/d[j]*W_ij;
         }
     }    
     }
     }
 
-
+    *_stress_ /= a;
+    *_vorticity_ /= a;
 
 }
 
@@ -1463,6 +1813,8 @@ void ParticleSystem::getValues4(double *jx, double *jy, double *jz, double *j_j)
     *jy = 0.;
     *jz = 0.;
     *j_j = 0.;
+
+    double a = 0;
 
     int igrid = grid->getGridIndex(0, 0.);
     int jgrid = grid->getGridIndex(1, 0.);
@@ -1493,6 +1845,8 @@ void ParticleSystem::getValues4(double *jx, double *jy, double *jz, double *j_j)
                    j3 = u[3][j],
                    j0 = u[0][j];
 
+                    a +=nu[j]/d[j]*W_ij;
+
             *jx += nu[j]/d[j]*j1*W_ij;
             *jy += nu[j]/d[j]*j2*W_ij;
             *jz += nu[j]/d[j]*j3*W_ij;
@@ -1505,7 +1859,10 @@ void ParticleSystem::getValues4(double *jx, double *jy, double *jz, double *j_j)
     }
     }
 
-
+    *jx /= a;
+    *jy /= a;
+    *jz /= a;
+    *j_j /= a;
 
 };
 
@@ -1528,10 +1885,21 @@ void ParticleSystem::getValues3(double x0,
     *f31s = 0;
     *f32s = 0;
 
+    double a = 0;
 
     int igrid = grid->getGridIndex(0, 0.);
     int jgrid = grid->getGridIndex(1, 0.);
     int kgrid = grid->getGridIndex(2, 0.);
+
+
+    double Ex_smooth_recalc = 0;
+    double Ey_smooth_recalc = 0;
+    double Eeta_smooth_recalc = 0;
+
+    double Bx_smooth_recalc = 0;
+    double  By_smooth_recalc = 0;
+
+    double xx = 0, yy = 0, etaeta = 0;
 
     for(int l = igrid - 1; l <= igrid + 1; l++){
     for(int m = jgrid - 1; m <= jgrid + 1; m++){
@@ -1546,18 +1914,53 @@ void ParticleSystem::getValues3(double x0,
                 jj++){
 
             int j = grid->particle_position_at_grid[jj];
-            double 	r1 = - x[1][j],
-                    r2 = - x[2][j],
-                    r3 = - x[3][j],
+            double 	r1 = 0. - x[1][j],
+                    r2 = 0. - x[2][j],
+                    r3 = 0. - x[3][j],
                     W_ij = kernel(r1, r2, r3, globals->hx);  
 
 
-            *f10t += nu[j]/d[j]*(FFs[1][0][j]+FF[1][0][j])*W_ij;
-            *f20t += nu[j]/d[j]*(FFs[2][0][j]+FF[2][0][j])*W_ij;
-            *f30t += nu[j]/d[j]*(FFs[3][0][j]+FF[3][0][j])*W_ij;
-            *f21t += nu[j]/d[j]*(FFs[2][1][j]+FF[2][1][j])*W_ij;
-            *f31t += nu[j]/d[j]*(FFs[3][1][j]+FF[3][1][j])*W_ij;
-            *f32t += nu[j]/d[j]*(FFs[3][2][j]+FF[3][2][j])*W_ij;
+                    double Ex_recalc = 0.0;
+                    double Ey_recalc = 0.0;
+                    double Eeta_recalc = 0.0;
+                    double Bx_recalc = 0.0;
+                    double By_recalc = 0.0;
+
+                    for (int s = 0; s < vecSpectator.size(); s++) {
+                        double X   = x[1][j] - vecSpectator[s]->x;
+                        double Y   = x[2][j] - vecSpectator[s]->y;
+                        double ETA = x[3][j] - vecSpectator[s]->y_b;
+                        double Z   = x0 * sinh(ETA);
+                        double r   = sqrt(X*X + Y*Y + Z*Z);
+
+                        Ex_recalc   += alpha * cosh(ETA) * X / (r*r*r);
+                        Ey_recalc   += alpha * cosh(ETA) * Y / (r*r*r);
+                        Eeta_recalc += alpha * Z / x0 / (r*r*r);
+
+                        Bx_recalc   +=  alpha * sinh(ETA) * Y / (r*r*r) / x0;
+                        By_recalc   += -alpha * sinh(ETA) * X / (r*r*r) / x0;
+                    }
+
+                    double w = nu[j] / d[j] * W_ij;
+
+                    Ex_smooth_recalc += w * Ex_recalc;
+                    Ey_smooth_recalc += w * Ey_recalc;
+                    Eeta_smooth_recalc += w * Eeta_recalc;
+
+                    Bx_smooth_recalc += w * Bx_recalc;
+                    By_smooth_recalc += w * By_recalc;
+                    xx += x[1][j]*w;
+                    yy += x[2][j]*w;
+                    etaeta += x[3][j]*w;
+
+            a += nu[j]/d[j]*W_ij;
+
+            *f10t += nu[j]/d[j]*(FF[1][0][j])*W_ij;
+            *f20t += nu[j]/d[j]*(FF[2][0][j])*W_ij;
+            *f30t += nu[j]/d[j]*(FF[3][0][j])*W_ij;
+            *f21t += nu[j]/d[j]*(FF[2][1][j])*W_ij;
+            *f31t += nu[j]/d[j]*(FF[3][1][j])*W_ij;
+            *f32t += nu[j]/d[j]*(FF[3][2][j])*W_ij;
 
             *f10s += nu[j]/d[j]*FFs[1][0][j]*W_ij;
             *f20s += nu[j]/d[j]*FFs[2][0][j]*W_ij;
@@ -1570,6 +1973,21 @@ void ParticleSystem::getValues3(double x0,
     }
     }
     }   
+
+    std::cout<<"Center = "<<xx/a<<" "<<yy/a<<" "<<etaeta/a<<std::endl;
+
+    *f10t /= a;
+    *f20t /= a;
+    *f30t /= a;
+    *f21t /= a;
+    *f31t /= a;
+    *f32t /= a;
+    *f10s = Ex_smooth_recalc/a;
+    *f20s = Ey_smooth_recalc/a;
+    *f30s = Eeta_smooth_recalc/a;
+    *f21s = Eeta_smooth_recalc/a;
+    *f31s = -By_smooth_recalc/a;
+    *f32s = Bx_smooth_recalc/a ;
  };
 
 
@@ -1586,6 +2004,7 @@ void ParticleSystem::getValues3(double x0,
     int igrid = grid->getGridIndex(0, 0.);
     int jgrid = grid->getGridIndex(1, 0.);
     int kgrid = grid->getGridIndex(2, 0.);
+    double a = 0;
 
     for(int l = igrid - 1; l <= igrid + 1; l++){
     for(int m = jgrid - 1; m <= jgrid + 1; m++){
@@ -1632,6 +2051,7 @@ void ParticleSystem::getValues3(double x0,
                BB2 = Bs0*Bs0 - Bs1*Bs1 - Bs2*Bs2 - x0*x0*Bs3*Bs3,
                BB3 = (Bs0+B0)*(Bs0+B0) - (Bs1+B1)*(Bs1+B1) - (Bs2+B2)*(Bs2+B2) - x0*x0*(Bs3+B3)*(Bs3+B3);
 
+            a += nu[j]/d[j]*W_ij;
             *ee1 += nu[j]/d[j]*(EE1)*W_ij;
             *ee2 += nu[j]/d[j]*(EE2)*W_ij;
             *ee3 += nu[j]/d[j]*(EE3)*W_ij;
@@ -1642,6 +2062,13 @@ void ParticleSystem::getValues3(double x0,
     }
     }
     }
+
+    *ee1 /= a;
+    *ee2 /= a;
+    *ee3 /= a;
+    *bb1 /= a;
+    *bb2 /= a;
+    *bb3 /= a;
 }
 
 void ParticleSystem::getValues(double x1, double x2, double x3, double* e, double* u_1, double* u_2, double* u_3){
@@ -1656,6 +2083,8 @@ void ParticleSystem::getValues(double x1, double x2, double x3, double* e, doubl
     int igrid = grid->getGridIndex(0, 0.);
     int jgrid = grid->getGridIndex(1, 0.);
     int kgrid = grid->getGridIndex(2, 0.);
+
+    double a = 0;
 
     for(int l = igrid - 1; l <= igrid + 1; l++){
     for(int m = jgrid - 1; m <= jgrid + 1; m++){
@@ -1675,6 +2104,7 @@ void ParticleSystem::getValues(double x1, double x2, double x3, double* e, doubl
                     r3 = x3 - x[3][j],
                     W_ij = kernel(r1, r2, r3, globals->hx);     
 
+            a += nu[j]/d[j]*W_ij;
             *u_1 += nu[j]/d[j]*u[1][j]*W_ij;
             *u_2 += nu[j]/d[j]*u[2][j]*W_ij;
             *u_3 += nu[j]/d[j]*u[3][j]*W_ij;
@@ -1684,9 +2114,61 @@ void ParticleSystem::getValues(double x1, double x2, double x3, double* e, doubl
     }
     }
     }
+
+    *e /= a;
+    *u_1 /= a;
+    *u_2 /= a;
+    *u_3 /= a;   
     
 };
 
+
+void ParticleSystem::getThermo(double *epsilon, double *baryondens){
+
+
+    *epsilon = 0.;
+    *baryondens = 0;
+
+    int igrid = grid->getGridIndex(0, 0.);
+    int jgrid = grid->getGridIndex(1, 0.);
+    int kgrid = grid->getGridIndex(2, 0.);
+
+    double a = 0;
+
+    for(int l = igrid - 1; l <= igrid + 1; l++){
+    for(int m = jgrid - 1; m <= jgrid + 1; m++){
+    for(int n = kgrid - 1; n <= kgrid + 1; n++){ 
+
+        int i_grid = l + m*grid->ngrid[0] + n*grid->ngrid[0]*grid->ngrid[1];
+
+        if(grid->grid_start_at_particle[i_grid] == -1) continue;
+
+        for(int jj = grid->grid_start_at_particle[i_grid]; 
+                jj <= grid->grid_end_at_particle[i_grid]; 
+                jj++){
+
+            int j = grid->particle_position_at_grid[jj];
+            double 	r1 = - x[1][j],
+                    r2 = - x[2][j],
+                    r3 = - x[3][j],
+                    W_ij = kernel(r1, r2, r3, globals->hx);     
+
+            //double x0 = x[0][j];
+            a += nu[j]/d[j]*W_ij;
+            *epsilon += nu[j]/d[j]*e[j]*W_ij;
+            *baryondens += nu[j]/d[j]*nb[j]*W_ij;
+        }
+    }    
+    }
+    }
+
+    *epsilon /= a;
+    *baryondens /= a;
+
+
+
+
+}
 
 
 void ParticleSystem::inversion4x4(double (*M)[4], double (*Minv)[4]) {

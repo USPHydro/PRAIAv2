@@ -9,7 +9,9 @@
 #define PI       acos(-1.)
 #define RK_ORDER 2
 #define NUM_SPCE 2001
-#define NUM_PRTC 201
+//#define NUM_PRTC 201
+#define NUM_PRTC 321
+
 
 // pi
 const double pi = 3.14159265358979323846264338327950288419716939937510;
@@ -425,7 +427,7 @@ int main(int argc, char* argv[]) {
 
                     hatFmunu[1][0] = a/pow(cosh(rho),2)*sin(theta);
                     hatFmunu[2][0] = 0;//-a/pow(cosh(rho),2)*sin(theta);
-                    hatFmunu[3][0] = a/pow(cosh(rho),2);//*sin(theta);
+                    hatFmunu[3][0] = 0;//a/pow(cosh(rho),2);//*sin(theta);
 
                     double ne = (2./tau/tau/tau)/mu0*a*cos(theta)/cosh(rho)/cosh(rho);
             

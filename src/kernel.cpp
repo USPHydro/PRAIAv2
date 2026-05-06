@@ -128,7 +128,23 @@ double grad_kernel3(double x, double y, double z, double hx){
 // mas agora eles devolvem apenas W(|x|)
 // -----------------------------
 
-double kernelb(double x, double h){
+double kernelb(double x, double h) {
+    double q = fabs(x)/h;
+    double a = 1./6./h;
+
+    return	(q < 1.0) ? a*(pow(2.-q,3.) - 4.*pow(1.-q,3.)) : 
+            (q < 2.0) ? a*(pow(2.-q,3.)) : 0.;
+}
+
+double grad_kernelb(double x, double h){												// Função que calcular a derivada do kernenl em r;
+    double q = fabs(x)/h;
+    double a = 1./6./h;
+
+    return	(q < 1.0) ? -3.*a*sgn(x)*((pow(2.-q,2.) - 4.*pow(1.-q,2.)))/h :
+            (q < 2.0) ? -3.*a*sgn(x)*(pow(2.-q,2.))/h : 0.;
+};
+
+/*double kernelb(double x, double h){
     double r = std::fabs(x);
     double q = r/h;
     double sigma = 1.0 / M_PI;
@@ -151,7 +167,7 @@ double grad_kernelb(double x, double h){
 
     double d = dW_dr(r, h);
     return d * (x/r);
-}
+}*/
 
 
 
