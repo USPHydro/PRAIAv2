@@ -57,17 +57,53 @@ hydrodynam*I*c
      simul*A*tor
 ```
 
-*Compilation*:
+## Build
 
-bash compile.sh
+Configure and compile with CMake:
 
-*Usage*:
+```bash
+cmake -S . -B build
+cmake --build build
+```
 
-./PRAIA config_file.sh
+The build executable is created at:
 
-*Help*:
+```bash
+./build/PRAIA
+```
 
+To install/copy the executable into the project root:
+
+```bash
+cmake --install build
+```
+
+After install, the executable is available at:
+
+```bash
+./PRAIA
+```
+
+Equivalently, from inside the build directory:
+
+```bash
+cd build
+make install
+```
+
+## Usage
+
+Run a configuration file:
+
+```bash
+./PRAIA configs/gubser.cfg
+```
+
+Show help:
+
+```bash
 ./PRAIA --help
+```
 
 
 Note: The input file formats (such as equation of state, initial conditions, and output files) are defined within the code itself. The code is currently being rewritten, so a significant portion is still unreadable and under documentation.
