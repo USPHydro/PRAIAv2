@@ -1,7 +1,7 @@
 #ifndef GRID_2
 #define GRID_2
 
-#include "grid2.hpp"
+#include "grid2.h"
 #include <iostream>
 #include <algorithm>
 #include <omp.h>

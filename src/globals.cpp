@@ -1,4 +1,4 @@
-/*#include "globals.hpp"
+/*#include "globals.h"
 #include <boost/program_options.hpp>
 #include <fstream>
 #include <string>
@@ -100,8 +100,8 @@ Globals::Globals(int argc, char** argv){
             "1 - On\n"
             "2 - On + External Field\n")
 
-        ("spectator_field_mode", po::value<int>(), 
-            "Spectator Field Mode\n" 
+        ("nucleon_field_mode", po::value<int>(), 
+            "Nucleon Field Mode\n" 
             "[DEFAULT = 0] \n\n"
             "0 - Off\n"
             "1 - On\n"
@@ -123,8 +123,8 @@ Globals::Globals(int argc, char** argv){
             "2 - Fourth Order Runge Kutta\n"
             "3 - Implicity Mehtod [Not Implemented]\n")
 
-        ("freezeout", po::value<int>(),
-            "This flag indicates if PRAIA must calculate and output the freezeout/switching surface\n"
+        ("switching", po::value<int>(),
+            "This flag indicates if PRAIA must calculate and output the switching surface\n"
             "[DEFAULT = 1]\n\n"
             "0 - No\n"
             "1 - Yes [with Temperature]\n"
@@ -147,9 +147,9 @@ Globals::Globals(int argc, char** argv){
         ("x_max", po::value<double>(), "Maximum Grid Size in X dim (fm) [No Default = 10]\n")
         ("y_max", po::value<double>(), "Minimum Grid Size in Y dim (fm) [No Default = 10]\n")
         ("eta_max", po::value<double>(), "Maximum Grid Size in ETA dim [No Default = 6]\n")
-        ("tfo", po::value<double>(), "Freeze-Out Temperature (GeV) [Default = 0.14]\n")
-        ("efo", po::value<double>(), "Freeze-Out Temperature (GeV) [Default = 0.14]\n")
-        ("save_evolution_step", po::value<int>(), "Freezeout Temperature (GeV) [No Default]\n")
+        ("tsw", po::value<double>(), "Switching Temperature (GeV) [Default = 0.14]\n")
+        ("esw", po::value<double>(), "Switching Energy (GeV) [Default = 0.14]\n")
+        ("save_evolution_step", po::value<int>(), "Switching Temperature (GeV) [No Default]\n")
 
         ("energy", po::value<double>(), "Collision Energy (GeV) [Default = 200]\n")
 
@@ -159,8 +159,8 @@ Globals::Globals(int argc, char** argv){
 
         ("eos_path", po::value<std::string>(), "Equation of State File Path")
         ("ic_path", po::value<std::string>(), "Initial Condition File Path")
-        ("spec_path", po::value<std::string>(), "Spectators File Path")
-        ("surface_path", po::value<std::string>(), "Freeze-Out Hypersurface OutFile")
+        ("spec_path", po::value<std::string>(), "Nucleons File Path")
+        ("surface_path", po::value<std::string>(), "Switching Hypersurface OutFile")
         ("data_path", po::value<std::string>(), "Data path")
 
         ("sigmat", po::value<double>(), ".")
@@ -238,8 +238,8 @@ Globals::Globals(int argc, char** argv){
     if(vm.count("electromagnetic_field_mode")) 
         this->electromagnetic_field_mode = vm["electromagnetic_field_mode"].as<int>();
 
-    if(vm.count("spectator_field_mode")) 
-        this->spectator_field_mode = vm["spectator_field_mode"].as<int>();
+    if(vm.count("nucleon_field_mode")) 
+        this->nucleon_field_mode = vm["nucleon_field_mode"].as<int>();
 
     if (vm.count("eos")) 
         this->eos = vm["eos"].as<int>();
@@ -247,8 +247,8 @@ Globals::Globals(int argc, char** argv){
     if (vm.count("integrator")) 
         this->integrator = vm["integrator"].as<int>();
 
-    if (vm.count("freezeout")) 
-        this->freezeout = vm["freezeout"].as<int>();
+    if (vm.count("switching")) 
+        this->switching = vm["switching"].as<int>();
 
     if (vm.count("save_evolution")) 
         this->save_evolution = vm["save_evolution"].as<int>();
@@ -294,11 +294,11 @@ Globals::Globals(int argc, char** argv){
     if (vm.count("heta")) 
         this->heta = vm["heta"].as<double>();
 
-    if (vm.count("tfo")) 
-        this->tfo = vm["tfo"].as<double>()/hbarc;
+    if (vm.count("tsw")) 
+        this->tsw = vm["tsw"].as<double>()/hbarc;
 
-    if (vm.count("efo")) 
-        this->efo = vm["efo"].as<double>()/hbarc;
+    if (vm.count("esw")) 
+        this->esw = vm["esw"].as<double>()/hbarc;
 
     if (vm.count("energy")) 
         this->energy = vm["energy"].as<double>();
@@ -382,7 +382,7 @@ Globals::Globals(int argc, char** argv){
               <<" electromagnetic_field_mode = " << electromagnetic_field_mode << " \n"
               <<" eos = " << eos << " \n"
               <<" integrator = " << integrator << " \n"
-              <<" freezeout = " << freezeout << " \n"
+              <<" switching = " << switching << " \n"
               <<" save_evolution = " << save_evolution << " \n"
               <<" initial_time = " << initial_time << " \n"
               <<" final_time = " << final_time << " \n"
@@ -393,7 +393,7 @@ Globals::Globals(int argc, char** argv){
               <<" x_max = " << x_max << " \n"
               <<" y_max = " << y_max << " \n"
               <<" eta_max = " << eta_max << " \n"
-              <<" tfo = " << tfo*hbarc << " \n"
+              <<" tsw = " << tsw*hbarc << " \n"
               <<" save_evolution_step = " << save_evolution_step  << " \n"
               <<" hx = " << hx << " \n"
               <<" hy = " << hy << " \n"
@@ -409,9 +409,9 @@ Globals::Globals(int argc, char** argv){
 }*/
 
 // src/globals.cpp
-#include "globals.hpp"
+#include "globals.h"
 
-#include "cxxopts.hpp"   // coloque cxxopts.hpp no include path (ex: src/ ou include/)
+#include "cxxopts.h"
 #include <fstream>
 #include <string>
 #include <iostream>
@@ -419,7 +419,7 @@ Globals::Globals(int argc, char** argv){
 #include <cctype>
 #include <algorithm>
 
-// Note: Globals members must be declared in globals.hpp.
+// Note: Globals members must be declared in globals.h.
 // This file implements the Globals constructor and keeps behavior similar to the original.
 
 Globals::Globals(int argc, char** argv){
@@ -441,6 +441,23 @@ Globals::Globals(int argc, char** argv){
 
     0 - Hydrodynamic Test
     1 - AMPT Genesis Initial Conditions
+    )", cxxopts::value<int>())
+
+        ("backreaction", R"(
+    Backreaction of fields on the fluid
+    [DEFAULT = 1]
+
+    0 - Off
+    1 - On
+    )", cxxopts::value<int>())
+
+        ("system_dynamics_mode", R"(
+    System Dynamics Mode
+    [DEFAULT = 0]
+
+    0 - Original implementation
+    2 - Experimental matrix implementation in systemdynamics_2
+    3 - Reduced matrix implementation in systemdynamics_3
     )", cxxopts::value<int>())
 
         ("reset_velocity", R"(
@@ -549,8 +566,8 @@ Globals::Globals(int argc, char** argv){
     2 - On + External Field
     )", cxxopts::value<int>())
 
-        ("spectator_field_mode", R"(
-    Spectator Field Mode
+        ("nucleon_field_mode", R"(
+    Nucleon Field Mode
     [DEFAULT = 0]
 
     0 - Off
@@ -578,8 +595,8 @@ Globals::Globals(int argc, char** argv){
     3 - Implicit Method [Not Implemented]
     )", cxxopts::value<int>())
 
-        ("freezeout", R"(
-    This flag indicates if PRAIA must calculate and output the freezeout/switching surface
+        ("switching", R"(
+    This flag indicates if PRAIA must calculate and output the switching surface
     [DEFAULT = 1]
 
     0 - No
@@ -649,13 +666,13 @@ Globals::Globals(int argc, char** argv){
     [Default = 6]
     )", cxxopts::value<double>())
 
-        ("tfo", R"(
-    Freeze-Out Temperature (GeV)
+        ("tsw", R"(
+    Switching Temperature (GeV)
     [Default = 0.14]
     )", cxxopts::value<double>())
 
-        ("efo", R"(
-    Freeze-Out Energy (GeV)
+        ("esw", R"(
+    Switching Energy (GeV)
     [Default = 0.14]
     )", cxxopts::value<double>())
 
@@ -689,11 +706,11 @@ Globals::Globals(int argc, char** argv){
     )", cxxopts::value<std::string>())
 
         ("spec_path", R"(
-    Spectators File Path
+    Nucleons File Path
     )", cxxopts::value<std::string>())
 
         ("surface_path", R"(
-    Freeze-Out Hypersurface OutFile
+    Switching Hypersurface OutFile
     )", cxxopts::value<std::string>())
 
         ("data_path", R"(
@@ -712,8 +729,20 @@ Globals::Globals(int argc, char** argv){
     tauvT (double)
     )", cxxopts::value<double>())
 
+        ("bulk_zeta_over_s_amplitude", R"(
+    Bulk zeta/s amplitude used in the hydrodynamic_mode = 1 parametrization
+    )", cxxopts::value<double>())
+
+        ("eta_shear_over_s", R"(
+    Shear eta/s used in the hydrodynamic_mode = 1 parametrization
+    )", cxxopts::value<double>())
+
         ("K", R"(
     K (double)
+    )", cxxopts::value<double>())
+
+        ("K_nb", R"(
+    K_nb (double)
     )", cxxopts::value<double>())
     ;
 
@@ -734,11 +763,11 @@ Globals::Globals(int argc, char** argv){
         ("axial_density_mode", "Axial Density Mode", cxxopts::value<int>())
         ("axial_diffusion_mode", "Axial Diffusion Mode", cxxopts::value<int>())
         ("electromagnetic_field_mode", "Electromagnetic Field Mode", cxxopts::value<int>())
-        ("spectator_field_mode", "Spectator Field Mode", cxxopts::value<int>())
+        ("nucleon_field_mode", "Nucleon Field Mode", cxxopts::value<int>())
 
         ("eos", "Equation of State Kind", cxxopts::value<int>())
         ("integrator", "ODE Integrator Method", cxxopts::value<int>())
-        ("freezeout", "Calculate freezeout/switching surface", cxxopts::value<int>())
+        ("switching", "Calculate switching surface", cxxopts::value<int>())
         ("save_evolution", "Save hydro data", cxxopts::value<int>())
         ("save_evolution_step", "Save evolution step", cxxopts::value<int>())
 
@@ -757,17 +786,19 @@ Globals::Globals(int argc, char** argv){
         ("hy", "smoothing length hy (fm)", cxxopts::value<double>())
         ("heta", "smoothing length heta (fm)", cxxopts::value<double>())
 
-        ("tfo", "Freeze-Out Temperature (GeV)", cxxopts::value<double>())
-        ("efo", "Freeze-Out Energy (GeV)", cxxopts::value<double>())
+        ("tsw", "Switching Temperature (GeV)", cxxopts::value<double>())
+        ("esw", "Switching Energy (GeV)", cxxopts::value<double>())
         ("energy", "Collision Energy (GeV)", cxxopts::value<double>())
 
         ("eos_path", "Equation of State File Path", cxxopts::value<std::string>())
         ("ic_path", "Initial Condition File Path", cxxopts::value<std::string>())
-        ("spec_path", "Spectators File Path", cxxopts::value<std::string>())
-        ("surface_path", "Freeze-Out Hypersurface OutFile", cxxopts::value<std::string>())
+        ("spec_path", "Nucleons File Path", cxxopts::value<std::string>())
+        ("surface_path", "Switching Hypersurface OutFile", cxxopts::value<std::string>())
         ("data_path", "Data path", cxxopts::value<std::string>())
 
         ("sigmat", "sigmaT", cxxopts::value<double>())
+        ("bulk_zeta_over_s_amplitude", "Bulk zeta/s amplitude", cxxopts::value<double>())
+        ("eta_shear_over_s", "Shear eta/s", cxxopts::value<double>())
         ("tauvt", "tauvT", cxxopts::value<double>())
     ;*/
 
@@ -871,6 +902,8 @@ Globals::Globals(int argc, char** argv){
 
     // integer flags and modes
     this->hydrodynamic_mode       = getInt("hydrodynamic_mode");
+    this->backreaction            = getInt("backreaction", 1);
+    this->system_dynamics_mode    = getInt("system_dynamics_mode");
     this->reset_velocity          = getInt("reset_velocity");
     this->bulk_viscosity_mode     = getInt("bulk_viscosity_mode");
     this->shear_viscosity_mode    = getInt("shear_viscosity_mode");
@@ -883,12 +916,12 @@ Globals::Globals(int argc, char** argv){
     this->axial_density_mode      = getInt("axial_density_mode");
     this->axial_diffusion_mode    = getInt("axial_diffusion_mode");
     this->electromagnetic_field_mode = getInt("electromagnetic_field_mode");
-    this->spectator_field_mode    = getInt("spectator_field_mode");
+    this->nucleon_field_mode    = getInt("nucleon_field_mode");
 
     // main params
     this->eos                = getInt("eos");
     this->integrator         = getInt("integrator", 1); // default 1 as in original comment
-    this->freezeout          = getInt("freezeout", 0);
+    this->switching          = getInt("switching", 0);
     this->save_evolution     = getInt("save_evolution");
     this->save_evolution_step= getInt("save_evolution_step");
 
@@ -911,9 +944,9 @@ Globals::Globals(int argc, char** argv){
     hy = hx;
     heta = hx;
 
-    // freezeout temps (converted using hbarc constant)
-    if (has_opt("tfo")) this->tfo = getDbl("tfo")/hbarc;
-    if (has_opt("efo")) this->efo = getDbl("efo")/hbarc;
+    // switching temps (converted using hbarc constant)
+    if (has_opt("tsw")) this->tsw = getDbl("tsw")/hbarc;
+    if (has_opt("esw")) this->esw = getDbl("esw")/hbarc;
 
     this->energy = getDbl("energy", 200.0);
 
@@ -931,7 +964,10 @@ Globals::Globals(int argc, char** argv){
     // other doubles
     this->sigmaT = getDbl("sigmat", 1.);
     this->sigmaB = getDbl("sigmab", 1.);
+    this->bulk_zeta_over_s_amplitude = getDbl("bulk_zeta_over_s_amplitude", 8.*pi/15.);
+    this->eta_shear_over_s = getDbl("eta_shear_over_s", 0.08);
     this->K = getDbl("K", 1.);
+    this->K_nb = getDbl("K_nb", 1.);
     this->tauvT  = getDbl("tauvt", 1.);
 
     // ------------------------
@@ -971,6 +1007,8 @@ Globals::Globals(int argc, char** argv){
     // ------------------------
     std::cout <<" Selected Parameters: \n";
     std::cout <<" hydrodynamic_mode = " << hydrodynamic_mode << " \n"
+              <<" backreaction = " << backreaction << " \n"
+              <<" system_dynamics_mode = " << system_dynamics_mode << " \n"
               <<" reset_velocity = " << reset_velocity << " \n"
               <<" bulk_viscosity_mode = " << bulk_viscosity_mode << " \n"
               <<" shear_viscosity_mode = " << shear_viscosity_mode << " \n"
@@ -979,10 +1017,10 @@ Globals::Globals(int argc, char** argv){
               <<" electric_density_mode = " << electric_density_mode << " \n"
               <<" electric_diffusion_mode = " << electric_diffusion_mode << " \n"
               <<" electromagnetic_field_mode = " << electromagnetic_field_mode << " \n"
-              <<" spectator_field_mode = " << spectator_field_mode << " \n"
+              <<" nucleon_field_mode = " << nucleon_field_mode << " \n"
               <<" eos = " << eos << " \n"
               <<" integrator = " << integrator << " \n"
-              <<" freezeout = " << freezeout << " \n"
+              <<" switching = " << switching << " \n"
               <<" save_evolution = " << save_evolution << " \n"
               <<" initial_time = " << initial_time << " \n"
               <<" final_time = " << final_time << " \n"
@@ -993,19 +1031,22 @@ Globals::Globals(int argc, char** argv){
               <<" x_max = " << x_max << " \n"
               <<" y_max = " << y_max << " \n"
               <<" eta_max = " << eta_max << " \n"
-              <<" tfo = " << tfo*hbarc << " \n"
-              <<" efo = " << efo*hbarc << " \n"
+              <<" tsw = " << tsw*hbarc << " \n"
+              <<" esw = " << esw*hbarc << " \n"
               <<" save_evolution_step = " << save_evolution_step  << " \n"
               <<" hx = " << hx << " \n"
-              <<" hy = " << hy << " \n"
-              <<" heta = "<< heta << " \n"
+              //<<" hy = " << hy << " \n"
+              //<<" heta = "<< heta << " \n"
               <<" eos_path = " << eos_path << " \n"
               <<" ic_path = " << ic_path << " \n"
               <<" surface_path = " << surface_path << " \n"
               <<" data_path = "<< data_path << "\n"
               <<" sigmat = " << sigmaT << " \n"
               <<" sigmab = " << sigmaB << " \n"
+              <<" bulk_zeta_over_s_amplitude = " << bulk_zeta_over_s_amplitude << " \n"
+              <<" eta_shear_over_s = " << eta_shear_over_s << " \n"
               <<" K = " << K << " \n"
+                <<" K_nb = " << K_nb << " \n"
               <<" tauvt = " << tauvT << std::endl;
     std::cout<<"#######################################################################################"<<std::endl;
 
@@ -1013,6 +1054,8 @@ Globals::Globals(int argc, char** argv){
 
     outfile   <<"#Selected Parameters: \n";
     outfile   <<"hydrodynamic_mode = " << hydrodynamic_mode << " \n"
+              <<"backreaction = " << backreaction << " \n"
+              <<"system_dynamics_mode = " << system_dynamics_mode << " \n"
               <<"reset_velocity = " << reset_velocity << " \n"
               <<"bulk_viscosity_mode = " << bulk_viscosity_mode << " \n"
               <<"shear_viscosity_mode = " << shear_viscosity_mode << " \n"
@@ -1021,10 +1064,10 @@ Globals::Globals(int argc, char** argv){
               <<"electric_density_mode = " << electric_density_mode << " \n"
               <<"electric_diffusion_mode = " << electric_diffusion_mode << " \n"
               <<"electromagnetic_field_mode = " << electromagnetic_field_mode << " \n"
-              <<"spectator_field_mode = " << spectator_field_mode << " \n"
+              <<"nucleon_field_mode = " << nucleon_field_mode << " \n"
               <<"eos = " << eos << " \n"
               <<"integrator = " << integrator << " \n"
-              <<"freezeout = " << freezeout << " \n"
+              <<"switching = " << switching << " \n"
               <<"save_evolution = " << save_evolution << " \n"
               <<"initial_time = " << initial_time << " \n"
               <<"final_time = " << final_time << " \n"
@@ -1035,17 +1078,23 @@ Globals::Globals(int argc, char** argv){
               <<"x_max = " << x_max << " \n"
               <<"y_max = " << y_max << " \n"
               <<"eta_max = " << eta_max << " \n"
-              <<"tfo = " << tfo*hbarc << " \n"
-              <<"efo = " << efo*hbarc << " \n"
+              <<"tsw = " << tsw*hbarc << " \n"
+              <<"esw = " << esw*hbarc << " \n"
               <<"save_evolution_step = " << save_evolution_step  << " \n"
               <<"hx = " << hx << " \n"
-              <<"hy = " << hy << " \n"
-              <<"heta = "<< heta << " \n"
+              //<<"hy = " << hy << " \n"
+              //<<"heta = "<< heta << " \n"
               <<"eos_path = " << eos_path << " \n"
               <<"ic_path = " << ic_path << " \n"
               <<"surface_path = " << surface_path << " \n"
               <<"data_path = "<< data_path << "\n"
               <<"sigmat = " << sigmaT << " \n"
+                <<"sigmab = " << sigmaB << " \n"
+                <<"bulk_zeta_over_s_amplitude = " << bulk_zeta_over_s_amplitude << " \n"
+                <<"eta_shear_over_s = " << eta_shear_over_s << " \n"
+                <<"K = " << K << " \n"
+                <<"K_nb = " << K_nb << " \n"
+                
               <<"tauvt = " << tauvT << std::endl;
 
     outfile.close();

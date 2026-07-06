@@ -1,4 +1,4 @@
-#include "kernel.hpp"
+#include "kernel.h"
 
 double sgn(double k){														// Função que retorna o sinal de um número k;
     if(k>0.) return 1.;

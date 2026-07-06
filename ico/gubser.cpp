@@ -9,8 +9,8 @@
 #define PI       acos(-1.)
 #define RK_ORDER 2
 #define NUM_SPCE 2001
-//#define NUM_PRTC 201
-#define NUM_PRTC 321
+#define NUM_PRTC 201
+//#define NUM_PRTC 321
 
 
 // pi
@@ -300,7 +300,7 @@ int main(int argc, char* argv[]) {
     edo       *prtch,*prtchl,*prtchr;
     ads_to_ch *prtct;
     ch_to_h   *prtc;
-    for(int i=0;i<30;i++){
+    for(int i=0;i<40;i++){
         prtchr = new edo[int((NUM_SPCE+1)/2)];
         prtchl = new edo[int((NUM_SPCE+1)/2)];
         prtch  = new edo[NUM_SPCE];

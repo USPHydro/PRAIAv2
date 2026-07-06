@@ -5,9 +5,9 @@
 #include <vector>
 
 
-#include "simulation.hpp"
-#include "particle.hpp"
-#include "kernel.hpp"
+#include "simulation.h"
+#include "particle.h"
+#include "kernel.h"
 
 Simulation::Simulation(
     Globals* globals_, EOS *eos_, ParticleSystem* partsys_
@@ -18,11 +18,11 @@ Simulation::Simulation(
 };
 
 Simulation::Simulation(
-    Globals* globals_, EOS *eos_, Freezeout* fo_, ParticleSystem* partsys_
+    Globals* globals_, EOS *eos_, Switching* sw_, ParticleSystem* partsys_
     ){
     globals = globals_;
     eos = eos_;
-    fo = fo_;
+    sw = sw_;
     partsys = partsys_;
 };
 
@@ -53,12 +53,12 @@ void Simulation::evolve(){
            delmu_b_de_aux, delmu_b_dnb_aux,
            cs2_aux;
 
-    if(globals->freezeout >= 1){
+    if(globals->switching >= 1){
         do{
 
-            partsys->ConservedCharge(time);
+            partsys->computeConservedCharges(time);
 
-            if(globals->spectator_field_mode == 1 || globals->electromagnetic_field_mode == 1){
+            if(globals->nucleon_field_mode >= 1 || globals->electromagnetic_field_mode >= 1){
 
                 partsys->getValues2(0.,0.,0., &ee1, &ee2, &ee3, &bb1, &bb2, &bb3);
                 partsys->getValues3(time, 
@@ -79,22 +79,21 @@ void Simulation::evolve(){
                             &delmu_b_de_aux, &delmu_b_dnb_aux,
                             &cs2_aux);
             
-            std::cout<<"Freeze-Out Particles: "<<fo->nf<<" from "<<partsys->vecParticle.size()
-                     <<" | Nb = "<<partsys->Nb_charge
-                     <<" | Vb = "<<partsys->Vb_charge
-                     <<" | Ne = "<<partsys->Ne_charge
-                     <<" | Ve = "<<partsys->Ve_charge
-                     <<" | Ns = "<<partsys->Ns_charge
-                     <<" | Vs = "<<partsys->Vs_charge
-                     <<" | N5 = "<<partsys->N5_charge
-                     <<" | V5 = "<<partsys->V5_charge
-                     <<" | S = "<<partsys->S  
-                     <<" | E = "<<partsys->E_
-                     <<" | Ns = "<<partsys->Nspecific  
-                     <<" | tmax = "<<partsys->tmax*hbarc
-                     <<" | mu_b_max = "<<partsys->mu_b_max*hbarc
-                     <<" | emax = "<<partsys->emax*hbarc
-                     <<" | nbmax = "<<partsys->nbmax
+            std::cout<<"Switching Particles: "<<sw->nf<<" from "<<partsys->vecParticle.size()
+                     <<" | Total B Charge = "<<partsys->total_charge[0]
+                     <<" | Diff B Chagre = "<<partsys->total_charge_diffusion[0]
+                     <<" | Total Q Charge = "<<partsys->total_charge[1]
+                     <<" | Diff Q Charge = "<<partsys->total_charge_diffusion[1]
+                     <<" | Total S Charge = "<<partsys->total_charge[2]
+                     <<" | Diff S Charge = "<<partsys->total_charge_diffusion[2]
+                     <<" | Total 5 Charge = "<<partsys->total_charge[3]
+                     <<" | Diff 5 Charge = "<<partsys->total_charge_diffusion[3]
+                     <<" | Entropy = "<<partsys->S  
+                     <<" | Energy = "<<partsys->E_
+                     <<" | Tmax = "<<partsys->tmax*hbarc
+                     <<" | muB_max = "<<partsys->chemical_potential_max[0]*hbarc
+                     <<" | eps_max = "<<partsys->emax*hbarc
+                     <<" | nb_max = "<<partsys->nbmax
                      <<" | Re_1_bulk_min = "<<partsys->Re_1_bulk_min
                      <<" | Re_1_bulk_max = "<<partsys->Re_1_bulk_max
                      <<" | Re_1_shear_min = "<<partsys->Re_1_shear_min
@@ -106,14 +105,14 @@ void Simulation::evolve(){
                      <<" at time "<<time<<" fm and step "<<step<<std::endl;
 
                     outfile<<time<<" "                        // 0 - Time
-                        <<partsys->Nb_charge<<" "            // 1 - Total Baryon Charge
-                        <<partsys->Vb_charge<<" "            // 2 - Total Baryon Diffusion
-                        <<partsys->Ne_charge<<" "            // 3 - Total Electric Charge
-                        <<partsys->Ve_charge<<" "            // 4 - Total Electric Diffusion
-                        <<partsys->Ns_charge<<" "            // 5 - Total Strange Charge
-                        <<partsys->Vs_charge<<" "            // 6 - Total Strange Diffusion
-                        <<partsys->N5_charge<<" "            // 7 - Total Axial Charge
-                        <<partsys->V5_charge<<" "            // 8 - Total Axial Diffusion
+                        <<partsys->total_charge[0]<<" "            // 1 - Total Baryon Charge
+                        <<partsys->total_charge_diffusion[0]<<" "            // 2 - Total Baryon Diffusion
+                        <<partsys->total_charge[1]<<" "            // 3 - Total Electric Charge
+                        <<partsys->total_charge_diffusion[1]<<" "            // 4 - Total Electric Diffusion
+                        <<partsys->total_charge[2]<<" "            // 5 - Total Strange Charge
+                        <<partsys->total_charge_diffusion[2]<<" "            // 6 - Total Strange Diffusion
+                        <<partsys->total_charge[3]<<" "            // 7 - Total Axial Charge
+                        <<partsys->total_charge_diffusion[3]<<" "            // 8 - Total Axial Diffusion
                         <<partsys->S<<" "                    // 9 - Total Entropy
                         <<partsys->E_<<" "                   // 10 - Total Energy
                         <<f10t<<" "                          // 11 - Ex total
@@ -149,7 +148,7 @@ void Simulation::evolve(){
                         <<mu_b_aux*hbarc<<" "                // 41 - Baryon Chemical Potential at Center
                         <<p_aux*hbarc<<" "                   // 42 - Pressure at Center
                         <<s_aux<<" "                         // 43 - Entropy Density at Center
-                        <<partsys->mu_b_max*hbarc<<" "       // 44 - Maximum Baryon Chemical Potential
+                        <<partsys->chemical_potential_max[0]*hbarc<<" "       // 44 - Maximum Baryon Chemical Potential
                         <<partsys->nbmax<<" "                // 45 - Maximum Baryon Density
                         <<partsys->Re_1_bulk_min<<" "        // 46 - Minimum Inverse Reynolds Number - Bulk
                         <<partsys->Re_1_bulk_max<<" "        // 47 - Maximum Inverse Reynolds Number - Bulk
@@ -181,11 +180,12 @@ void Simulation::evolve(){
             step++;
             time += globals->time_step;
             if(time > globals->final_time) break;
-        }while(fo->nf < partsys->vecParticle.size() && 1.);
-        fo->FreezeoutExport();
-        std::cout<<"Freeze-Out Particles: "<<fo->nf<<" from "<<partsys->vecParticle.size()<<" at time "<<(time)<<" fm "<<std::endl;
+        //}while(sw->nf < partsys->vecParticle.size() && 1. - double(sw->nf)/double(partsys->vecParticle.size()) > 0.005);
+        }while(sw->nf < partsys->vecParticle.size());
+        sw->SwitchingExport();
+        std::cout<<"Switching Particles: "<<sw->nf<<" from "<<partsys->vecParticle.size()<<" at time "<<(time)<<" fm "<<std::endl;
         std::cout<<"################################################################"<<std::endl;
-        std::cout<<"All fluid did Freezeout \\^._.^(  )ƨ "<<std::endl;
+        std::cout<<"All fluid did Switching \\^._.^(  )ƨ "<<std::endl;
     } else {
         do{
             if(globals->save_evolution == 1){
@@ -252,69 +252,69 @@ void Simulation::exportData(int step){
        }
        }
        
-        outfile << partsys->x[0][i] << " "
-                << partsys->x[1][i] << " "
-                << partsys->x[2][i] << " "
-                << partsys->x[3][i] << " "
-                << partsys->u[1][i] << " "
-                << partsys->u[2][i] << " "
-                << partsys->u[3][i] << " "
-                << partsys->e[i]*hbarc << " " 
-                << partsys->p[i]*hbarc << " " 
-                << partsys->t[i]*hbarc << " "
-                << partsys->d[i]    << " " 
-                << partsys->bulk[i]*hbarc << " "
-                << partsys->nb[i]   << " " 
-                << partsys->Vb[1][i]   << " " 
-                << partsys->Vb[2][i]   << " "
-                << partsys->Vb[3][i]   << " " 
-                << partsys->ne[i]   << " " 
-                << partsys->Ve[1][i]   << " " 
-                << partsys->Ve[2][i]   << " "
-                << partsys->Ve[3][i]   << " " 
-                << partsys->shear[1][1][i]*hbarc << " "
-                << partsys->shear[2][1][i]*hbarc << " "
-                << partsys->shear[2][2][i]*hbarc << " "
-                << partsys->shear[3][1][i]*hbarc << " "
-                << partsys->shear[3][2][i]*hbarc << " "
-                << partsys->shear[3][3][i]*hbarc << " "
-                << Ef1 << " "
-                << Ef2 << " "
-                << Ef3 << " "
-                << Bf1 << " "
-                << Bf2 << " "
-                << Bf3 << " "
-                << sqrt(Kn_shear_aux) << " "
-                << partsys->Kn_bulk[i] << " "
-                << partsys->Kn_shear[i] << " "
-                << partsys->Re_1_bulk[i] << " "
-                << partsys->Re_1_shear[i] << " "
-                << partsys->FF[1][0][i] << " "
-                << partsys->FF[2][0][i] << " "
-                << partsys->FF[3][0][i] << " "
-                << partsys->FF[3][2][i] << " "
-                << -partsys->FF[3][1][i] << " "
-                << partsys->FF[2][1][i] << " "
-                << partsys->FFs[1][0][i] << " "
-                << partsys->FFs[2][0][i] << " "
-                << partsys->FFs[3][0][i] << " "
-                << partsys->FFs[3][2][i] << " "
-                << -partsys->FFs[3][1][i] << " "
-                << partsys->FFs[2][1][i] << " "
-                << EdotE_f<<" "
-                << EdotE_s<<" "
-                << EdotE_t<<" "
-                << BdotB_f<<" "
-                << BdotB_s<<" "
-                << BdotB_t<<" "
-                << partsys->n5[i] << " "
-                << partsys->V5[1][i] << " "
-                << partsys->V5[2][i] << " "
-                << partsys->V5[3][i] << " "
-                << partsys->mu_e[i] << " "
-                << partsys->mu_5[i] << " "
-                << partsys->mu_b[i]*hbarc << " "
-                << partsys->s[i]/partsys->nb[i] <<std::endl;
+        outfile << partsys->x[0][i] << " " //0
+                << partsys->x[1][i] << " " //1
+                << partsys->x[2][i] << " " //2
+                << partsys->x[3][i] << " " //3
+                << partsys->u[1][i] << " " //4
+                << partsys->u[2][i] << " " //5
+                << partsys->u[3][i] << " " //6
+                << partsys->e[i]*hbarc << " " //7
+                << partsys->p[i]*hbarc << " " //8
+                << partsys->t[i]*hbarc << " " //9
+                << partsys->d[i]    << " " //10
+                << partsys->bulk[i]*hbarc << " " //11
+                << partsys->charge_density[0][i]   << " " //12
+                << partsys->charge_diffusion[0][1][i]   << " " //13
+                << partsys->charge_diffusion[0][2][i]   << " " //14
+                << partsys->charge_diffusion[0][3][i]   << " " //15
+                << partsys->charge_density[1][i]   << " " //16
+                << partsys->charge_diffusion[1][1][i]   << " " //17
+                << partsys->charge_diffusion[1][2][i]   << " " //18
+                << partsys->charge_diffusion[1][3][i]   << " " //19
+                << partsys->shear[1][1][i]*hbarc << " " //20
+                << partsys->shear[2][1][i]*hbarc << " " //21
+                << partsys->shear[2][2][i]*hbarc << " " //22
+                << partsys->shear[3][1][i]*hbarc << " " //23
+                << partsys->shear[3][2][i]*hbarc << " " //24
+                << partsys->shear[3][3][i]*hbarc << " " //25
+                << Ef1 << " " //26
+                << Ef2 << " " //27
+                << Ef3 << " " //28
+                << Bf1 << " " //29
+                << Bf2 << " " //30
+                << Bf3 << " " //31
+                << sqrt(Kn_shear_aux) << " " //32
+                << partsys->Kn_bulk[i] << " " //33
+                << partsys->Kn_shear[i] << " " //34
+                << partsys->Re_1_bulk[i] << " " //35
+                << partsys->Re_1_shear[i] << " " //36
+                << partsys->FF[1][0][i] << " " //37
+                << partsys->FF[2][0][i] << " " //38
+                << partsys->FF[3][0][i] << " " //39
+                << partsys->FF[3][2][i] << " " //40
+                << -partsys->FF[3][1][i] << " " //41
+                << partsys->FF[2][1][i] << " " //42
+                << partsys->FFs[1][0][i] << " " //43
+                << partsys->FFs[2][0][i] << " " //44
+                << partsys->FFs[3][0][i] << " " //45
+                << partsys->FFs[3][2][i] << " " //46
+                << -partsys->FFs[3][1][i] << " " //47
+                << partsys->FFs[2][1][i] << " " //48
+                << EdotE_f<<" " //49
+                << EdotE_s<<" " //50
+                << EdotE_t<<" " //51
+                << BdotB_f<<" " //52
+                << BdotB_s<<" " //53
+                << BdotB_t<<" " //54
+                << partsys->charge_density[3][i] << " " //55
+                << partsys->charge_diffusion[3][1][i] << " " //56
+                << partsys->charge_diffusion[3][2][i] << " " //57
+                << partsys->charge_diffusion[3][3][i] << " " //58
+                << partsys->chemical_potential[1][i] << " " //59
+                << partsys->chemical_potential[3][i] << " " //60
+                << partsys->chemical_potential[0][i]*hbarc << " " //61
+                << partsys->s[i]/partsys->charge_density[0][i] <<std::endl;
     }
     outfile.close(); 
 
@@ -341,7 +341,7 @@ void Simulation::exportData(int step){
                EdotE_spec = 0., EdotE_fluid = 0., EdotE_total = 0.,
                BdotB_spec = 0., BdotB_fluid = 0., BdotB_total = 0.;
 
-        double ne = 0.,
+        double charge_density_q = 0.,
                u1 = 0.,
                u2 = 0.,
                u3 = 0.,
@@ -424,13 +424,13 @@ void Simulation::exportData(int step){
                 BY_spec    -= partsys->FFs[3][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
                 Beta_spec  += partsys->FFs[2][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
 
-                ne += ne*k*partsys->nu[j]/partsys->d[j];
+                charge_density_q += charge_density_q*k*partsys->nu[j]/partsys->d[j];
                 u1 += partsys->u[1][ijij]*k*partsys->nu[j]/partsys->d[j];
                 u2 += partsys->u[2][ijij]*k*partsys->nu[j]/partsys->d[j];
                 u3 += partsys->u[3][ijij]*k*partsys->nu[j]/partsys->d[j];
-                V1 += partsys->Ve[1][ijij]*k*partsys->nu[j]/partsys->d[j];
-                V2 += partsys->Ve[2][ijij]*k*partsys->nu[j]/partsys->d[j];
-                V3 += partsys->Ve[3][ijij]*k*partsys->nu[j]/partsys->d[j];
+                V1 += partsys->charge_diffusion[1][1][ijij]*k*partsys->nu[j]/partsys->d[j];
+                V2 += partsys->charge_diffusion[1][2][ijij]*k*partsys->nu[j]/partsys->d[j];
+                V3 += partsys->charge_diffusion[1][3][ijij]*k*partsys->nu[j]/partsys->d[j];
 
             }	
         }
@@ -441,7 +441,7 @@ void Simulation::exportData(int step){
                 <<x1<<" "
                 <<x2<<" "
                 <<x3<<" "
-                <<ne/a<<" "
+                <<charge_density_q/a<<" "
                 <<u1/a<<" "
                 <<u2/a<<" "
                 <<u3/a<<" "
@@ -489,7 +489,7 @@ void Simulation::exportData(int step){
                EdotE_spec = 0., EdotE_fluid = 0., EdotE_total = 0.,
                BdotB_spec = 0., BdotB_fluid = 0., BdotB_total = 0.;
 
-        double ne = 0.,
+        double charge_density_q = 0.,
                u1 = 0.,
                u2 = 0.,
                u3 = 0.,
@@ -572,13 +572,13 @@ void Simulation::exportData(int step){
                 BY_spec    -= partsys->FFs[3][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
                 Beta_spec  += partsys->FFs[2][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
 
-                ne += ne*k*partsys->nu[j]/partsys->d[j];
+                charge_density_q += charge_density_q*k*partsys->nu[j]/partsys->d[j];
                 u1 += partsys->u[1][ijij]*k*partsys->nu[j]/partsys->d[j];
                 u2 += partsys->u[2][ijij]*k*partsys->nu[j]/partsys->d[j];
                 u3 += partsys->u[3][ijij]*k*partsys->nu[j]/partsys->d[j];
-                V1 += partsys->Ve[1][ijij]*k*partsys->nu[j]/partsys->d[j];
-                V2 += partsys->Ve[2][ijij]*k*partsys->nu[j]/partsys->d[j];
-                V3 += partsys->Ve[3][ijij]*k*partsys->nu[j]/partsys->d[j];
+                V1 += partsys->charge_diffusion[1][1][ijij]*k*partsys->nu[j]/partsys->d[j];
+                V2 += partsys->charge_diffusion[1][2][ijij]*k*partsys->nu[j]/partsys->d[j];
+                V3 += partsys->charge_diffusion[1][3][ijij]*k*partsys->nu[j]/partsys->d[j];
 
             }	
         }
@@ -589,7 +589,7 @@ void Simulation::exportData(int step){
                 <<x1<<" "
                 <<x2<<" "
                 <<x3<<" "
-                <<ne/a<<" "
+                <<charge_density_q/a<<" "
                 <<u1/a<<" "
                 <<u2/a<<" "
                 <<u3/a<<" "
@@ -637,7 +637,7 @@ void Simulation::exportData(int step){
                EdotE_spec = 0., EdotE_fluid = 0., EdotE_total = 0.,
                BdotB_spec = 0., BdotB_fluid = 0., BdotB_total = 0.;
 
-        double ne = 0.,
+        double charge_density_q = 0.,
                u1 = 0.,
                u2 = 0.,
                u3 = 0.,
@@ -720,13 +720,13 @@ void Simulation::exportData(int step){
                 BY_spec    -= partsys->FFs[3][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
                 Beta_spec  += partsys->FFs[2][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
 
-                ne += ne*k*partsys->nu[j]/partsys->d[j];
+                charge_density_q += charge_density_q*k*partsys->nu[j]/partsys->d[j];
                 u1 += partsys->u[1][ijij]*k*partsys->nu[j]/partsys->d[j];
                 u2 += partsys->u[2][ijij]*k*partsys->nu[j]/partsys->d[j];
                 u3 += partsys->u[3][ijij]*k*partsys->nu[j]/partsys->d[j];
-                V1 += partsys->Ve[1][ijij]*k*partsys->nu[j]/partsys->d[j];
-                V2 += partsys->Ve[2][ijij]*k*partsys->nu[j]/partsys->d[j];
-                V3 += partsys->Ve[3][ijij]*k*partsys->nu[j]/partsys->d[j];
+                V1 += partsys->charge_diffusion[1][1][ijij]*k*partsys->nu[j]/partsys->d[j];
+                V2 += partsys->charge_diffusion[1][2][ijij]*k*partsys->nu[j]/partsys->d[j];
+                V3 += partsys->charge_diffusion[1][3][ijij]*k*partsys->nu[j]/partsys->d[j];
 
             }	
         }
@@ -737,7 +737,7 @@ void Simulation::exportData(int step){
                 <<x1<<" "
                 <<x2<<" "
                 <<x3<<" "
-                <<ne/a<<" "
+                <<charge_density_q/a<<" "
                 <<u1/a<<" "
                 <<u2/a<<" "
                 <<u3/a<<" "
@@ -775,7 +775,7 @@ void Simulation::exportData(int step){
 Simulation::~Simulation(){
     delete partsys;
     //delete eos;
-    delete fo;
+    delete sw;
 }
 
 
@@ -799,7 +799,7 @@ Simulation::~Simulation(){
                EdotE_spec = 0., EdotE_fluid = 0., EdotE_total = 0.,
                BdotB_spec = 0., BdotB_fluid = 0., BdotB_total = 0.;
 
-        double ne = 0.,
+        double charge_density_q = 0.,
                u1 = 0.,
                u2 = 0.,
                u3 = 0.,
@@ -877,13 +877,13 @@ Simulation::~Simulation(){
                 BY_spec    -= partsys->FFs[3][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
                 Beta_spec  += partsys->FFs[2][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
 
-                ne += ne*k*partsys->nu[j]/partsys->d[j];
+                charge_density_q += charge_density_q*k*partsys->nu[j]/partsys->d[j];
                 u1 += u[1]*k*partsys->nu[j]/partsys->d[j];
                 u2 += u[2]*k*partsys->nu[j]/partsys->d[j];
                 u3 += u[3]*k*partsys->nu[j]/partsys->d[j];
-                V1 += Ve[1]*k*partsys->nu[j]/partsys->d[j];
-                V2 += Ve[2]*k*partsys->nu[j]/partsys->d[j];
-                V3 += Ve[3]*k*partsys->nu[j]/partsys->d[j];
+                V1 += charge_diffusion_q[1]*k*partsys->nu[j]/partsys->d[j];
+                V2 += charge_diffusion_q[2]*k*partsys->nu[j]/partsys->d[j];
+                V3 += charge_diffusion_q[3]*k*partsys->nu[j]/partsys->d[j];
 
             }	
         }
@@ -894,7 +894,7 @@ Simulation::~Simulation(){
                 <<x1<<" "
                 <<x2<<" "
                 <<x3<<" "
-                <<ne<<" "
+                <<charge_density_q<<" "
                 <<u1<<" "
                 <<u2<<" "
                 <<u3<<" "
@@ -940,7 +940,7 @@ Simulation::~Simulation(){
                EdotE_spec = 0., EdotE_fluid = 0., EdotE_total = 0.,
                BdotB_spec = 0., BdotB_fluid = 0., BdotB_total = 0.;
 
-        double ne = 0.,
+        double charge_density_q = 0.,
                u1 = 0.,
                u2 = 0.,
                u3 = 0.,
@@ -1024,13 +1024,13 @@ Simulation::~Simulation(){
                 BY_spec    -= partsys->FFs[3][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
                 Beta_spec  += partsys->FFs[2][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
 
-                ne += ne*k*partsys->nu[j]/partsys->d[j];
+                charge_density_q += charge_density_q*k*partsys->nu[j]/partsys->d[j];
                 u1 += u[1]*k*partsys->nu[j]/partsys->d[j];
                 u2 += u[2]*k*partsys->nu[j]/partsys->d[j];
                 u3 += u[3]*k*partsys->nu[j]/partsys->d[j];
-                V1 += Ve[1]*k*partsys->nu[j]/partsys->d[j];
-                V2 += Ve[2]*k*partsys->nu[j]/partsys->d[j];
-                V3 += Ve[3]*k*partsys->nu[j]/partsys->d[j];
+                V1 += charge_diffusion_q[1]*k*partsys->nu[j]/partsys->d[j];
+                V2 += charge_diffusion_q[2]*k*partsys->nu[j]/partsys->d[j];
+                V3 += charge_diffusion_q[3]*k*partsys->nu[j]/partsys->d[j];
 
             }	
         }
@@ -1041,7 +1041,7 @@ Simulation::~Simulation(){
                 <<x1<<" "
                 <<x2<<" "
                 <<x3<<" "
-                <<ne<<" "
+                <<charge_density_q<<" "
                 <<u1<<" "
                 <<u2<<" "
                 <<u3<<" "
@@ -1087,7 +1087,7 @@ Simulation::~Simulation(){
                EdotE_spec = 0., EdotE_fluid = 0., EdotE_total = 0.,
                BdotB_spec = 0., BdotB_fluid = 0., BdotB_total = 0.;
 
-        double ne = 0.,
+        double charge_density_q = 0.,
                u1 = 0.,
                u2 = 0.,
                u3 = 0.,
@@ -1168,13 +1168,13 @@ Simulation::~Simulation(){
                 BY_spec    -= partsys->FFs[3][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
                 Beta_spec  += partsys->FFs[2][1][ijij]*partsys->nu[j]/partsys->d[j]*k;
 
-                ne += ne*k*partsys->nu[j]/partsys->d[j];
+                charge_density_q += charge_density_q*k*partsys->nu[j]/partsys->d[j];
                 u1 += u[1]*k*partsys->nu[j]/partsys->d[j];
                 u2 += u[2]*k*partsys->nu[j]/partsys->d[j];
                 u3 += u[3]*k*partsys->nu[j]/partsys->d[j];
-                V1 += Ve[1]*k*partsys->nu[j]/partsys->d[j];
-                V2 += Ve[2]*k*partsys->nu[j]/partsys->d[j];
-                V3 += Ve[3]*k*partsys->nu[j]/partsys->d[j];
+                V1 += charge_diffusion_q[1]*k*partsys->nu[j]/partsys->d[j];
+                V2 += charge_diffusion_q[2]*k*partsys->nu[j]/partsys->d[j];
+                V3 += charge_diffusion_q[3]*k*partsys->nu[j]/partsys->d[j];
 
             }	
         }
@@ -1185,7 +1185,7 @@ Simulation::~Simulation(){
                 <<x1<<" "
                 <<x2<<" "
                 <<x3<<" "
-                <<ne<<" "
+                <<charge_density_q<<" "
                 <<u1<<" "
                 <<u2<<" "
                 <<u3<<" "

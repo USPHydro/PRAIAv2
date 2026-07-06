@@ -1,9 +1,9 @@
 #include <iostream>
 #include <fstream>
-#include <sstream>
 #include <cmath>
+#include <limits>
 
-#include "ic.hpp"
+#include "ic.h"
 #include <omp.h>
 
 IC::IC(Globals* globals_, EOS* eos_){
@@ -18,10 +18,7 @@ IC::IC(Globals* globals_, EOS* eos_){
 // Hydrodynamic Mode 0: Hydrodynamic Test
 void IC::hydrodynamic_mode0(){
          
-    Particle *part = new Particle(globals);
-    
-    std::string line;
-
+    Particle *previous = NULL;
     int l = 0;
     
     double x1 = 0, x2 = 0, x3 = 0, 
@@ -31,11 +28,7 @@ void IC::hydrodynamic_mode0(){
            shear21 = 0, shear22 = 0, 
            shear31 = 0,  shear32 = 0, shear33 = 0;
     double E1 = 0, E2 = 0, E3 = 0., B1 = 0, B2 = 0, B3 = 0;
-    double ne; 
-    double dummy;
-
-    
-
+    double charge_density_q; 
     std::ifstream ic_file(globals->ic_path);
 
     if (!ic_file.is_open()) {
@@ -46,30 +39,19 @@ void IC::hydrodynamic_mode0(){
         exit(1);
     }
 
-    while (getline(ic_file, line)){
+    while (ic_file >> x1 >> x2 >> x3 
+                   >> u1 >> u2 >> u3
+                   >> e
+                   >> bulk
+                   >> shear11 
+                   >> shear21 >> shear22 
+                   >> shear31 >> shear32 >> shear33
+                   >> charge_density_q
+                   >> E1 >> E2 >> E3
+                   >> B1 >> B2 >> B3){
 
-        std::istringstream  iss(line);
+            Particle *part = new Particle(globals);
 
-        if(!(
-            iss >> x1 >> x2 >> x3 
-                >> u1 >> u2 >> u3
-                >> e
-                >> bulk
-                >> shear11 
-                >> shear21 >> shear22 
-                >> shear31 >> shear32 >> shear33
-                >> ne
-                >> E1 >> E2 >> E3
-                >> B1 >> B2 >> B3
-            )){
-            std::cout<<"Invalid ICO File. Data line must be"<<std::endl;
-            std::cout<<"x(fm) y(fm) eta(fm) ux(cont) uy(cont) ueta(cont) e(fm-4) shear11 shear21 shear22 shear31 shear32 shear33"<<std::endl;
-            std::cout<<"File "<<globals->ic_path<<" has"<<std::endl;
-            std::cout<<line<<std::endl;
-            exit(1);
-        } else {
-
-            if( e >= 1e-5 ){
             part->e = e;
             part->x[0] = globals->initial_time;
             part->x[1] = x1;
@@ -95,7 +77,7 @@ void IC::hydrodynamic_mode0(){
 
 
             if(globals->electric_density_mode == 1)
-                part->ne = ne;
+                part->charge_density[1] = charge_density_q;
 
             if(globals->electromagnetic_field_mode == 1){
                 part->E[1] = E1;
@@ -125,35 +107,40 @@ void IC::hydrodynamic_mode0(){
             vecParticle.push_back(part);
 
             part->index = l;
+            if(previous) previous->next = part;
+            previous = part;
 
             l++;
-
-            part->next = new Particle(globals);
-            part = part->next;
-        }
-        
-        }
     }
 
 
-    vecParticle[l-1]->next = NULL;
+    if(!ic_file.eof()){
+        std::cout<<"Invalid ICO File. Data line must be"<<std::endl;
+        std::cout<<"x(fm) y(fm) eta(fm) ux(cont) uy(cont) ueta(cont) e(fm-4) bulk shear11 shear21 shear22 shear31 shear32 shear33 charge_density_q E1 E2 E3 B1 B2 B3"<<std::endl;
+        std::cout<<"File "<<globals->ic_path<<" has invalid numeric data."<<std::endl;
+        exit(1);
+    }
+
+    if(previous) previous->next = NULL;
+    else{
+        std::cout<<"IC file "<<globals->ic_path<<" has no valid particles!"<<std::endl;
+        exit(1);
+    }
+
     ic_file.close();
 };
 
 // Hydrodynamic Mode 1: AMPT Genesis Initial Conditions
 void IC::hydrodynamic_mode1(){
 
-    Particle *part = new Particle(globals);
-
-    std::string line;
-
+    Particle *previous = NULL;
     int l = 0;
     
     double x1 = 0, x2 = 0, x3 = 0, 
            u1 = 0, u2 = 0, u3 = 0, 
            e = 0, trace = 0,
-           nb = 0, Vb1 = 0, Vb2 = 0, Vb3 = 0,
-           ne = 0, Ve1 = 0, Ve2 = 0, Ve3 = 0;
+           charge_density_b = 0, charge_diffusion_b1 = 0, charge_diffusion_b2 = 0, charge_diffusion_b3 = 0,
+           charge_density_q = 0, charge_diffusion_q1 = 0, charge_diffusion_q2 = 0, charge_diffusion_q3 = 0;
     double shear11 = 0, 
            shear21 = 0, shear22 = 0, 
            shear31 = 0,  shear32 = 0, shear33 = 0;   
@@ -168,6 +155,19 @@ void IC::hydrodynamic_mode1(){
         std::cout<<"IC file "<<globals->ic_path<<" is empty!"<<std::endl;
         exit(1);
     }
+    ic_file.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    ic_file.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    ic_file.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    ic_file.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    ic_file.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    ic_file.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    ic_file.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+
+    double p_aux, s_aux, t_aux, mu_b_aux,
+           delp_de_aux, delp_dnb_aux, 
+           delt_de_aux, delt_dnb_aux,
+           delmu_b_de_aux, delmu_b_dnb_aux,
+           cs2_aux;
 
     //# nx = 71
     //# ny = 71
@@ -194,91 +194,30 @@ void IC::hydrodynamic_mode1(){
     //           pi22 pi23
     //                pi33
 
-    getline(ic_file, line);
-    getline(ic_file, line);
-    getline(ic_file, line);
-    getline(ic_file, line);
-    getline(ic_file, line);
-    getline(ic_file, line);
-    getline(ic_file, line);
 
-    double e_aux, nb_aux, 
-           p_aux, s_aux, t_aux, mu_b_aux,
-           delp_de_aux, delp_dnb_aux, 
-           delt_de_aux, delt_dnb_aux,
-           delmu_b_de_aux, delmu_b_dnb_aux,
-           cs2_aux;
-
-        int bulkcont1 = 0;
-        int bulkcont2 = 0;
-        int bulkcont3 = 0;
-        int bulkcont4 = 0;
-
-    while (getline(ic_file, line)){
-
-        std::istringstream  iss(line);
-
-        if(!(
-            iss >> x1 >> x2 >> x3 
-                >> e
-                >> u1 >> u2 >> u3
-                >> trace
-                >> dummy >> dummy >> dummy >> dummy
-                >> shear11 >> shear21 >> shear31 
-                >> shear22 >> shear32 
-                >> shear33
-                >> nb >> dummy >> Vb1 >> Vb2 >> Vb3
-                >> ne >> dummy >> Ve1 >> Ve2 >> Ve3
-                >> dummy >> dummy >> dummy >> dummy >> dummy         
-            )){
-            std::cout<<"Invalid ICO File. Data line must be"<<std::endl;
-            std::cout<<"x(fm) y(fm) eta(fm) ux(cont) uy(cont) ueta(cont) e(fm-4) shear11 shear21 shear22 shear31 shear32 shear33"<<std::endl;
-            std::cout<<"File "<<globals->ic_path<<" has"<<std::endl;
-            std::cout<<line<<std::endl;
-            exit(1);
-        } else {
+    while (ic_file >> x1 >> x2 >> x3 
+                   >> e
+                   >> u1 >> u2 >> u3
+                   >> trace
+                   >> dummy >> dummy >> dummy >> dummy
+                   >> shear11 >> shear21 >> shear31 
+                   >> shear22 >> shear32 
+                   >> shear33
+                   >> charge_density_b >> dummy >> charge_diffusion_b1 >> charge_diffusion_b2 >> charge_diffusion_b3
+                   >> charge_density_q >> dummy >> charge_diffusion_q1 >> charge_diffusion_q2 >> charge_diffusion_q3
+                   >> dummy >> dummy >> dummy >> dummy >> dummy){
 
             //if( e >= 1.5e-1){
-            double umag = sqrt(u1*u1 + u2*u2 + u3*u3*globals->initial_time*globals->initial_time);
-
-
-            eos->getValues(e/hbarc , nb,                       
-                        &p_aux, &s_aux, &t_aux, &mu_b_aux,
-                        &delp_de_aux, &delp_dnb_aux, 
-                        &delt_de_aux, &delt_dnb_aux,
-                        &delmu_b_de_aux, &delmu_b_dnb_aux,
-                        &cs2_aux);
-
-// 
-            if( e > 1e-3 && fabs(mu_b_aux/t_aux) <= 2.15){
-            //if( e > 1e-3 ){
-
-
-
-                //u2 *= 0.0;
-                //u1 *= 0.0;
-                
-
-
-            //if( e >= 1e-5){
-                //if( e < 1e-3) e = 1e-3;
-                //if(umag > 10.){
-                //    double f = 8./umag;
-                //    u1 *= f;
-                //    u2 *= f;
-                //    u3 *= f;
-                //}
-
-                //double K = 1.5*1.1;
-                double K = globals->K;//3.5;
-                // 19p6 1.5*3.5*1.25
+            //double umag = sqrt(u1*u1 + u2*u2 + u3*u3*globals->initial_time*globals->initial_time);
+            double K = globals->K;
+            //if( e > 1.5e-1 && fabs(mu_b_aux/t_aux) <= 3.){
+            //if( e > 1.5e-1 && fabs(mu_b_aux/t_aux) <= 3.){
+            if( e/hbarc >= 1.5e-6){
+            //if( K*e > 0 ){
+            //if( e > 1.5e-1){
+            //if( e > 1.5e-1 ){   
                 e *= K/hbarc;
-                
-                //K = 0.2;
-
                 trace *= K/hbarc;
-
-                //K = 0.;
                 shear11 *= K/hbarc;
                 shear21 *= K/hbarc;
                 shear22 *= K/hbarc;
@@ -286,7 +225,8 @@ void IC::hydrodynamic_mode1(){
                 shear32 *= K/hbarc;
                 shear33 *= K/hbarc;
 
-            
+                Particle *part = new Particle(globals);
+
                 part->e = e;
                 part->x[0] = globals->initial_time;
                 part->x[1] = x1;
@@ -302,36 +242,36 @@ void IC::hydrodynamic_mode1(){
                 }
 
                 if(globals->baryon_density_mode == 1)
-                    part->nb = nb;
+                    part->charge_density[0] = globals->K_nb*charge_density_b;
 
                 if(globals->baryon_diffusion_mode == 1){
-                    part->Vb[1] = Vb1;
-                    part->Vb[2] = Vb2;
-                    part->Vb[3] = Vb3;
-                    part->Vb[0] = (
-                                     part->Vb[1]*part->u[1] 
-                                   + part->Vb[2]*part->u[2] 
-                                   + part->Vb[3]*part->u[3]*part->x[0]*part->x[0]
+                    part->charge_diffusion[0][1] = charge_diffusion_b1;
+                    part->charge_diffusion[0][2] = charge_diffusion_b2;
+                    part->charge_diffusion[0][3] = charge_diffusion_b3;
+                    part->charge_diffusion[0][0] = (
+                                     part->charge_diffusion[0][1]*part->u[1] 
+                                   + part->charge_diffusion[0][2]*part->u[2] 
+                                   + part->charge_diffusion[0][3]*part->u[3]*part->x[0]*part->x[0]
                                 )/part->u[0];
                 }
 
-                if(globals->electromagnetic_field_mode < 1){
+                if(globals->electromagnetic_field_mode < 1 && globals->nucleon_field_mode < 1){
                     if(globals->electric_density_mode == 1)
-                        part->ne = ne;
+                        part->charge_density[1] = charge_density_q;
 
                     if(globals->electric_diffusion_mode == 1){
-                        part->Ve[1] = Ve1;
-                        part->Ve[2] = Ve2;
-                        part->Ve[3] = Ve3;
-                        part->Ve[0] = (
-                                    part->Ve[1]*part->u[1] 
-                                    + part->Ve[2]*part->u[2] 
-                                    + part->Ve[3]*part->u[3]*part->x[0]*part->x[0]
+                        part->charge_diffusion[1][1] = charge_diffusion_q1;
+                        part->charge_diffusion[1][2] = charge_diffusion_q2;
+                        part->charge_diffusion[1][3] = charge_diffusion_q3;
+                        part->charge_diffusion[1][0] = (
+                                      part->charge_diffusion[1][1]*part->u[1] 
+                                    + part->charge_diffusion[1][2]*part->u[2] 
+                                    + part->charge_diffusion[1][3]*part->u[3]*part->x[0]*part->x[0]
                                     )/part->u[0];
                     }
                 }
 
-                eos->getValues(part->e , part->nb,                       
+                eos->getValues(part->e , part->charge_density[0],                       
                                &p_aux, &s_aux, &t_aux, &mu_b_aux,
                                &delp_de_aux, &delp_dnb_aux, 
                                &delt_de_aux, &delt_dnb_aux,
@@ -341,13 +281,8 @@ void IC::hydrodynamic_mode1(){
                 if(globals->bulk_viscosity_mode == 1)                
                     part->bulk = (part->e - trace)/3. - p_aux;
 
-        double ratiooo = abs(part->bulk)/(part->e + p_aux);
+ 
 
-
-        if (ratiooo < 0.01) bulkcont1++;
-        if (ratiooo >= 0.01 && ratiooo < 0.1) bulkcont2++;
-        if (ratiooo >= 0.1 && ratiooo < 0.3) bulkcont3++;
-        if (ratiooo >= 0.3) bulkcont4++;
 
                 if(globals->shear_viscosity_mode == 1){
                     part->shear[1][1] = shear11;
@@ -363,32 +298,34 @@ void IC::hydrodynamic_mode1(){
                 vecParticle.push_back(part);
 
                 part->index = l;
+                if(previous) previous->next = part;
+                previous = part;
 
                 l++;
-
-                part->next = new Particle(globals);
-                part = part->next;
             }
-        }
     }
 
-    std::cout << "Bulk viscous pressure distribution:" << std::endl;
-    std::cout << "Ratio |Pi|/(E+P) < 0.01: " << bulkcont1 << " cells" << std::endl;
-    std::cout << "0.01 <= Ratio |Pi|/(E+P) < 0.1: " << bulkcont2 << " cells" << std::endl;
-    std::cout << "0.1 <= Ratio |Pi|/(E+P) < 0.3: " << bulkcont3 << " cells" << std::endl;
-    std::cout << "Ratio |Pi|/(E+P) >= 0.3: " << bulkcont4 << " cells" << std::endl;
+    if(!ic_file.eof()){
+        std::cout<<"Invalid ICO File. Data line must be"<<std::endl;
+        std::cout<<"x y eta epsilon ux uy ueta trace pi-columns charge-columns"<<std::endl;
+        std::cout<<"File "<<globals->ic_path<<" has invalid numeric data."<<std::endl;
+        exit(1);
+    }
 
-    vecParticle[l-1]->next = NULL;
+    if(previous) previous->next = NULL;
+    else{
+        std::cout<<"IC file "<<globals->ic_path<<" has no valid particles after the energy cut!"<<std::endl;
+        exit(1);
+    }
+
     ic_file.close();
 
-    if(globals->electromagnetic_field_mode >= 1 || globals->spectator_field_mode == 1)
+    if(globals->electromagnetic_field_mode >= 1 || globals->nucleon_field_mode == 1)
         initializeNucleons();
 
 }
 
 void IC::initializeNucleons(){
-
-     std::string line;
 
     std::ifstream spec_file(globals->spec_path);
 
@@ -401,57 +338,48 @@ void IC::initializeNucleons(){
     }
 
     double participants = 0., spectators = 0.;
-    double charge = 0, status = 0, part1 = 0, part2 = 0, nn = 0, dummy; 
+    double status = 0, part1 = 0, part2 = 0, nn = 0; 
     double energy = globals->energy/2.; 
     double m_p = 0.938; // Proton Mass GeV
     double x, y,z, y_b = fabs(
         atanh(sqrt(energy*energy - m_p*m_p)/energy)
     );
-
-    double x0 =  globals->initial_time;
     
 
-    getline(spec_file, line);
-    std::istringstream  iss1(line);
+    spec_file.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
 
-    while (getline(spec_file, line)){
-
-        std::istringstream  iss(line);
-        
-        if(!(
-            iss >> x >> y >> nn >> status >>  z >> part1 >> part2
-        )){
-            std::cout<<"Invalid ICO File. Data line must be"<<std::endl;
-            std::cout<<"x(fm) y(fm) n_nucleon status z(fm) part1 part2"<<std::endl;
-            std::cout<<"File "<<globals->spec_path<<" has"<<std::endl;
-            std::cout<<line<<std::endl;
-            exit(1);
-        } {
+    while (spec_file >> x >> y >> nn >> status >> z >> part1 >> part2){
 
             if(part2 == 2212) protons++;
 
             if(status == 0 && part2 == 2212){
-                Spectator* spec;
-                if(nn < 0) spec = new Spectator(x,y,z,-y_b);
-                else spec = new Spectator(x,y,z,y_b);
+                Nucleon* spec;
+                if(nn < 0) spec = new Nucleon(x,y,z,-y_b);
+                else spec = new Nucleon(x,y,z,y_b);
                 spec->part1 = part1;
                 spec->part2 = part2;  
                 spectators++;
-                vecSpectator.push_back(spec);
+                vecSpectatorNucleon.push_back(spec);
             }
             
             if(status != 0 && part2 == 2212){
-                Spectator* spec;
-                if(nn < 0) spec = new Spectator(x,y,z,-1);
-                else spec = new Spectator(x,y,z,1);
+                Nucleon* spec;
+                if(nn < 0) spec = new Nucleon(x,y,z,-1);
+                else spec = new Nucleon(x,y,z,1);
                 vecParticipant.push_back(spec);
                 spec->part1 = part1;
                 spec->part2 = part2;   
                 participants++;
             }
-            
 
-        }
+
+    }
+
+    if(!spec_file.eof()){
+        std::cout<<"Invalid SPEC File. Data line must be"<<std::endl;
+        std::cout<<"x(fm) y(fm) n_nucleon status z(fm) part1 part2"<<std::endl;
+        std::cout<<"File "<<globals->spec_path<<" has invalid numeric data."<<std::endl;
+        exit(1);
     }
     spec_file.close();
 
@@ -468,5 +396,3 @@ IC::~IC(){
 
 
 };
-
-

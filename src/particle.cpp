@@ -1,4 +1,4 @@
-#include "particle.hpp"
+#include "particle.h"
 
 Particle::Particle(Globals* globals){
 
@@ -10,7 +10,6 @@ Particle::Particle(Globals* globals){
     }
     
     de   = new double[globals->rkn + 1];
-    dnb = new double[globals->rkn + 1];
     dd   = new double[globals->rkn + 1];
     dbulk = new double[globals->rkn + 1];
 
@@ -20,15 +19,14 @@ Particle::Particle(Globals* globals){
         }
     }
 
-    dnb = new double[globals->rkn + 1];
-    dne = new double[globals->rkn + 1];
-    dns = new double[globals->rkn + 1];
-    dn5 = new double[globals->rkn + 1];
+    for(int a = 0; a < 4; a++){
+        dcharge_density[a] = new double[globals->rkn + 1];
+        for(int ii = 0; ii < 4; ii++){
+            dcharge_diffusion[a][ii] = new double[globals->rkn + 1];
+        }
+    }
+
     for(int ii = 0; ii < 4; ii++){
-        dVb[ii] = new double[globals->rkn + 1];
-        dVe[ii] = new double[globals->rkn + 1];
-        dVs[ii] = new double[globals->rkn + 1];
-        dV5[ii] = new double[globals->rkn + 1];
         dE[ii] = new double[globals->rkn + 1];
         dB[ii] = new double[globals->rkn + 1];
     }
@@ -43,7 +41,6 @@ Particle::Particle(Globals* globals){
 
         de[i]   = 0.;
         dd[i]   = 0.; 
-        dnb[i] = 0.;
         dbulk[i] = 0.;
 
         for(int ii = 0; ii < 4; ii++){
@@ -52,13 +49,13 @@ Particle::Particle(Globals* globals){
             }
         }
     
-        dnb[i] = 0.;
-        dne[i] = 0.;
-        dns[i] = 0.;
-        dn5[i] = 0.;
+        for(int a = 0; a < 4; a++){
+            dcharge_density[a][i] = 0.;
+        }
         for(int ii = 0; ii < 4; ii++){
-            dVe[ii][i] = 0;
-            dV5[ii][i] = 0;
+            for(int a = 0; a < 4; a++){
+                dcharge_diffusion[a][ii][i] = 0;
+            }
             dB[ii][i] = 0;
             dE[ii][i] = 0;
         }
@@ -70,10 +67,10 @@ Particle::Particle(Globals* globals){
         u[ii] = 0;
         deltdx[ii] = 0;
         deledx[ii] = 0;
-        Vb[ii] = 0;
-        Ve[ii] = 0;
-        Vs[ii] = 0;
-        V5[ii] = 0;
+        for(int a = 0; a < 4; a++){
+            charge_diffusion[a][ii] = 0;
+            _charge_diffusion[a][ii] = 0;
+        }
         E[ii] = 0;
         B[ii] = 0;
         Es[ii] = 0;
@@ -87,10 +84,10 @@ Particle::Particle(Globals* globals){
 	e     = 0;
     d     = 0;
     bulk  = 0;
-    nb    = 0;
-    ne    = 0;
-    ns    = 0;
-    n5    = 0;
+    for(int a = 0; a < 4; a++){
+        charge_density[a] = 0;
+        _charge_density[a] = 0;
+    }
     nu    = 0;
 
 	// Previous Step
@@ -99,10 +96,9 @@ Particle::Particle(Globals* globals){
         _u[ii] = 0;
         _deltdx[ii] = 0;
         _deledx[ii] = 0;
-        _Vb[ii] = 0;
-        _Ve[ii] = 0;
-        _Vs[ii] = 0;
-        _V5[ii] = 0;
+        for(int a = 0; a < 4; a++){
+            _charge_diffusion[a][ii] = 0;
+        }
         _E[ii] = 0;
         _B[ii] = 0;
         _Es[ii] = 0;
@@ -112,13 +108,11 @@ Particle::Particle(Globals* globals){
         }
     }
 
-	_e     = 0;
+    _e     = 0;
     _d     = 0;
     _bulk  = 0;
-    _nb    = 0;
-    _ne    = 0;
-    _ns    = 0;
-    _n5    = 0;
-    _ne    = 0;
+    for(int a = 0; a < 4; a++){
+        _charge_density[a] = 0;
+    }
     _nu    = 0;
 }; 

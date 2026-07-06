@@ -5,13 +5,13 @@
 #include <cmath>
 #include <vector>
 
-#include "globals.hpp"
-#include "eos2d.hpp"
-#include "ic.hpp"
-#include "freezeout.hpp"
-#include "particlesystem.hpp"
-#include "kernel.hpp"
-#include "simulation.hpp"
+#include "globals.h"
+#include "eos2d.h"
+#include "ic.h"
+#include "switching.h"
+#include "particlesystem.h"
+#include "kernel.h"
+#include "simulation.h"
 
 int main(int argc, char** argv){
 	std::cout<<"#######################################################################################"<<std::endl;
@@ -63,7 +63,7 @@ int main(int argc, char** argv){
     std::cout<<"#######################################################################################"<<std::endl;
     std::cout<<"                     RELATIVISTIC VISCOUS HYDR0DYNAMICS SIMULATOR                      "<<std::endl;
     std::cout<<"#######################################################################################"<<std::endl;
-    std::cout<<"               Franção, V;  Grassi. F; Pala, K. ; Serenone, W.; Sola, J."               <<std::endl;
+    std::cout<<"    Vinícius Franção, Jonatan Sola, Kevin Pala, Gabriel Denicol & Frédérique Grassi    "<<std::endl;
     std::cout<<"#######################################################################################"<<std::endl;
   
     Globals *globals = new Globals(argc, argv);
@@ -71,16 +71,37 @@ int main(int argc, char** argv){
     std::cout<<"- Loading EOS -"<<std::endl;    
     EOS *eos = new EOS(globals->eos_path, globals->eos);
 
+    /*double e_aux, nb_aux, 
+        p_aux, s_aux, t_aux, mu_b_aux,
+        delp_de_aux, delp_dnb_aux, 
+        delt_de_aux, delt_dnb_aux,
+        delmu_b_de_aux, delmu_b_dnb_aux,
+        cs2_aux;
+
+
+   eos->getValues(1/hbarc, 0, 
+                    &p_aux, &s_aux, &t_aux,  &mu_b_aux,
+                    &delp_de_aux, &delp_dnb_aux, 
+                    &delt_de_aux, &delt_dnb_aux,
+                    &delmu_b_de_aux, &delmu_b_dnb_aux,
+                    &cs2_aux);
+
+    std::cout<<"t = "<<t_aux*hbarc<<std::endl;
+
+    exit(0);*/
+
+
     std::cout<<"- Load Initial Conditions -"<<std::endl;
     IC* ic = new IC(globals, eos);
     ParticleSystem* partsys;
     Simulation* sim;
 
+
     std::cout<<"- Allocating Particles and Starting System -"<<std::endl;
-    if(globals->freezeout >= 1){
-        Freezeout* fo = new Freezeout(globals, eos, ic->vecParticle);
-        partsys = new ParticleSystem(globals, eos, ic, fo);
-        sim = new Simulation(globals, eos, fo, partsys);
+    if(globals->switching >= 1){
+        Switching* sw = new Switching(globals, eos, ic->vecParticle);
+        partsys = new ParticleSystem(globals, eos, ic, sw);
+        sim = new Simulation(globals, eos, sw, partsys);
     } else {
         partsys = new ParticleSystem(globals, eos, ic);
         sim = new Simulation(globals, eos, partsys);
@@ -92,6 +113,24 @@ int main(int argc, char** argv){
 	return 0;
 };
 
+/*double e_aux, nb_aux, 
+        p_aux, s_aux, t_aux, mu_b_aux,
+        delp_de_aux, delp_dnb_aux, 
+        delt_de_aux, delt_dnb_aux,
+        delmu_b_de_aux, delmu_b_dnb_aux,
+        cs2_aux;
+
+
+    eos->getValues(0.25/hbarc, 0, 
+                    &p_aux, &s_aux, &t_aux,  &mu_b_aux,
+                    &delp_de_aux, &delp_dnb_aux, 
+                    &delt_de_aux, &delt_dnb_aux,
+                    &delmu_b_de_aux, &delmu_b_dnb_aux,
+                    &cs2_aux);
+
+    std::cout<<"t = "<<t_aux*hbarc<<std::endl;
+
+    exit(0);*/
 
   /*std::ofstream outfile(globals->data_path+"/eos3_0.dat");
     double e = 0.,

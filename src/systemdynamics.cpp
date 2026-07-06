@@ -1,33 +1,27 @@
-#include "particlesystem.hpp"
-#include "kernel.hpp"
+#include "particlesystem.h"
+#include "kernel.h"
 #include <iostream>
 #include <algorithm> 
 
-void ParticleSystem::loadingDynamics(int i, int rk, double x0){
+void ParticleSystem::loadRungeKuttaState(int i, int rk, double x0){
+    x[0][i] = x0;
+
     for(int nu = 1; nu <= 3; nu++){ 
         u[nu][i] = vecParticle[i]->u[nu] + globals->rk1[rk]*vecParticle[i]->du[nu][rk];
         u_[nu][i] = g_[nu][nu]*u[nu][i];
         x[nu][i] = vecParticle[i]->x[nu] + globals->rk1[rk]*vecParticle[i]->dx[nu][rk];
     }
 
-    u[0][i] = sqrt(1. + u[1][i]*u[1][i] + u[2][i]*u[2][i] + u[3][i]*u[3][i]*x0*x0);
+    u[0][i] = sqrt(1. + u[1][i]*u[1][i] + u[2][i]*u[2][i] + u[3][i]*u[3][i]*x[0][i]*x[0][i]);
     u_[0][i] = u[0][i];
-    x[0][i] = x0;
 
     for(int nu = 0; nu <= 3; nu++){
         v[nu][i] = u[nu][i]/u[0][i];
     }
 
-    //d[i] = vecParticle[i]->d + globals->rk1[rk]*vecParticle[i]->dd[rk];
+    d[i] = vecParticle[i]->d + globals->rk1[rk]*vecParticle[i]->dd[rk];
     nu[i] = vecParticle[i]->nu;
-
     e[i] = vecParticle[i]->e + globals->rk1[rk]*vecParticle[i]->de[rk];
-
-    /*if(vecParticle[i]->e <= 0 || e[i] <= 0) {
-        std::cout<<vecParticle[i]->e<<" "<<e[i]<<" "<<rk<<std::endl;
-    }*/
-
-    //if(e[i] <= 0) e[i] = vecParticle[i]->e;
 
     if (e[i] <= 0.0 || !std::isfinite(e[i])) {
         #pragma omp critical
@@ -52,16 +46,16 @@ void ParticleSystem::loadingDynamics(int i, int rk, double x0){
                 << x[3][i] << ")"
                 << std::endl;
         }
-        e[i] = vecParticle[i]->e; // Revert to old energy if new energy is non-physical
+        //e[i] = 1e-2;//vecParticle[i]->e; // Revert to old energy if new energy is non-physical
     }
 
     
 
-    if(globals->bulk_viscosity_mode >= 1)
+    if(globals->bulk_viscosity_mode > 0)
         bulk[i] = vecParticle[i]->bulk + globals->rk1[rk]*vecParticle[i]->dbulk[rk];
 
     
-    if(globals->shear_viscosity_mode >= 1){
+    if(globals->shear_viscosity_mode > 0){
         for (int ij = 1; ij <= 3; ++ij) {  
             for (int ii = ij ; ii <= 3; ++ii) {  
                 shear[ii][ij][i] = vecParticle[i]->shear[ii][ij] + globals->rk1[rk]*vecParticle[i]->dshear[ii][ij][rk];
@@ -71,24 +65,24 @@ void ParticleSystem::loadingDynamics(int i, int rk, double x0){
         }
 
         for (int ii = 1; ii <= 3; ++ii) {
-            shear[0][ii][i] = (shear[1][ii][i]*u[1][i] + shear[2][ii][i]*u[2][i] + shear[3][ii][i]*u[3][i]*x0*x0)/u[0][i];
+            shear[0][ii][i] = (shear[1][ii][i]*u[1][i] + shear[2][ii][i]*u[2][i] + shear[3][ii][i]*u[3][i]*x[0][i]*x[0][i])/u[0][i];
             shear[ii][0][i] = shear[0][ii][i];
         }
 
-        shear[0][0][i] = shear[1][1][i] + shear[2][2][i] + shear[3][3][i]*x0*x0;        
+        shear[0][0][i] = shear[1][1][i] + shear[2][2][i] + shear[3][3][i]*x[0][i]*x[0][i];        
     }
 
     if(globals->baryon_density_mode >= 1)
-        nb[i] = vecParticle[i]->nb + globals->rk1[rk]*vecParticle[i]->dnb[rk];
+        charge_density[0][i] = vecParticle[i]->charge_density[0] + globals->rk1[rk]*vecParticle[i]->dcharge_density[0][rk];
 
     if(globals->electric_density_mode >= 1)
-        ne[i] = vecParticle[i]->ne + globals->rk1[rk]*vecParticle[i]->dne[rk];
+        charge_density[1][i] = vecParticle[i]->charge_density[1] + globals->rk1[rk]*vecParticle[i]->dcharge_density[1][rk];
 
     if(globals->axial_density_mode >= 1){
-        n5[i] = vecParticle[i]->n5 + globals->rk1[rk]*vecParticle[i]->dn5[rk];
+        charge_density[3][i] = vecParticle[i]->charge_density[3] + globals->rk1[rk]*vecParticle[i]->dcharge_density[3][rk];
         double a = pi*pi*t[i]*t[i],
-               b = 3.*pi*pi*n5[i]/Nc/Nf,
-               c = 3.*pi*pi*ne[i]/Nc/Nf,
+               b = 3.*pi*pi*charge_density[3][i]/Nc/Nf,
+               c = 3.*pi*pi*charge_density[1][i]/Nc/Nf,
                p_u = a,
                q_u = -(b + c),
                uu = solveCubic(p_u, q_u),
@@ -96,46 +90,46 @@ void ParticleSystem::loadingDynamics(int i, int rk, double x0){
                q_v = -(b - c),
                vv = solveCubic(p_v, q_v);
 
-        mu_5[i] = (uu + vv) / 2.0;
-        mu_e[i] = (uu - vv) / 2.0;
+        chemical_potential[3][i] = (uu + vv) / 2.0;
+        chemical_potential[1][i] = (uu - vv) / 2.0;
     }
     
 
-    if(globals->baryon_diffusion_mode >= 1){
+    if(globals->baryon_diffusion_mode > 0){
         for(int nu = 1; nu <= 3; nu++){ 
-            Vb[nu][i] = vecParticle[i]->Vb[nu] + globals->rk1[rk]*vecParticle[i]->dVb[nu][rk];
-            Vb_[nu][i] = g_[nu][nu]*Vb[nu][i];
+            charge_diffusion[0][nu][i] = vecParticle[i]->charge_diffusion[0][nu] + globals->rk1[rk]*vecParticle[i]->dcharge_diffusion[0][nu][rk];
+            charge_diffusion_cov[0][nu][i] = g_[nu][nu]*charge_diffusion[0][nu][i];
         }
-        Vb[0][i] = (Vb[1][i]*u[1][i] + Vb[2][i]*u[2][i] + Vb[3][i]*u[3][i]*x0*x0)/u[0][i];
-        Vb_[0][i] = Vb[0][i];
+        charge_diffusion[0][0][i] = (charge_diffusion[0][1][i]*u[1][i] + charge_diffusion[0][2][i]*u[2][i] + charge_diffusion[0][3][i]*u[3][i]*x[0][i]*x[0][i])/u[0][i];
+        charge_diffusion_cov[0][0][i] = charge_diffusion[0][0][i];
         
     }
 
-    if(globals->electric_diffusion_mode >= 1){
+    if(globals->electric_diffusion_mode > 0){
         for(int nu = 1; nu <= 3; nu++){ 
-            Ve[nu][i] = vecParticle[i]->Ve[nu] + globals->rk1[rk]*vecParticle[i]->dVe[nu][rk];
-            Ve_[nu][i] = g_[nu][nu]*Ve[nu][i];
+            charge_diffusion[1][nu][i] = vecParticle[i]->charge_diffusion[1][nu] + globals->rk1[rk]*vecParticle[i]->dcharge_diffusion[1][nu][rk];
+            charge_diffusion_cov[1][nu][i] = g_[nu][nu]*charge_diffusion[1][nu][i];
         }
-        Ve[0][i] = (Ve[1][i]*u[1][i] + Ve[2][i]*u[2][i] + Ve[3][i]*u[3][i]*x0*x0)/u[0][i];
-        Ve_[0][i] = Ve[0][i];
+        charge_diffusion[1][0][i] = (charge_diffusion[1][1][i]*u[1][i] + charge_diffusion[1][2][i]*u[2][i] + charge_diffusion[1][3][i]*u[3][i]*x[0][i]*x[0][i])/u[0][i];
+        charge_diffusion_cov[1][0][i] = charge_diffusion[1][0][i];
         
     }
 
-    if(globals->axial_diffusion_mode >= 1){
+    if(globals->axial_diffusion_mode > 0){
         for(int nu = 1; nu <= 3; nu++){
-            V5[nu][i] = vecParticle[i]->V5[nu] + globals->rk1[rk]*vecParticle[i]->dV5[nu][rk];
-            V5_[nu][i] = g_[nu][nu]*V5[nu][i];
+            charge_diffusion[3][nu][i] = vecParticle[i]->charge_diffusion[3][nu] + globals->rk1[rk]*vecParticle[i]->dcharge_diffusion[3][nu][rk];
+            charge_diffusion_cov[3][nu][i] = g_[nu][nu]*charge_diffusion[3][nu][i];
         }
-        V5[0][i] = (V5[1][i]*u[1][i] + V5[2][i]*u[2][i] + V5[3][i]*u[3][i]*x0*x0)/u[0][i];
-        V5_[0][i] = V5[0][i];
+        charge_diffusion[3][0][i] = (charge_diffusion[3][1][i]*u[1][i] + charge_diffusion[3][2][i]*u[2][i] + charge_diffusion[3][3][i]*u[3][i]*x[0][i]*x[0][i])/u[0][i];
+        charge_diffusion_cov[3][0][i] = charge_diffusion[3][0][i];
         
     }
 
-    for (int mu = 0; mu <= 3; ++mu) Jb[mu][i] = nb[i]*u[mu][i] + Vb[mu][i];
-    for (int mu = 0; mu <= 3; ++mu) Je[mu][i] = ne[i]*u[mu][i] + Ve[mu][i];
-    for (int mu = 0; mu <= 3; ++mu) J5[mu][i] = n5[i]*u[mu][i] + V5[mu][i];
+    for (int mu = 0; mu <= 3; ++mu) charge_current[0][mu][i] = charge_density[0][i]*u[mu][i] + charge_diffusion[0][mu][i];
+    for (int mu = 0; mu <= 3; ++mu) charge_current[1][mu][i] = charge_density[1][i]*u[mu][i] + charge_diffusion[1][mu][i];
+    for (int mu = 0; mu <= 3; ++mu) charge_current[3][mu][i] = charge_density[3][i]*u[mu][i] + charge_diffusion[3][mu][i];
 
-    if(globals->electromagnetic_field_mode >= 1){
+    if(globals->electromagnetic_field_mode > 0){
         for(int nu = 1; nu <= 3; nu++){ //3D
             E[nu][i] = vecParticle[i]->E[nu] + globals->rk1[rk]*vecParticle[i]->dE[nu][rk];
             B[nu][i] = vecParticle[i]->B[nu] + globals->rk1[rk]*vecParticle[i]->dB[nu][rk];
@@ -158,8 +152,8 @@ void ParticleSystem::loadingDynamics(int i, int rk, double x0){
             int alpha = even[ii][2];
             int beta = even[ii][3];
 
-            FF[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*B[beta][i]/x0;
-            GG[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*E[beta][i]/x0;
+            FF[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*B[beta][i]/x[0][i];
+            GG[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*E[beta][i]/x[0][i];
 
 
             mu = odd[ii][0];
@@ -167,15 +161,15 @@ void ParticleSystem::loadingDynamics(int i, int rk, double x0){
             alpha = odd[ii][2];
             beta = odd[ii][3];
 
-            FF[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*B[beta][i]/x0;
-            GG[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*E[beta][i]/x0;
+            FF[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*B[beta][i]/x[0][i];
+            GG[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*E[beta][i]/x[0][i];
         }
     }
 
     // Termodynamics
 
     double e_aux = e[i],
-           nb_aux = nb[i],
+           nb_aux = charge_density[0][i],
            p_aux = 0,
            t_aux = 0,
            s_aux = 0,
@@ -198,13 +192,13 @@ void ParticleSystem::loadingDynamics(int i, int rk, double x0){
     p[i] = p_aux;
     t[i] = t_aux;
     s[i] = s_aux;
-    mu_b[i] = mu_b_aux;
+    chemical_potential[0][i] = mu_b_aux;
     delp_de[i] = delp_de_aux;
-    delp_dnb[i] = delp_dnb_aux;
+    delp_dcharge_density[0][i] = delp_dnb_aux;
     delt_de[i] = delt_de_aux;
-    delt_dnb[i] = delt_dnb_aux;
-    delmu_b_de[i] = delmu_b_de_aux;
-    delmu_b_dnb[i] = delmu_b_dnb_aux;
+    delt_dcharge_density[0][i] = delt_dnb_aux;
+    delchemical_potential_de[0][i] = delmu_b_de_aux;
+    delchemical_potential_dcharge_density[0][0][i] = delmu_b_dnb_aux;
     cs2[i] = cs2_aux;
 
     for (int nu = 0; nu <= 3; ++nu) {
@@ -215,238 +209,60 @@ void ParticleSystem::loadingDynamics(int i, int rk, double x0){
         }
     }    
 
-    getBulkTransportCoefficients(i);
-    getShearTransportCoefficients(i);
+    // Coeficientes de transporte locais: dependem só das grandezas termodinâmicas.
+    if(globals->shear_viscosity_mode > 0){
+        if(globals->hydrodynamic_mode == 0){
+            eta_shear[i] = 0.2*s[i];
+            tau_shear[i] = std::max(5.*eta_shear[i]/(e[i]+p[i] + 1e-16), 0.005);
+        }
+
+        if(globals->hydrodynamic_mode == 1){
+            eta_shear[i] = globals->eta_shear_over_s*(e[i]+p[i])/(t[i] + 1e-16);
+            tau_shear[i] = std::max(5.*eta_shear[i]/(e[i]+p[i] + 1e-16), 0.005);
+        }
+    }
+
+    if(globals->bulk_viscosity_mode >= 1){
+        if(globals->hydrodynamic_mode == 0){
+            zeta_bulk[i] = 0.2*s[i];
+            tau_bulk[i] = std::max(5.*zeta_bulk[i]/(e[i]+p[i] + 1e-16), 0.005);
+        }
+
+        if(globals->hydrodynamic_mode == 1){
+            double pp = 2.,
+                   ff = 1.,
+                   causal_cs2 = cs2[i] > 1. ? 1. : cs2[i],
+                   zeta_over_s = globals->bulk_zeta_over_s_amplitude*ff*pow(1./3. - causal_cs2, pp);
+
+            zeta_bulk[i] = zeta_over_s*(e[i] + p[i])/(t[i] + 1e-16);
+            tau_bulk[i] = std::max(5*globals->bulk_zeta_over_s_amplitude*ff/((t[i] + 1e-16)), globals->time_step);
+        }
+    }
+
+    // Difusão de cargas: tau é o tempo de relaxação, delta é o acoplamento com theta,
+    // e electric_conductivity é a condutividade que multiplica o campo elétrico.
+    for(int a = 0; a < 4; a++){
+        if((a == 0 && globals->baryon_diffusion_mode >= 1) ||
+           (a == 1 && globals->electric_diffusion_mode >= 1) ||
+           (a == 2 && globals->strangeness_diffusion_mode >= 1) ||
+           (a == 3 && globals->axial_diffusion_mode >= 1)){
+            tau_charge_diffusion[a][i] = globals->tauvT/(t[i] + 1e-16);
+            delta_charge_diffusion[a][i] = tau_charge_diffusion[a][i];
+            electric_conductivity[a][i] = globals->sigmaT*t[i];
+        }
+    }
 
 }
 
-void ParticleSystem::updateQuantites(int i, int rk, double x0){
-    /*for(int l = grid->grid[i][0] - 1; l <= grid->grid[i][0] + 1; l++){
-    for(int m = grid->grid[i][1] - 1; m <= grid->grid[i][1] + 1; m++){
-    for(int n = grid->grid[i][2] - 1; n <= grid->grid[i][2] + 1; n++){
-
-        int i_grid = l + m*grid->ngrid[0] + n*grid->ngrid[0]*grid->ngrid[1];
-        
-        if(grid->grid_start_at_particle[i_grid] == -1) continue;
-
-        for(int jj = grid->grid_start_at_particle[i_grid]; 
-                jj <= grid->grid_end_at_particle[i_grid]; 
-                jj++){
-
-            int j = grid->particle_position_at_grid[jj];
-
-            double r1 = x[1][i] - x[1][j],
-                   r2 = x[2][i] - x[2][j],
-                   r3 = x[3][i] - x[3][j],
-                   k = kernel(r1, r2, r3, globals->hx);
-
-            e[i] += (vecParticle[j]->e + globals->rk1[rk]*vecParticle[j]->de[rk])*nu[j]*k/d[j];
-
-            if(globals->baryon_density_mode >= 1)
-            nb[i] += (vecParticle[j]->nb + globals->rk1[rk]*vecParticle[j]->dnb[rk])*nu[j]*k/d[j];
-
-            if(globals->electric_density_mode >= 1)
-            ne[i] += (vecParticle[j]->ne + globals->rk1[rk]*vecParticle[j]->dne[rk])*nu[j]*k/d[j];
-        
-            if(globals->axial_density_mode >= 1)
-            n5[i] += (vecParticle[j]->n5 + globals->rk1[rk]*vecParticle[j]->dn5[rk])*nu[j]*k/d[j];
-
-            if(globals->baryon_diffusion_mode >= 1){
-            for(int mu = 1; mu <= 3; mu++){ 
-            Vb[mu][i] += (vecParticle[j]->Vb[mu] + globals->rk1[rk]*vecParticle[j]->dVb[mu][rk])*nu[j]*k/d[j];
-            }
-            }
-
-            if(globals->electric_diffusion_mode >= 1){
-            for(int mu = 1; mu <= 3; mu++){ 
-            Ve[mu][i] += (vecParticle[j]->Ve[mu] + globals->rk1[rk]*vecParticle[j]->dVe[mu][rk])*nu[j]*k/d[j];
-            }
-            }
-
-            if(globals->axial_diffusion_mode >= 1){
-            for(int mu = 1; mu <= 3; mu++){
-            V5[mu][i] += (vecParticle[j]->V5[mu] + globals->rk1[rk]*vecParticle[j]->dV5[mu][rk])*nu[j]*k/d[j];
-            }
-            }
-
-            if(globals->electromagnetic_field_mode >= 1){
-            for(int mu = 1; mu <= 3; mu++){ //3D
-            E[mu][i] += (vecParticle[j]->E[mu] + globals->rk1[rk]*vecParticle[j]->dE[mu][rk])*nu[j]*k/d[j];
-            B[mu][i] += (vecParticle[j]->B[mu] + globals->rk1[rk]*vecParticle[j]->dB[mu][rk])*nu[j]*k/d[j];
-            }
-            }
-
-
-            if(globals->bulk_viscosity_mode >= 1)
-            bulk[i] += (vecParticle[j]->bulk + globals->rk1[rk]*vecParticle[j]->dbulk[rk])*nu[j]*k/d[j];         
-        
-            if(globals->shear_viscosity_mode >= 1){
-            for (int ij = 1; ij <= 3; ++ij) {  
-            for (int ii = ij ; ii <= 3; ++ii) {  
-            shear[ii][ij][i] += (vecParticle[j]->shear[ii][ij] + globals->rk1[rk]*vecParticle[j]->dshear[ii][ij][rk])*nu[j]*k/d[j];
-            }
-            }      
-            }        
-        }
-    }
-    }
-    }
-
-
-    if(vecParticle[i]->e <= 0 || e[i] <= 0) {
-        std::cout<<vecParticle[i]->e<<" "<<e[i]<<" "<<rk<<std::endl;
-    }
-    
-    if(globals->shear_viscosity_mode >= 1){
-        for (int ij = 1; ij <= 3; ++ij) {  
-            for (int ii = ij ; ii <= 3; ++ii) {
-                if (ii != ij) 
-                    shear[ij][ii][i] = shear[ii][ij][i]; 
-            }
-        }
-
-        for (int ii = 1; ii <= 3; ++ii) {
-            shear[0][ii][i] = (shear[1][ii][i]*u[1][i] + shear[2][ii][i]*u[2][i] + shear[3][ii][i]*u[3][i]*x0*x0)/u[0][i];
-            shear[ii][0][i] = shear[0][ii][i];
-        }
-
-        shear[0][0][i] = shear[1][1][i] + shear[2][2][i] + shear[3][3][i]*x0*x0;        
-    }
-
-    if(globals->axial_density_mode >= 1){
-        double a = pi*pi*t[i]*t[i],
-               b = 3.*pi*pi*n5[i]/Nc/Nf,
-               c = 3.*pi*pi*ne[i]/Nc/Nf,
-               p_u = a,
-               q_u = -(b + c),
-               uu = solveCubic(p_u, q_u),
-               p_v = a,
-               q_v = -(b - c),
-               vv = solveCubic(p_v, q_v);
-
-        mu_5[i] = (uu + vv) / 2.0;
-        mu_e[i] = (uu - vv) / 2.0;
-    }
-    
-
-    if(globals->baryon_diffusion_mode >= 1){
-        for(int nu = 1; nu <= 3; nu++){ 
-            Vb_[nu][i] = g_[nu][nu]*Vb[nu][i];
-        }
-        Vb[0][i] = (Vb[1][i]*u[1][i] + Vb[2][i]*u[2][i] + Vb[3][i]*u[3][i]*x0*x0)/u[0][i];
-        Vb_[0][i] = Vb[0][i];
-        
-    }
-
-    if(globals->electric_diffusion_mode >= 1){
-        for(int nu = 1; nu <= 3; nu++){ 
-            Ve_[nu][i] = g_[nu][nu]*Ve[nu][i];
-        }
-        Ve[0][i] = (Ve[1][i]*u[1][i] + Ve[2][i]*u[2][i] + Ve[3][i]*u[3][i]*x0*x0)/u[0][i];
-        Ve_[0][i] = Ve[0][i];
-        
-    }
-
-    if(globals->axial_diffusion_mode >= 1){
-        for(int nu = 1; nu <= 3; nu++){
-            V5_[nu][i] = g_[nu][nu]*V5[nu][i];
-        }
-        V5[0][i] = (V5[1][i]*u[1][i] + V5[2][i]*u[2][i] + V5[3][i]*u[3][i]*x0*x0)/u[0][i];
-        V5_[0][i] = V5[0][i];
-        
-    }
-
-    for (int mu = 0; mu <= 3; ++mu) Jb[mu][i] = nb[i]*u[mu][i] + Vb[mu][i];
-    for (int mu = 0; mu <= 3; ++mu) Je[mu][i] = ne[i]*u[mu][i] + Ve[mu][i];
-    for (int mu = 0; mu <= 3; ++mu) J5[mu][i] = n5[i]*u[mu][i] + V5[mu][i];
-
-    if(globals->electromagnetic_field_mode >= 1){
-        E[0][i] = -(E[1][i]*u_[1][i] + E[2][i]*u_[2][i] + E[3][i]*u_[3][i])/u_[0][i];
-        B[0][i] = -(B[1][i]*u_[1][i] + B[2][i]*u_[2][i] + B[3][i]*u_[3][i])/u_[0][i];
-
-        for (int mu = 0; mu <= 3; ++mu) {
-        for (int nu = 0; nu <= 3; ++nu) {
-            FF[mu][nu][i] = E[mu][i]*u[nu][i] - E[nu][i]*u[mu][i];
-            GG[mu][nu][i] = B[mu][i]*u[nu][i] - B[nu][i]*u[mu][i];
-        }
-        }
-
-        // Levi-Civita Terms
-        for(int ii = 0; ii < 12; ii++){
-            int mu = even[ii][0];
-            int nu = even[ii][1];
-            int alpha = even[ii][2];
-            int beta = even[ii][3];
-
-            FF[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*B[beta][i]/x0;
-            GG[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*E[beta][i]/x0;
-
-
-            mu = odd[ii][0];
-            nu = odd[ii][1];
-            alpha = odd[ii][2];
-            beta = odd[ii][3];
-
-            FF[mu][nu][i] += u_[alpha][i]*g_[beta][beta]*B[beta][i]/x0;
-            GG[mu][nu][i] -= u_[alpha][i]*g_[beta][beta]*E[beta][i]/x0;
-        }
-    }
-
-    // Termodynamics
-
-    double e_aux = e[i],
-           nb_aux = nb[i],
-           p_aux = 0,
-           t_aux = 0,
-           s_aux = 0,
-           mu_b_aux = 0,
-           delp_de_aux = 0.,
-           delp_dnb_aux = 0.,
-           delt_de_aux = 0.,
-           delt_dnb_aux = 0.,
-           delmu_b_de_aux = 0.,
-           delmu_b_dnb_aux = 0.,
-           cs2_aux = 0;
-
-    eos->getValues(e_aux, nb_aux, 
-                   &p_aux, &s_aux, &t_aux, &mu_b_aux,
-                   &delp_de_aux, &delp_dnb_aux, 
-                   &delt_de_aux, &delt_dnb_aux,
-                   &delmu_b_de_aux, &delmu_b_dnb_aux,
-                   &cs2_aux);
-
-    p[i] = p_aux;
-    t[i] = t_aux;
-    s[i] = s_aux;
-    mu_b[i] = mu_b_aux;
-    delp_de[i] = delp_de_aux;
-    delp_dnb[i] = delp_dnb_aux;
-    delt_de[i] = delt_de_aux;
-    delt_dnb[i] = delt_dnb_aux;
-    delmu_b_de[i] = delmu_b_de_aux;
-    delmu_b_dnb[i] = delmu_b_dnb_aux;
-    cs2[i] = cs2_aux;
-
-    for (int nu = 0; nu <= 3; ++nu) {
-        for (int mu = 0; mu <= 3; ++mu) {
-            TT[mu][nu][i] = 
-                e[i]*u[mu][i]*u[nu][i] - (p[i] + bulk[i])*(g[mu][nu] - u[mu][i]*u[nu][i]) + shear[mu][nu][i]
-            ;
-        }
-    }    
-
-    getBulkTransportCoefficients(i);
-    getShearTransportCoefficients(i);*/
-}
-
-void ParticleSystem::computeSpectatorField(int i, double x0){
+void ParticleSystem::computeSpectatorField(int i){
 
     double Ex = 0, Ey = 0, Eeta = 0, Bx = 0, By = 0; 
+    double x0 = x[0][i];
 
-    for(int j = 0; j < vecSpectator.size(); j++){
-        double X    = x[1][i] - vecSpectator[j]->x,
-               Y    = x[2][i] - vecSpectator[j]->y,
-               ETA  = x[3][i] - vecSpectator[j]->y_b,
+    for(int j = 0; j < vecSpectatorNucleon.size(); j++){
+        double X    = x[1][i] - vecSpectatorNucleon[j]->x,
+               Y    = x[2][i] - vecSpectatorNucleon[j]->y,
+               ETA  = x[3][i] - vecSpectatorNucleon[j]->y_b,
                Z    = x0*sinh(ETA),
                r    = sqrt(X*X + Y*Y + Z*Z);
 
@@ -495,74 +311,7 @@ void ParticleSystem::computeSpectatorField(int i, double x0){
 
 }
 
-void ParticleSystem::getShearTransportCoefficients(int i){    
-
-    if(globals->hydrodynamic_mode == 0){
-        eta_shear[i] = 0.2*s[i];
-        tau_shear[i] = 5.*eta_shear[i]/(e[i]+p[i]);
-    }
-
-    if(globals->hydrodynamic_mode == 1){
-        eta_shear[i] = 0.08*(e[i]+p[i])/t[i];//s[i];//
-        tau_shear[i] = std::max(5.*eta_shear[i]/(e[i]+p[i]),0.005);
-    
-        /*double t_eta = 0.223/hbarc,
-            eta_s_kink  = 0.096,
-            a_low = - 0.776*hbarc,
-            a_high =  0.37*hbarc,
-            b_shear = 4.65;
-            eta_shear[i] = eta_s_kink;
-
-        eta_shear[i] += a_low*(t[i] - t_eta)*theta_(t_eta-t[i]);
-        eta_shear[i] += a_high*(t[i] - t_eta)*theta_(t[i]-t_eta);
-        //eta_shear[i] *= 0.1;
-        tau_shear[i] = std::max(b_shear*eta_shear[i]/t[i],0.005);
-        eta_shear[i] *= s[i];//(e[i]+p[i])/t[i];//s[i];//*/
-    }
-};
-
-void ParticleSystem::getBulkTransportCoefficients(int i){
-
-    if(globals->hydrodynamic_mode == 0){
-        zeta_bulk[i] = 0.2*s[i];
-        tau_bulk[i] = 5.*zeta_bulk[i]/(e[i]+p[i]);
-    }
-
-    //// JETSCAPE PARAMETERIZATION
-    if(globals->hydrodynamic_mode == 1){
-
-        double t_trans = 0.15/hbarc,
-               t_scale = 0.01/hbarc,
-               x = t[i]/t_trans,
-               y = t_trans/t_scale,
-               pp = 2.,
-               A = 8.*pi/15.,
-               ff = 5.,
-               /*ff = 1./2.*(
-                (1. + pow(x,pp)) +
-                (1. - pow(x,pp))*tanh(y*(x-1))
-               ),*/
-               causal_cs2 = cs2[i] > 1. ? 1. : cs2[i],
-               zeta_over_s = A*ff*pow(1./3. - causal_cs2 , pp);
-
-        zeta_bulk[i] = zeta_over_s*(e[i]+p[i])/t[i];//*s[i];//
-        tau_bulk[i] = std::max(zeta_bulk[i]/(e[i] + p[i])/pow(1./3. - causal_cs2 ,pp)/15.,globals->time_step);
-    }
-};
-
-void ParticleSystem::getBaryonDiffusionTransportCoefficients(int i){
-    tau_Vb[i]    = globals->tauvT/t[i];//1.5/hbarc;
-    delta_VbVb[i] = tau_Vb[i];
-    sigma_b[i]  = globals->sigmaT*t[i];//2.;
-};
-
-void ParticleSystem::getEletricDiffusionTransportCoefficients(int i){
-    sigma_e[i]  = globals->sigmaT*t[i];
-    tau_Ve[i]    = globals->tauvT/t[i];
-    delta_VeVe[i] = tau_Ve[i];
-}
-
-void ParticleSystem::loadBulkDynamics(int i, double x0){
+void ParticleSystem::loadBulkDynamics(int i){
     F_bulk[i] = -(bulk[i] + zeta_bulk[i]/tau_bulk[i])*F_theta[i]  - bulk[i]/tau_bulk[i];
 
     for(int mu = 0; mu <= 3; mu++){
@@ -570,7 +319,8 @@ void ParticleSystem::loadBulkDynamics(int i, double x0){
     }
 }
 
-void ParticleSystem::loadShearDynamics(int i, double x0){
+void ParticleSystem::loadShearDynamics(int i){
+    double x0 = x[0][i];
     for(int ij = 1; ij <= 3; ij++){
         for(int ii = ij; ii <= 3; ii++){
             for(int alpha = 0; alpha <=3; alpha++){
@@ -615,7 +365,7 @@ void ParticleSystem::loadShearDynamics(int i, double x0){
     F_shear[0][0][i] = F_shear[1][1][i] + F_shear[2][2][i] + F_shear[3][3][i]*x0*x0;
 };
 
-void ParticleSystem::loadEnergyDensityDynamics(int i, double x0){
+void ParticleSystem::loadEnergyDensityDynamics(int i){
     for(int alpha = 0; alpha <= 3; alpha ++){
         M_e[alpha][i] = -(e[i] + p[i] + bulk[i])*M_theta[alpha][i] 
                         + g_[alpha][alpha]*shear[0][alpha][i]/u[0][i]
@@ -631,88 +381,88 @@ void ParticleSystem::loadEnergyDensityDynamics(int i, double x0){
     }
 
     if(globals->electromagnetic_field_mode >= 1 && globals->electric_diffusion_mode >= 1){
-        for(int mu = 0; mu <= 3; mu ++) F_e[i] += - (E[mu][i] + Es[mu][i])*Ve_[mu][i];
+        for(int mu = 0; mu <= 3; mu ++) F_e[i] += - (E[mu][i] + Es[mu][i])*charge_diffusion_cov[1][mu][i];
     }
     
     // PRESSURE //////////////////////////////////////////////////////////////////////
-    F_p[i] = delp_de[i]*F_e[i] + delp_dne[i]*F_ne[i] + delp_dnb[i]*F_nb[i];
-    for(int mu = 0; mu <= 3; mu ++) M_p[mu][i] = delp_de[i]*M_e[mu][i] + delp_dne[i]*M_ne[mu][i] + delp_dnb[i]*M_nb[mu][i] ; 
+    F_p[i] = delp_de[i]*F_e[i] + delp_dcharge_density[1][i]*F_charge_density[1][i] + delp_dcharge_density[0][i]*F_charge_density[0][i];
+    for(int mu = 0; mu <= 3; mu ++) M_p[mu][i] = delp_de[i]*M_e[mu][i] + delp_dcharge_density[1][i]*M_charge_density[1][mu][i] + delp_dcharge_density[0][i]*M_charge_density[0][mu][i] ; 
 }
 
-void ParticleSystem::loadBaryonCharge(int i, double x0){
+void ParticleSystem::loadBaryonChargeDynamics(int i){
+    double x0 = x[0][i];
     if(globals->baryon_diffusion_mode >= 1){
 
-        getBaryonDiffusionTransportCoefficients(i);
 
         for (int mu = 1; mu <= 3; mu++){
             for (int alpha = 0; alpha <= 3; alpha++){
-                M_Vb[mu][alpha][i] = -(u[mu][i]*Vb_[alpha][i] + delta_VbVb[i]/tau_Vb[i]*Vb[mu][i]*M_theta[alpha][i]);
+                M_charge_diffusion[0][mu][alpha][i] = -(u[mu][i]*charge_diffusion_cov[0][alpha][i] + delta_charge_diffusion[0][i]/tau_charge_diffusion[0][i]*charge_diffusion[0][mu][i]*M_theta[alpha][i]);
             }
 
-            F_Vb[mu][i] = - Vb[mu][i]/tau_Vb[i]
-                          - delta_VbVb[i]/tau_Vb[i]*Vb[mu][i]*F_theta[i]
+            F_charge_diffusion[0][mu][i] = - charge_diffusion[0][mu][i]/tau_charge_diffusion[0][i]
+                          - delta_charge_diffusion[0][i]/tau_charge_diffusion[0][i]*charge_diffusion[0][mu][i]*F_theta[i]
             ;
         }
 
         for (int alpha = 0; alpha <= 3; alpha++){
-            M_Vb[0][alpha][i] = - Vb_[alpha][i]/u_[0][i]; 
+            M_charge_diffusion[0][0][alpha][i] = - charge_diffusion_cov[0][alpha][i]/u_[0][i]; 
             for(int ii = 1; ii <= 3; ii++){
-                M_Vb[0][alpha][i] += - u_[ii][i]*M_Vb[ii][alpha][i]/u_[0][i];
+                M_charge_diffusion[0][0][alpha][i] += - u_[ii][i]*M_charge_diffusion[0][ii][alpha][i]/u_[0][i];
             }
         }
 
         for(int ii = 1; ii <= 3; ii++){
-            F_Vb[0][i] += - u_[ii][i]*F_Vb[ii][i]/u_[0][i];
+            F_charge_diffusion[0][0][i] += - u_[ii][i]*F_charge_diffusion[0][ii][i]/u_[0][i];
 
         }
     }
 
     if(globals->baryon_density_mode >= 1){
         for (int mu = 0; mu <= 3; mu++){
-            M_nb[mu][i] = - (nb[i]*delta_ij(0,mu) + M_Vb[0][mu][i])/u[0][i];
+            M_charge_density[0][mu][i] = - (charge_density[0][i]*delta_ij(0,mu) + M_charge_diffusion[0][0][mu][i])/u[0][i];
         }
 
-        F_nb[i] = ( u[0][i]*(dd[i]/d[i] - 1./x0)*Jb[0][i] + 
-                    u[0][i]*(d[i]/x0)*_Nb_[i] +
-                    u[3][i]*(x0)*Jb[3][i] 
+        F_charge_density[0][i] = ( u[0][i]*(dd[i]/d[i] - 1./x0)*charge_current[0][0][i] + 
+                    u[0][i]*(d[i]/x0)*_N_charge[0][i] +
+                    u[3][i]*(x0)*charge_current[0][3][i] 
                 )/u[0][i] 
-                    - F_Vb[0][i]/u[0][i]
+                    - F_charge_diffusion[0][0][i]/u[0][i]
               ;
     }
 }
 
-void ParticleSystem::loadElectricCharge(int i, double x0){
+void ParticleSystem::loadElectricChargeDynamics(int i){
+    double x0 = x[0][i];
 
     if(globals->electric_diffusion_mode >= 1){
-        getEletricDiffusionTransportCoefficients(i);
 
         for (int mu = 1; mu <= 3; mu++){
             for (int alpha = 0; alpha <= 3; alpha++){
-                M_Ve[mu][alpha][i] = -(u[mu][i]*Ve_[alpha][i] + delta_VeVe[i]/tau_Ve[i]*Ve[mu][i]*M_theta[alpha][i]);
+                M_charge_diffusion[1][mu][alpha][i] = -(u[mu][i]*charge_diffusion_cov[1][alpha][i] + delta_charge_diffusion[1][i]/tau_charge_diffusion[1][i]*charge_diffusion[1][mu][i]*M_theta[alpha][i]);
             }
 
-            double sigmab = globals->sigmaB*t[i];
-            double ecdotb = (E[0][i]+Es[0][i])*(B[0][i]+Bs[0][i]) - (E[1][i]+Es[1][i])*(B[1][i]+Bs[1][i]) - (E[2][i]+Es[2][i])*(B[2][i]+Bs[2][i]) - x[0][i]*x[0][i]*(E[3][i]+Es[3][i])*(B[3][i]+Bs[3][i]);
-            if(ecdotb != 0) ecdotb /= fabs(ecdotb);
+            //double sigmab = globals->sigmaB*t[i];
+            //double ecdotb = (E[0][i]+Es[0][i])*(B[0][i]+Bs[0][i]) - (E[1][i]+Es[1][i])*(B[1][i]+Bs[1][i]) - (E[2][i]+Es[2][i])*(B[2][i]+Bs[2][i]) - x[0][i]*x[0][i]*(E[3][i]+Es[3][i])*(B[3][i]+Bs[3][i]);
+            //if(ecdotb != 0) ecdotb /= fabs(ecdotb);
 
-            F_Ve[mu][i] =  - Ve[mu][i]/tau_Ve[i]
-                           - delta_VeVe[i]/tau_Ve[i]*Ve[mu][i]*F_theta[i]
-                           + sigma_e[i]/tau_Ve[i]*(E[mu][i]+Es[mu][i])
-                           + sigmab/tau_Ve[i]*(B[mu][i]+Bs[mu][i])*ecdotb
-                           //+ mu_5[i]*(B[mu][i] + Bs[mu][i])/2./pi/pi/tau_Ve[i]
-                           //+ Nc*vecParticipant.size()/(2.*pi*pi)*mu_5[i]*(1. - mu_5[i]*n5[i]/(e[i]+p[i]))*(B[mu][i] + Bs[mu][i])/tau_Ve[i]
+            F_charge_diffusion[1][mu][i] =  - charge_diffusion[1][mu][i]/tau_charge_diffusion[1][i]
+                           - delta_charge_diffusion[1][i]/tau_charge_diffusion[1][i]*charge_diffusion[1][mu][i]*F_theta[i]
+                           + electric_conductivity[1][i]/tau_charge_diffusion[1][i]*(E[mu][i]+Es[mu][i])
+                           //+ sigmab/tau_charge_diffusion[1][i]*(B[mu][i]+Bs[mu][i])*ecdotb
+                           //+ chemical_potential[3][i]*(B[mu][i] + Bs[mu][i])/2./pi/pi/tau_charge_diffusion[1][i]
+                           //+ Nc*vecParticipant.size()/(2.*pi*pi)*chemical_potential[3][i]*(1. - chemical_potential[3][i]*charge_density[3][i]/(e[i]+p[i]))*(B[mu][i] + Bs[mu][i])/tau_charge_diffusion[1][i]
             ;
         }
 
         for (int alpha = 0; alpha <= 3; alpha++){
-            M_Ve[0][alpha][i] = - Ve_[alpha][i]/u_[0][i]; 
+            M_charge_diffusion[1][0][alpha][i] = - charge_diffusion_cov[1][alpha][i]/u_[0][i]; 
             for(int ii = 1; ii <= 3; ii++){
-                M_Ve[0][alpha][i] += - u_[ii][i]*M_Ve[ii][alpha][i]/u_[0][i];
+                M_charge_diffusion[1][0][alpha][i] += - u_[ii][i]*M_charge_diffusion[1][ii][alpha][i]/u_[0][i];
             }
         }
 
         for(int ii = 1; ii <= 3; ii++){
-            F_Ve[0][i] += - u_[ii][i]*F_Ve[ii][i]/u_[0][i];
+            F_charge_diffusion[1][0][i] += - u_[ii][i]*F_charge_diffusion[1][ii][i]/u_[0][i];
 
         }
 
@@ -720,19 +470,20 @@ void ParticleSystem::loadElectricCharge(int i, double x0){
 
     if(globals->electric_density_mode >= 1){
         for (int mu = 0; mu <= 3; mu++){
-            M_ne[mu][i] = - (ne[i]*delta_ij(0,mu) + M_Ve[0][mu][i])/u[0][i];
+            M_charge_density[1][mu][i] = - (charge_density[1][i]*delta_ij(0,mu) + M_charge_diffusion[1][0][mu][i])/u[0][i];
         }
 
-        F_ne[i] = ( u[0][i]*(dd[i]/d[i] - 1./x0)*Je[0][i] + 
-                    u[0][i]*(d[i]/x0)*_Ne_[i] +
-                    u[3][i]*(x0)*Je[3][i] 
+        F_charge_density[1][i] = ( u[0][i]*(dd[i]/d[i] - 1./x0)*charge_current[1][0][i] + 
+                    u[0][i]*(d[i]/x0)*_N_charge[1][i] +
+                    u[3][i]*(x0)*charge_current[1][3][i] 
                 )/u[0][i] 
-                    - F_Ve[0][i]/u[0][i]
+                    - F_charge_diffusion[1][0][i]/u[0][i]
                 ;
     }
 }
 
-void ParticleSystem::loadElectromagneticDynamics(int i, double x0){
+void ParticleSystem::loadElectromagneticDynamics(int i){
+    double x0 = x[0][i];
     //std::cout<<" loadeletro 1 "<<std::endl;
     for(int alpha = 0; alpha <= 3; alpha++){
         M_E_F[0][alpha][i] = -u_[alpha][i];
@@ -811,11 +562,7 @@ void ParticleSystem::loadElectromagneticDynamics(int i, double x0){
         }
     }
 
-    //std::cout<<" loadeletro 4 "<<std::endl;
-
     inversion4x4(M_B, M_B_inv);
-
-    //std::cout<<" loadeletro 5 "<<std::endl;
 
     double aG[4] = {0,0,0,0}, aF[4] = {0,0,0,0}, ddE[4] = {0,0,0,0}, ddB[4] = {0,0,0,0};
 
@@ -878,35 +625,33 @@ void ParticleSystem::loadElectromagneticDynamics(int i, double x0){
     //std::cout<<" loadeletro 7 "<<std::endl;
 }
 
-void ParticleSystem::loadAnomalousCharge(int i, double x0){
+void ParticleSystem::loadAxialChargeDynamics(int i){
+    double x0 = x[0][i];
 
     if(globals->axial_diffusion_mode >= 1){
 
-        sigma_e[i]  = globals->sigmaT*t[i];//2.;
-        tau_V5[i]    = globals->tauvT/t[i];//1.5/hbarc;
-        delta_V5V5[i] = tau_V5[i];
 
         for (int mu = 1; mu <= 3; mu++){
             for (int nu = 0; nu <= 3; nu++){
-                M_V5[mu][nu][i] = -(u[mu][i]*V5_[nu][i] + delta_V5V5[i]/tau_V5[i]*V5[mu][i]*M_theta[nu][i]);
+                M_charge_diffusion[3][mu][nu][i] = -(u[mu][i]*charge_diffusion_cov[3][nu][i] + delta_charge_diffusion[3][i]/tau_charge_diffusion[3][i]*charge_diffusion[3][mu][i]*M_theta[nu][i]);
             }
 
-            F_V5[mu][i] = - V5[mu][i]/tau_V5[i]
-                          - delta_V5V5[i]/tau_V5[i]*V5[mu][i]*F_theta[i] 
-                          + mu_e[i]*(B[mu][i] + Bs[mu][i])/2./pi/pi/tau_V5[i]
-                          //+ Nc*vecParticipant.size()/(2.*pi*pi)*mu_e[i]*(1. - mu_e[i]*ne[i]/(e[i]+p[i]))*(B[mu][i] + Bs[mu][i])/tau_V5[i]
+            F_charge_diffusion[3][mu][i] = - charge_diffusion[3][mu][i]/tau_charge_diffusion[3][i]
+                          - delta_charge_diffusion[3][i]/tau_charge_diffusion[3][i]*charge_diffusion[3][mu][i]*F_theta[i] 
+                          + chemical_potential[1][i]*(B[mu][i] + Bs[mu][i])/2./pi/pi/tau_charge_diffusion[3][i]
+                          //+ Nc*vecParticipant.size()/(2.*pi*pi)*chemical_potential[1][i]*(1. - chemical_potential[1][i]*charge_density[1][i]/(e[i]+p[i]))*(B[mu][i] + Bs[mu][i])/tau_charge_diffusion[3][i]
                           ;
         }
 
         for (int alpha = 0; alpha <= 3; alpha++){
-            M_V5[0][alpha][i] = - V5_[alpha][i]/u_[0][i]; 
+            M_charge_diffusion[3][0][alpha][i] = - charge_diffusion_cov[3][alpha][i]/u_[0][i]; 
             for(int ii = 1; ii <= 3; ii++){
-                M_V5[0][alpha][i] += - u_[ii][i]*M_V5[ii][alpha][i]/u_[0][i];
+                M_charge_diffusion[3][0][alpha][i] += - u_[ii][i]*M_charge_diffusion[3][ii][alpha][i]/u_[0][i];
             }
         }
 
         for(int ii = 1; ii <= 3; ii++){
-            F_V5[0][i] += - u_[ii][i]*F_V5[ii][i]/u_[0][i];
+            F_charge_diffusion[3][0][i] += - u_[ii][i]*F_charge_diffusion[3][ii][i]/u_[0][i];
 
         }
 
@@ -915,19 +660,20 @@ void ParticleSystem::loadAnomalousCharge(int i, double x0){
     if(globals->axial_density_mode >= 1){
 
         for (int mu = 0; mu <= 3; mu++){
-            M_n5[mu][i] = - (n5[i]*delta_ij(0,mu) + M_V5[0][mu][i])/u[0][i];
+            M_charge_density[3][mu][i] = - (charge_density[3][i]*delta_ij(0,mu) + M_charge_diffusion[3][0][mu][i])/u[0][i];
         }
 
-        F_n5[i] = ( u[0][i]*(dd[i]/d[i] - 1./x0)*J5[0][i] + 
-                    u[0][i]*(d[i]/x0)*_N5_[i] +
-                    u[3][i]*(x0)*J5[3][i] 
+        F_charge_density[3][i] = ( u[0][i]*(dd[i]/d[i] - 1./x0)*charge_current[3][0][i] + 
+                    u[0][i]*(d[i]/x0)*_N_charge[3][i] +
+                    u[3][i]*(x0)*charge_current[3][3][i] 
                 )/u[0][i] 
-                    - F_V5[0][i]/u[0][i]
+                    - F_charge_diffusion[3][0][i]/u[0][i]
                 ;
     }
 }
 
-void ParticleSystem::loadDynamics(int i, double x0){
+void ParticleSystem::computeDynamicsDerivatives(int i){
+    double x0 = x[0][i];
 
     //std::cout<<" load a "<<std::endl;
     F_theta[i] = - dd[i]/d[i]*u[0][i] + u[0][i]/x0 - u[3][i]*x0*u[3][i]/u[0][i];
@@ -955,21 +701,21 @@ void ParticleSystem::loadDynamics(int i, double x0){
 
     // Bulk Matrices
     if(globals->bulk_viscosity_mode >= 1) 
-        loadBulkDynamics(i, x0);
+        loadBulkDynamics(i);
     
     // Shear Matrices
     if(globals->shear_viscosity_mode >= 1) 
-        loadShearDynamics(i, x0);
+        loadShearDynamics(i);
 
     //std::cout<<" load d "<<std::endl;
 
-    loadBaryonCharge(i, x0);
+    loadBaryonChargeDynamics(i);
 
-    loadElectricCharge(i, x0);
+    loadElectricChargeDynamics(i);
 
-    loadAnomalousCharge(i, x0);
+    loadAxialChargeDynamics(i);
 
-    loadEnergyDensityDynamics(i, x0);
+    loadEnergyDensityDynamics(i);
     
     //std::cout<<" load f "<<std::endl;
 
@@ -1014,9 +760,6 @@ void ParticleSystem::loadDynamics(int i, double x0){
             ddu[mu][i] += Minv[mu][nu]*F[nu][i];
         }
     }
-
-    if(globals->electromagnetic_field_mode >= 1) 
-        loadElectromagneticDynamics(i, x0);
 
     du[0][i] = (ddu[0][i] - 1.*u[3][i]*(   x0)*u[3][i])/u[0][i];
     du[1][i] = ddu[1][i]/u[0][i]; 
@@ -1067,70 +810,70 @@ void ParticleSystem::loadDynamics(int i, double x0){
     }
 
     if(globals->baryon_density_mode >= 1){
-        dnb[i] = F_nb[i];
+        dcharge_density[0][i] = F_charge_density[0][i];
         for(int alpha = 0; alpha <= 3; alpha ++){
-            dnb[i] += M_nb[alpha][i]*ddu[alpha][i]; 
+            dcharge_density[0][i] += M_charge_density[0][alpha][i]*ddu[alpha][i]; 
         }
-        dnb[i] /= u[0][i];
+        dcharge_density[0][i] /= u[0][i];
     }
 
     if(globals->baryon_diffusion_mode >= 1){
         for(int ii  = 0; ii <=3; ii++){
-            dVb[ii][i] = F_Vb[ii][i];
+            dcharge_diffusion[0][ii][i] = F_charge_diffusion[0][ii][i];
             for(int alpha = 0; alpha <= 3; alpha ++){
-                dVb[ii][i] += M_Vb[ii][alpha][i]*ddu[alpha][i]; 
+                dcharge_diffusion[0][ii][i] += M_charge_diffusion[0][ii][alpha][i]*ddu[alpha][i]; 
             }
         }
 
-        dVb[0][i] = (dVb[0][i]  - 1.*u[3][i]*(   x0)*Vb[3][i])/u[0][i];
-        dVb[1][i] = dVb[1][i] /u[0][i]; 
-        dVb[2][i] = dVb[2][i] /u[0][i]; 
-        dVb[3][i] = (dVb[3][i]  - u[0][i]*(1./x0)*Vb[3][i] - u[3][i]*(1./x0)*Vb[0][i])/u[0][i]; 
+        dcharge_diffusion[0][0][i] = (dcharge_diffusion[0][0][i]  - 1.*u[3][i]*(   x0)*charge_diffusion[0][3][i])/u[0][i];
+        dcharge_diffusion[0][1][i] = dcharge_diffusion[0][1][i] /u[0][i]; 
+        dcharge_diffusion[0][2][i] = dcharge_diffusion[0][2][i] /u[0][i]; 
+        dcharge_diffusion[0][3][i] = (dcharge_diffusion[0][3][i]  - u[0][i]*(1./x0)*charge_diffusion[0][3][i] - u[3][i]*(1./x0)*charge_diffusion[0][0][i])/u[0][i]; 
     }
 
     if(globals->electric_density_mode >= 1){
-        dne[i] = F_ne[i];
+        dcharge_density[1][i] = F_charge_density[1][i];
         for(int alpha = 0; alpha <= 3; alpha ++){
-            dne[i] += M_ne[alpha][i]*ddu[alpha][i]; 
+            dcharge_density[1][i] += M_charge_density[1][alpha][i]*ddu[alpha][i]; 
         }
-        dne[i] /= u[0][i];
+        dcharge_density[1][i] /= u[0][i];
     }
 
     if(globals->electric_diffusion_mode >= 1){
         for(int ii  = 0; ii <=3; ii++){
-            dVe[ii][i] = F_Ve[ii][i];
+            dcharge_diffusion[1][ii][i] = F_charge_diffusion[1][ii][i];
             for(int alpha = 0; alpha <= 3; alpha ++){
-                dVe[ii][i] += M_Ve[ii][alpha][i]*ddu[alpha][i]; 
+                dcharge_diffusion[1][ii][i] += M_charge_diffusion[1][ii][alpha][i]*ddu[alpha][i]; 
             }
         }
 
-        dVe[0][i] = (dVe[0][i]  - 1.*u[3][i]*(   x0)*Ve[3][i])/u[0][i];
-        dVe[1][i] = dVe[1][i] /u[0][i]; 
-        dVe[2][i] = dVe[2][i] /u[0][i]; 
-        dVe[3][i] = (dVe[3][i]  - u[0][i]*(1./x0)*Ve[3][i] - u[3][i]*(1./x0)*Ve[0][i])/u[0][i]; 
+        dcharge_diffusion[1][0][i] = (dcharge_diffusion[1][0][i]  - 1.*u[3][i]*(   x0)*charge_diffusion[1][3][i])/u[0][i];
+        dcharge_diffusion[1][1][i] = dcharge_diffusion[1][1][i] /u[0][i]; 
+        dcharge_diffusion[1][2][i] = dcharge_diffusion[1][2][i] /u[0][i]; 
+        dcharge_diffusion[1][3][i] = (dcharge_diffusion[1][3][i]  - u[0][i]*(1./x0)*charge_diffusion[1][3][i] - u[3][i]*(1./x0)*charge_diffusion[1][0][i])/u[0][i]; 
     }
 
 
     if(globals->axial_density_mode >= 1){
-        dn5[i] = F_n5[i];
+        dcharge_density[3][i] = F_charge_density[3][i];
         for(int alpha = 0; alpha <= 3; alpha ++){
-            dn5[i] += M_n5[alpha][i]*ddu[alpha][i]; 
+            dcharge_density[3][i] += M_charge_density[3][alpha][i]*ddu[alpha][i]; 
         }
-        dn5[i] /= u[0][i];  
+        dcharge_density[3][i] /= u[0][i];  
     }
 
     if(globals->axial_diffusion_mode >= 1){
         for(int ii  = 0; ii <=3; ii++){
-            dV5[ii][i] = F_V5[ii][i];
+            dcharge_diffusion[3][ii][i] = F_charge_diffusion[3][ii][i];
             for(int alpha = 0; alpha <= 3; alpha ++){
-                dV5[ii][i] += M_V5[ii][alpha][i]*ddu[alpha][i]; 
+                dcharge_diffusion[3][ii][i] += M_charge_diffusion[3][ii][alpha][i]*ddu[alpha][i]; 
             }
         }
         
-        dV5[0][i] = (dV5[0][i]  - 1.*u[3][i]*(   x0)*V5[3][i])/u[0][i];
-        dV5[1][i] = dV5[1][i] /u[0][i]; 
-        dV5[2][i] = dV5[2][i] /u[0][i]; 
-        dV5[3][i] = (dV5[3][i]  - u[0][i]*(1./x0)*V5[3][i] - u[3][i]*(1./x0)*V5[0][i])/u[0][i]; 
+        dcharge_diffusion[3][0][i] = (dcharge_diffusion[3][0][i]  - 1.*u[3][i]*(   x0)*charge_diffusion[3][3][i])/u[0][i];
+        dcharge_diffusion[3][1][i] = dcharge_diffusion[3][1][i] /u[0][i]; 
+        dcharge_diffusion[3][2][i] = dcharge_diffusion[3][2][i] /u[0][i]; 
+        dcharge_diffusion[3][3][i] = (dcharge_diffusion[3][3][i]  - u[0][i]*(1./x0)*charge_diffusion[3][3][i] - u[3][i]*(1./x0)*charge_diffusion[3][0][i])/u[0][i]; 
     }
 
     for(int jj = 1; jj <= 3; jj++){
@@ -1157,8 +900,7 @@ void ParticleSystem::loadDynamics(int i, double x0){
     }
 
     stress[0][0][i] = stress[1][1][i] + stress[2][2][i] + stress[3][3][i]*x0*x0;
-
-    deltdx[0][i] = delt_de[i]*de[i] + delt_dnb[i]*dnb[i] - v[1][i]*deltdx[1][i] - v[2][i]*deltdx[2][i] - v[3][i]*deltdx[3][i];
+    deltdx[0][i] = delt_de[i]*de[i] + delt_dcharge_density[0][i]*dcharge_density[0][i] - v[1][i]*deltdx[1][i] - v[2][i]*deltdx[2][i] - v[3][i]*deltdx[3][i];
     deledx[0][i] = de[i] - v[1][i]*deledx[1][i] - v[2][i]*deledx[2][i] - v[3][i]*deledx[3][i];
 
     for(int ii = 0; ii < 12; ii++){
