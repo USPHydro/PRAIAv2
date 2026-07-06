@@ -1,7 +1,7 @@
 #ifndef PART_
 #define PART_
 
-#include "globals.hpp"
+#include "globals.h"
 
 class Particle{
 	public:
@@ -16,14 +16,8 @@ class Particle{
            deledx[4],       // 4-gradient of energy density
            e,               // energy density
            d,               // specific volume
-           nb,              // baryon density
-           Vb[4],           // baryon diffusion current
-           ne,              // electric charge density
-           Ve[4],           // electric diffusion current
-           ns,              // strangeness density
-           Vs[4],           // strangeness diffusion current
-           n5,              // axial charge density
-           V5[4],           // axial diffusion current
+           charge_density[4],       // charge densities (B, Q, S, 5)
+           charge_diffusion[4][4],  // charge diffusion currents (B, Q, S, 5)
            bulk,            // bulk pressure
            shear[4][4],     // shear tensor
            E[4],            // electric field
@@ -38,14 +32,8 @@ class Particle{
            _deledx[4],      // 4-gradient of energy density
            _e,              // energy density
            _d,              // specific volume
-           _nb,             // baryon density
-           _Vb[4],          // baryon diffusion current
-           _ne,             // electric charge density
-           _Ve[4],          // electric diffusion current
-           _ns,             // strangeness density
-           _Vs[4],          // strangeness diffusion current
-           _n5,             // axial charge density
-           _V5[4],          // axial diffusion current
+           _charge_density[4],       // charge densities from previous step (B, Q, S, 5)
+           _charge_diffusion[4][4],  // charge diffusion currents from previous step (B, Q, S, 5)
            _bulk,           // bulk pressure
            _shear[4][4],    // shear tensor
            _E[4],           // electric field
@@ -58,25 +46,19 @@ class Particle{
            *du[4],          // 4-velocity derivative
            *de,             // energy density derivative
            *dd,             // specific volume derivative
-           *dnb,            // baryon density derivative
-           *dVb[4],         // baryon diffusion current derivative
-           *dne,            // electric charge density derivative
-           *dVe[4],         // electric diffusion current derivative   
-           *dns,            // strangeness density derivative
-           *dVs[4],         // strangeness diffusion current derivative
-           *dn5,            // axial charge density derivative
-           *dV5[4],         // axial diffusion current derivative       
+           *dcharge_density[4],       // charge density derivatives (B, Q, S, 5)
+           *dcharge_diffusion[4][4],  // charge diffusion current derivatives (B, Q, S, 5)
            *dbulk,          // bulk pressure derivative
            *dshear[4][4],   // shear tensor derivative
            *dE[4],          // electric field derivative
            *dB[4];          // magnetic field derivative
 
     double Ex = 0, Ey = 0, Eeta = 0, Bx = 0, By = 0, Beta = 0;
-    double mu_e = 0, mu_5 = 0;
-    double _mu_e = 0, _mu_5 = 0;
+    double chemical_potential[4] = {0, 0, 0, 0};
+    double _chemical_potential[4] = {0, 0, 0, 0};
     
     int index;
-    int fo = 0;
+    int sw = 0;
 
     Particle(Globals*);
 };

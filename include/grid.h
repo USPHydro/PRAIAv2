@@ -1,7 +1,7 @@
 /*#ifndef GRID_
 #define GRID_
 
-#include "particle.hpp"
+#include "particle.h"
 #include <vector>
 
 class Grid{

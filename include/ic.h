@@ -3,16 +3,16 @@
 
 #include <string>
 #include <vector>
-#include "particle.hpp"
-#include "spectator.hpp"
-#include "eos2d.hpp"
-#include "globals.hpp"
+#include "particle.h"
+#include "nucleon.h"
+#include "eos2d.h"
+#include "globals.h"
 
 class IC{
 	public:
     std::vector<Particle*> vecParticle;
-    std::vector<Spectator*> vecSpectator;
-    std::vector<Spectator*> vecParticipant;
+    std::vector<Nucleon*> vecSpectatorNucleon;
+    std::vector<Nucleon*> vecParticipant;
     int protons = 0;
     Globals* globals;
     EOS* eos;

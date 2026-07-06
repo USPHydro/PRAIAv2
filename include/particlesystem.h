@@ -1,12 +1,12 @@
 #ifndef PARTSYS_
 #define PARTSYS_
 
-#include "ic.hpp"
-#include "eos2d.hpp"
-#include "freezeout.hpp"
-#include "particle.hpp"
-#include "grid2.hpp"
-#include "globals.hpp"
+#include "ic.h"
+#include "eos2d.h"
+#include "switching.h"
+#include "particle.h"
+#include "grid2.h"
+#include "globals.h"
 #include <vector>
 
 
@@ -15,17 +15,17 @@ class ParticleSystem{
 
     Globals* globals;       // global variables
     Particle *startParticle;
-    double sph_particle_number;
+    int sph_particle_number;
     std::vector<Particle*> vecParticle;          // particle vector
-    std::vector<Spectator*> vecSpectator;        // spectator particle vector
-    std::vector<Spectator*> vecParticipant;      // participant particle vector
+    std::vector<Nucleon*> vecSpectatorNucleon;        // spectator particle vector
+    std::vector<Nucleon*> vecParticipant;      // participant particle vector
 
     int protons = 0;
     Grid* grid;
 
     IC* ic;
     EOS* eos;
-    Freezeout* fo;
+    Switching* sw;
 
     /*  PARTICLE SYSTEM VARIABLES (IN THE FUTURE, ADAPT FOR KOKKOS)*/
 
@@ -38,14 +38,8 @@ class ParticleSystem{
            *dx[4],                 // derivative of position
            *de,                    // derivative of energy density
            *dd,                    // derivative of specific volume
-           *dnb,                   // derivative of baryon density
-           *dVb[4],                // derivative of baryon diffusion current
-           *dne,                   // derivative of electric charge density
-           *dVe[4],                // derivative of electric charge diffusion current
-           *dns,                   // derivative of strangeness density
-           *dVs[4],                // derivative of strangeness diffusion current
-           *dn5,                   // derivative of axial charge density
-           *dV5[4],                // derivative of axial charge diffusion current
+           *dcharge_density[4],            // derivative of charge densities (B, Q, S, 5)
+           *dcharge_diffusion[4][4],       // derivative of charge diffusion currents (B, Q, S, 5)
            *dsigma,                // derivative of sigma field
            *dbulk,                 // derivative of bulk pressure
            *dshear[4][4],          // derivative of shear stress tensor
@@ -61,25 +55,13 @@ class ParticleSystem{
            *e,                     // energy density
            *d,                     // specific volume
            *nu,                    // specific volume charge
-           *nb,                    // baryon density
-           *Vb[4],                 // baryon diffusion current
-           *Vb_[4],                // covariant baryon diffusion current
-           *Jb[4],                 // baryon current
-           *ne,                    // electric charge density
-           *Ve[4],                 // electric charge diffusion current
-           *Ve_[4],                // covariant electric charge diffusion current
-           *Je[4],                 // electric charge current
-           *ns,                    // strangeness density
-           *Vs[4],                 // strangeness diffusion current
-           *Vs_[4],                // covariant strangeness diffusion current
-           *Js[4],                 // strangeness current
-           *n5,                    // axial charge density
-           *V5[4],                 // axial charge diffusion current
-           *V5_[4],                // covariant axial charge diffusion current
-           *J5[4],                 // axial charge current
+           *charge_density[4],             // charge densities (B, Q, S, 5)
+           *charge_diffusion[4][4],        // charge diffusion currents (B, Q, S, 5)
+           *charge_diffusion_cov[4][4],    // covariant charge diffusion currents (B, Q, S, 5)
+           *charge_current[4][4],          // charge currents (B, Q, S, 5)
            *bulk,                  // bulk pressure
-           *shear[4][4],           // shear stress tensor
-           *stress[4][4],          // shear stress tensor in mixed indices
+           *shear[4][4],           // shear tensor
+           *stress[4][4],          // stress tensor
            *vorticity[4][4],       // vorticity tensor
            *vorticity_vector[4],   // vorticity vector
            *theta,                 // expansion scalar
@@ -102,24 +84,15 @@ class ParticleSystem{
            *cs2,                   // speed of sound squared
            *s,                     // entropy density
            *t,                     // temperature
-           *mu_b,                  // baryon chemical potential 
-           *mu_e,                  // electric chemical potential
-           *mu_s,                  // strange chemical potential
-           *mu_5;                  // axial chemical potential
+           *chemical_potential[4]; // chemical potentials (B, Q, S, 5)
 
     // thermodynamic derivatives
     double *delp_de,               // partial derivative of pressure over energy density
-           *delp_dnb,              // partial derivative of pressure over baryon density
-           *delp_dne,              // partial derivative of pressure over electric charge density
-           *delp_dns,              // partial derivative of pressure over strangeness density
+           *delp_dcharge_density[4],       // partial derivative of pressure over charge densities (B, Q, S, 5)
            *delt_de,               // partial derivative of temperature over energy density
-           *delt_dnb,              // partial derivative of temperature over baryon density
-           *delt_dne,              // partial derivative of temperature over electric charge density
-           *delt_dns,              // partial derivative of temperature over strangeness density
-           *delmu_b_de,            // partial derivative of baryon chemical potential over energy density
-           *delmu_b_dnb,           // partial derivative of baryon chemical potential over baryon density     
-           *delmu_b_dne,           // partial derivative of baryon chemical potential over electric charge density
-           *delmu_b_dns;           // partial derivative of baryon chemical potential over strangeness density
+           *delt_dcharge_density[4],       // partial derivative of temperature over charge densities (B, Q, S, 5)
+           *delchemical_potential_de[4],   // partial derivative of chemical potentials over energy density
+           *delchemical_potential_dcharge_density[4][4]; // partial derivatives over charge densities
 
     // transport coefficients
     double *zeta_bulk,             // Bulk
@@ -128,50 +101,35 @@ class ParticleSystem{
     double *eta_shear,             // Shear 
            *tau_shear;             // Shear Relaxation Time
 
-    double *tau_Vb,                // Baryon Diffusion relaxation time
-           *delta_VbVb,            // Baryon Diffusion coefficient
-           *sigma_b,               // Baryon Diffusion conductivity
-           *kappa_b;               // Baryon Diffusion coefficient
+    double *tau_charge_diffusion[4],       // charge diffusion relaxation times (B, Q, S, 5)
+           *delta_charge_diffusion[4];     // charge diffusion coefficients (B, Q, S, 5)
 
-    double *tau_Ve,                // Electric Charge Diffusion relaxation time
-           *delta_VeVe,            // Electric Charge Diffusion coefficient
-           *sigma_e;               // Electric Charge Diffusion conductivity
+    double *kappa[4][4];           // Charge diffusion transport matrix (B, Q, S, 5)
 
-    double *tau_V5,                // Anomalous Charge Diffusion relaxation time
-           *delta_V5V5;            // Anomalous Charge Diffusion coefficient
+    double *electric_conductivity[4],   // Electric conductivities for charges (B, Q, S, 5)
+           *magnetic_conductivity[4],   // Magnetic conductivities for charges (B, Q, S, 5)
+           *vortical_conductivity[4];   // Vortical conductivities for charges (B, Q, S, 5)
     
     // gradients
     double *deltdx[4],             // gradient of temperature
            *deledx[4],             // gradient of energy density
            *delpdx[4],             // gradient of pressure
-           *delmu_b_t_dx[4],       // gradient of (baryon chemical potential / temperature)
-           *delmu_e_t_dx[4],       // gradient of (electric chemical potential / temperature)
-           *delmu_s_t_dx[4],       // gradient of (strange chemical potential / temperature)
-           *delmu_5_t_dx[4],       // gradient of (axial chemical potential / temperature)
+           *delchemical_potential_t_dx[4][4], // gradient of (chemical potential / temperature)
            *d_iuj[4][4];           // covariant gradient of 4-velocity
 
     // sph auxiliary variables
     double *_T_[4],                // auxiliary energy-momentum tensor
            *_F_[4],                // auxiliary electromagnetic tensor              
            *_G_[4],                // auxiliary dual electromagnetic tensor
-           *_Nb_,                  // auxiliary baryon number density
-           *_Ne_,                  // auxiliary electric charge density
-           *_Ns_,                  // auxiliary strangeness density
-           *_N5_;                  // auxiliary axial charge density
+           *_N_charge[4];          // auxiliary charge densities (B, Q, S, 5)
 
     // M AND F MATRICES for Matrix Coefficients Method
     double *M[4][4], *F[4];                                    // F and M matrices for 4-velocity
     double *F_theta, *M_theta[4];                              // F and M matrices for expansion scalar
     double *F_e, *M_e[4];                                      // F and M matrices for energy density
     double *F_p, *M_p[4];                                      // F and M matrices for pressure
-    double *M_Ve[4][4], *F_Ve[4];                              // M and F matrices for electric charge diffusion
-    double *M_ne[4], *F_ne;                                    // M and F matrices for electric charge density
-    double *M_Vb[4][4], *F_Vb[4];                              // M and F matrices for baryon diffusion
-    double *M_nb[4], *F_nb;                                    // M and F matrices for baryon density
-    double *M_Vs[4][4], *F_Vs[4];                              // M and F matrices for strangeness diffusion
-    double *M_ns[4], *F_ns;                                    // M and F matrices for strangeness density
-    double *M_V5[4][4], *F_V5[4];                              // M and F matrices for axial charge diffusion
-    double *M_n5[4], *F_n5;                                    // M and F matrices for axial charge density
+    double *M_charge_diffusion[4][4][4], *F_charge_diffusion[4][4];  // M and F matrices for charge diffusion
+    double *M_charge_density[4][4], *F_charge_density[4];            // M and F matrices for charge densities
     double *F_shear[4][4], *M_shear[4][4][4];                  // F and M matrices for shear stress tensor
     double *F_stress[4][4], *M_stress[4][4][4];                // F and M matrices for shear stress tensor in mixed indices   
     double *F_vorticity[4][4], *M_vorticity[4][4][4];          // F and M matrices for vorticity tensor
@@ -186,21 +144,15 @@ class ParticleSystem{
     double *Kn_shear, *Re_1_shear, *Kn_bulk, *Re_1_bulk, *Kn_Vb, *Re_1_Vb, *Kn_Ve, *Re_1_Ve, *Kn_V5, *Re_1_V5;
 
     // Charges
-    double N5_charge,                     // total axial charge
-           V5_charge,                     // axial diffusion charge  
-           Ne_charge,                     // total electric charge
-           Ve_charge,                     // electric diffusion charge
-           Nb_charge,                     // total baryon charge
-           Vb_charge,                     // baryon diffusion charge
-           Ns_charge,                     // total strangeness charge
-           Vs_charge,                     // strangeness diffusion charge
+    double total_charge[4],               // total charges (B, Q, S, 5)
+           total_charge_diffusion[4],     // total charge diffusion currents (B, Q, S, 5)
            E_,                            // total energy
            S;                             // total entropy
     double Nspecific;                     // specific charge 
     double tmax,     // system maximum temperature 
            emax,     // system maximum energy density
            nbmax,   // system maximum baryon density
-           mu_b_max, // system maximum baryon chemical potential 
+           chemical_potential_max[4], // system maximum chemical potentials (B, Q, S, 5)
            Re_1_bulk_min,
            Re_1_shear_min, 
            Re_1_bulk_max,
@@ -222,34 +174,32 @@ class ParticleSystem{
 
     // Constructor   
     ParticleSystem(Globals*, EOS*, IC*);
-    ParticleSystem(Globals*, EOS*, IC*, Freezeout*);
+    ParticleSystem(Globals*, EOS*, IC*, Switching*);
     void setNu();
 
-    void startDerivativesandGradients();
-    void updateQuantites(int, int, double);
-    void loadingDynamics(int, int, double);
+    void allocateMemory();
+    void updateThermodynamicQuantities(int, int, double);
+    void loadRungeKuttaState(int, int, double);
     void computeGradients(int, double);
     void cleanCache(int, int);
+    void cleanCacheMatrixMethod1(int);
+    void cleanCacheMatrixMethod2(int);
     void update(double, int);
     void evolve(double);
 
-    void loadShearDynamics(int, double);
-    void loadEnergyDensityDynamics(int, double);
-    void loadBulkDynamics(int, double);
-    void loadElectromagneticDynamics(int, double);
-    void loadElectricCharge(int, double);
-    void loadBaryonCharge(int, double);
-    void loadAnomalousCharge(int, double);
-    void loadDynamics(int, double);
+    void loadShearDynamics(int);
+    void loadEnergyDensityDynamics(int);
+    void loadBulkDynamics(int);
+    void loadElectromagneticDynamics(int);
+    void loadElectricChargeDynamics(int);
+    void loadBaryonChargeDynamics(int);
+    void loadAxialChargeDynamics(int);
+    void computeDynamicsDerivatives(int);
     void computeDerivatives(int, double);
 
-    void getBulkTransportCoefficients(int);
-    void getShearTransportCoefficients(int);
-    void getBaryonDiffusionTransportCoefficients(int);
-    void getEletricDiffusionTransportCoefficients(int);
     void computeFields(int, double);
-    void computeSpectatorField(int i, double x0);
-    void ConservedCharge(double);
+    void computeSpectatorField(int i);
+    void computeConservedCharges(double);
     void initializeElectromagnetism();
 
 

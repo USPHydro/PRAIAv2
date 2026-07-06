@@ -28,6 +28,7 @@ const double Nc = 3.;
 class Globals{
     public:
     int hydrodynamic_mode = 0,
+        system_dynamics_mode = 0,
         bulk_viscosity_mode = 0,
         shear_viscosity_mode = 0,
         baryon_density_mode = 0,
@@ -39,12 +40,13 @@ class Globals{
         axial_density_mode = 0,
         axial_diffusion_mode = 0,
         electromagnetic_field_mode = 0,
-        spectator_field_mode = 0,
+        nucleon_field_mode = 0,
         reset_velocity = 0,
+        backreaction = 1,
 
         eos = 0,
         integrator = 1,
-        freezeout = 1,
+        switching = 1,
         save_evolution = 0,
         save_evolution_step = 20;
 
@@ -57,8 +59,8 @@ class Globals{
            x_max = 10,
            y_max = 10,
            eta_max = 6,
-           tfo = 0.140,
-           efo = 0.450,
+           tsw = 0.140,
+           esw = 0.450,
            energy = 200;
 
     double hx = 0.1,
@@ -72,7 +74,11 @@ class Globals{
 
     double sigmaB = 0.2;
 
+    double bulk_zeta_over_s_amplitude = 8.*pi/15.,
+           eta_shear_over_s = 0.08;
+
     double K = 1.;
+    double K_nb = 1.;
 
     std::string eos_path = "eos.dat", 
                 ic_path = "ic.dat", 

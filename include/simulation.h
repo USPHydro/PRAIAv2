@@ -1,9 +1,9 @@
 #ifndef SIM_
 #define SIM_
 
-#include "particlesystem.hpp"
-#include "eos2d.hpp"
-#include "freezeout.hpp"
+#include "particlesystem.h"
+#include "eos2d.h"
+#include "switching.h"
 
 
 class Simulation{
@@ -11,10 +11,10 @@ class Simulation{
 	IC* ic;
     EOS *eos;
 	ParticleSystem* partsys;
-	Freezeout* fo;
+	Switching* sw;
     Globals* globals;
 
-    Simulation(Globals*, EOS*, Freezeout*, ParticleSystem*);
+    Simulation(Globals*, EOS*, Switching*, ParticleSystem*);
     Simulation(Globals*, EOS*, ParticleSystem*);
 
     void evolve();
