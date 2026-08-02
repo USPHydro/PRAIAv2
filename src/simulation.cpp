@@ -77,7 +77,7 @@ void Simulation::evolve(){
                             &delp_de_aux, &delp_dnb_aux, 
                             &delt_de_aux, &delt_dnb_aux,
                             &delmu_b_de_aux, &delmu_b_dnb_aux,
-                            &cs2_aux);
+                            &cs2_aux, nullptr);
             
             std::cout<<"Switching Particles: "<<sw->nf<<" from "<<partsys->vecParticle.size()
                      <<" | Total B Charge = "<<partsys->total_charge[0]

@@ -180,14 +180,15 @@ void ParticleSystem::loadRungeKuttaState(int i, int rk, double x0){
            delt_dnb_aux = 0.,
            delmu_b_de_aux = 0.,
            delmu_b_dnb_aux = 0.,
-           cs2_aux = 0;
+           cs2_aux = 0,
+           xi_aux = 0;
 
     eos->getValues(e_aux, nb_aux, 
                    &p_aux, &s_aux, &t_aux, &mu_b_aux,
                    &delp_de_aux, &delp_dnb_aux, 
                    &delt_de_aux, &delt_dnb_aux,
                    &delmu_b_de_aux, &delmu_b_dnb_aux,
-                   &cs2_aux);
+                   &cs2_aux, &xi_aux);
 
     p[i] = p_aux;
     t[i] = t_aux;
@@ -200,6 +201,7 @@ void ParticleSystem::loadRungeKuttaState(int i, int rk, double x0){
     delchemical_potential_de[0][i] = delmu_b_de_aux;
     delchemical_potential_dcharge_density[0][0][i] = delmu_b_dnb_aux;
     cs2[i] = cs2_aux;
+    xi[i] = xi_aux;
 
     for (int nu = 0; nu <= 3; ++nu) {
         for (int mu = 0; mu <= 3; ++mu) {
@@ -232,7 +234,7 @@ void ParticleSystem::loadRungeKuttaState(int i, int rk, double x0){
             double pp = 2.,
                    ff = 1.,
                    causal_cs2 = cs2[i] > 1. ? 1. : cs2[i],
-                   zeta_over_s = globals->bulk_zeta_over_s_amplitude*ff*pow(1./3. - causal_cs2, pp);
+                   zeta_over_s = globals->bulk_zeta_over_s_amplitude*ff*pow(1./3. - causal_cs2, pp)*(1 + xi[i]*xi[i]*xi[i]);
 
             zeta_bulk[i] = zeta_over_s*(e[i] + p[i])/(t[i] + 1e-16);
             tau_bulk[i] = std::max(5*globals->bulk_zeta_over_s_amplitude*ff/((t[i] + 1e-16)), globals->time_step);

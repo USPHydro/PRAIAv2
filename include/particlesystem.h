@@ -82,6 +82,7 @@ class ParticleSystem{
     // thermodynamic quantities
     double *p,                     // pressure
            *cs2,                   // speed of sound squared
+           *xi,                    // correlation length
            *s,                     // entropy density
            *t,                     // temperature
            *chemical_potential[4]; // chemical potentials (B, Q, S, 5)

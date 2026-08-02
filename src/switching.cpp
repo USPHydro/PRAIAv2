@@ -38,7 +38,7 @@ Switching::Switching(Globals* globals_, EOS* eos_, std::vector<Particle*> vecPar
                         &delp_de_aux, &delp_dnb_aux, 
                         &delt_de_aux, &delt_dnb_aux,
                         &delmu_b_de_aux, &delmu_b_dnb_aux,
-                        &cs2_aux);
+                        &cs2_aux, nullptr);
 
             if(
                 vecParticle_[i]->sw == 0 
@@ -98,14 +98,14 @@ void Switching::getPoint(Particle *part){
                     &delp_de_aux, &delp_dnb_aux, 
                     &delt_de_aux, &delt_dnb_aux,
                     &delmu_b_de_aux, &delmu_b_dnb_aux,
-                    &cs2_aux);
+                    &cs2_aux, nullptr);
 
         eos->getValues(part->_e, part->_charge_density[0], 
                     &p_aux, &s_aux, &ti,  &mu_b_aux,
                     &delp_de_aux, &delp_dnb_aux, 
                     &delt_de_aux, &delt_dnb_aux,
                     &delmu_b_de_aux, &delmu_b_dnb_aux,
-                    &cs2_aux);
+                    &cs2_aux, nullptr);
 
         if (ti > tsw && tj <= tsw){
             part->sw = 1;
@@ -223,6 +223,11 @@ void Switching::getPoint(Particle *part){
         for(int ii = 0; ii < 4; ii++){
             sw_E[ii] = SWITCHING(E[ii]);
             sw_B[ii] = SWITCHING(B[ii]);
+        }
+    }
+
+    if(globals->nucleon_field_mode >= 1){  
+        for(int ii = 0; ii < 4; ii++){
             sw_Es[ii] = SWITCHING(Es[ii]);
             sw_Bs[ii] = SWITCHING(Bs[ii]);
         }
@@ -233,7 +238,7 @@ void Switching::getPoint(Particle *part){
                     &delp_de_aux, &delp_dnb_aux, 
                     &delt_de_aux, &delt_dnb_aux,
                     &delmu_b_de_aux, &delmu_b_dnb_aux,
-                    &cs2_aux);
+                    &cs2_aux, nullptr);
 
     x0.push_back(sw_x[0]);
     x1.push_back(sw_x[1]);
@@ -292,70 +297,7 @@ void Switching::getPoint(Particle *part){
 
 int Switching::SwitchingExport(){
     std::ofstream outfile(sw_output);
-    for(int i = 0; i < x0.size(); i++){
-        /*outfile <<(dsigma_0[i])<<" "
-                <<(dsigma_1[i])<<" "
-                <<(dsigma_2[i])<<" "
-                <<(dsigma_3[i])<<" "
-                
-                <<(u0[i])<<" "
-                <<(u1[i])<<" "
-                <<(u2[i])<<" "
-                <<(u3[i])<<" "
-                
-                <<(nu_sigma[i])<<" "
-                
-                <<(bulk[i])<< " "
-                <<(shear00[i])<<" " 
-                <<(shear11[i])<<" "
-                <<(shear22[i])<<" "
-                <<(shear33[i])<<" "
-                <<(shear21[i])<<" "
-                <<(shear31[i])<<" "
-                <<(shear32[i])<<" "
-		        
-                <<(x0[i])<<" "
-                <<(x1[i])<<" "
-                <<(x2[i])<<" "
-                <<(x3[i])<<" "
-
-                <<(e[i])<<" "
-                <<(t[i]*hbarc)<<" "
-                <<(chemical_potential[0][i])<<" "
-                <<(chemical_potential[2][i])<<" "
-                <<(chemical_potential[1][i])<<" "
-                
-                <<(e[i] + p[i])<<" "
-                <<(cs2[i])<<" "
-                <<(charge_density[0][i])<<" "
-                <<(charge_density[2][i])<<" "
-                <<(charge_density[1][i])<<" "
-
-                <<(charge_diffusion[0][0][i])<<" "
-                <<(charge_diffusion[0][1][i])<<" "
-                <<(charge_diffusion[0][2][i])<<" "
-                <<(charge_diffusion[0][3][i])<<" "
-
-                <<(charge_diffusion[2][0][i])<<" "
-                <<(charge_diffusion[2][1][i])<<" "
-                <<(charge_diffusion[2][2][i])<<" "
-                <<(charge_diffusion[2][3][i])<<" "
-
-                <<(charge_diffusion[1][0][i])<<" "
-                <<(charge_diffusion[1][1][i])<<" "
-                <<(charge_diffusion[1][2][i])<<" "
-                <<(charge_diffusion[1][3][i])<<" " 
-                
-                <<(E0[i])<<" "
-                <<(E1[i])<<" "
-                <<(E2[i])<<" "
-                <<(E3[i])<<" "
-
-                <<(B0[i])<<" "
-                <<(B1[i])<<" "
-                <<(B2[i])<<" "
-                <<(B3[i])<<std::endl;*/
-        
+    for(int i = 0; i < x0.size(); i++){        
         outfile	<<(x0[i])<<" " //1
                 <<(x1[i])<<" " //2
                 <<(x2[i])<<" " //3
@@ -383,24 +325,26 @@ int Switching::SwitchingExport(){
                 <<(shear22[i]*hbarc)<<" " //19
                 <<(shear31[i]*hbarc)<<" " //20
                 <<(shear32[i]*hbarc)<<" " //21
-                <<(shear33[i]*hbarc)<<" " //22
+                <<(shear33[i]*hbarc)<<" "; //22
 
-                <<(chemical_potential[0][i]*hbarc)<<" " //23
-                <<(charge_density[0][i])<<" " //24
-                <<(charge_diffusion[0][0][i])<<" " //25
-                <<(charge_diffusion[0][1][i])<<" " //26
-                <<(charge_diffusion[0][2][i])<<" " //27
-                <<(charge_diffusion[0][3][i])<<" " //28
+                //<<(chemical_potential[0][i]*hbarc)<<" " //23
+            for(int a = 0; a < 4; a++){
+                outfile<<(chemical_potential[a][i]*hbarc)<<" " //23 29 35 41
+                <<(charge_density[a][i])<<" " //24 30 36 42
+                <<(charge_diffusion[a][0][i])<<" " //25 31 37 43
+                <<(charge_diffusion[a][1][i])<<" " //26 32 38 44
+                <<(charge_diffusion[a][2][i])<<" " //27 33 39 45
+                <<(charge_diffusion[a][3][i])<<" "; //28 34 40 46
+            }
+                outfile<<(E0[i])<<" " //47
+                <<(E1[i])<<" " //48
+                <<(E2[i])<<" " //49
+                <<(E3[i])<<" " //50
 
-                <<(E0[i])<<" " //29
-                <<(E1[i])<<" " //30
-                <<(E2[i])<<" " //31
-                <<(E3[i])<<" " //32
-
-                <<(B0[i])<<" " //33
-                <<(B1[i])<<" " //34
-                <<(B2[i])<<" " //35
-                <<(B3[i])<<std::endl; //36
+                <<(B0[i])<<" " //51
+                <<(B1[i])<<" " //51
+                <<(B2[i])<<" " //53
+                <<(B3[i])<<std::endl; //54
     }
     outfile.close();
 

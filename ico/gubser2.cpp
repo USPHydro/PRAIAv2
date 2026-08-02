@@ -1,15 +1,17 @@
-#include <sstream>
-#include <cmath>
 #include <iostream>// std::cout
 #include <string>  // std::stoi
 #include <fstream> // std::string
 #include <math.h>  // std::math functions
+#include <cmath>  // std::math functions
 #include <iomanip> // std::setprecision
+#include <sstream>
 
 #define PI       acos(-1.)
 #define RK_ORDER 2
 #define NUM_SPCE 2001
 #define NUM_PRTC 201
+//#define NUM_PRTC 321
+
 
 // pi
 const double pi = 3.14159265358979323846264338327950288419716939937510;
@@ -109,9 +111,9 @@ class edo{
         double zeta       = zetas;//*(pow(p0,1./4.)*pow(yi.enrg,3./4.)*4./3.);
         double eta        = etas*(pow(3.*p0,1./4.)*pow(yi.enrg,3./4.)*4./3.);
         double tau_Pi,tau_pi;
-        if(std::abs(zetas)>0.){tau_Pi = 1.;}//zeta/(15.*(1./9.)*(4*yi.enrg/3.));}
+        if(abs(zetas)>0.){tau_Pi = 1.;}//zeta/(15.*(1./9.)*(4*yi.enrg/3.));}
         else             {tau_Pi = 1.;}
-        if(std::abs(etas)>0.) {tau_pi = eta*5./(4.*yi.enrg/3.);}
+        if(abs(etas)>0.) {tau_pi = eta*5./(4.*yi.enrg/3.);}
         else             {tau_pi = 1.;}
         double tau_q      = 4.0/pow(yi.enrg/(3.*p0),1./4.);
         double delta_PiPi = tau_Pi*2./3.;
@@ -298,7 +300,7 @@ int main(int argc, char* argv[]) {
     edo       *prtch,*prtchl,*prtchr;
     ads_to_ch *prtct;
     ch_to_h   *prtc;
-    for(int i=0;i<30;i++){
+    for(int i=0;i<40;i++){
         prtchr = new edo[int((NUM_SPCE+1)/2)];
         prtchl = new edo[int((NUM_SPCE+1)/2)];
         prtch  = new edo[NUM_SPCE];
@@ -361,9 +363,10 @@ int main(int argc, char* argv[]) {
 
         std::cout << "write" << std::endl;
         std::stringstream filename;
+        
         filename << "ico_gubser/"
              << int(i) << ".csv";
-        std::ofstream myfile(filename.str().c_str());
+        std::ofstream myfile(filename.str());
 
 
         double delxhat_delx[4][4];
@@ -402,7 +405,7 @@ int main(int argc, char* argv[]) {
 
                     double rho = asinh(-(1-tau*tau + rr*rr)/(2.*tau));
                     double theta = atan2((2.*rr),(1 + tau*tau - rr*rr));
-                    double a = 4.;// 1e-16;
+                    
 
                     double b3 = 4./(1.+2.*(tau*tau + rr*rr) + pow(tau*tau - rr*rr,2.))/tau*cos(theta);
 
@@ -420,22 +423,20 @@ int main(int argc, char* argv[]) {
                     hatg_munu[1][1] = - pow(cosh(rho),2);
                     hatg_munu[2][2] = - pow(sin(theta)*cosh(rho),2);
                     hatg_munu[3][3] = - 1.;
-
-                    hatGmunu[1][0] =  0.;//a/pow(cosh(rho),2)/sin(theta);
-                    hatGmunu[2][0] =  0.;//a/pow(cosh(rho),2)*sin(theta);//*sin(theta);
-                    hatGmunu[3][0] =  a/pow(cosh(rho),2);//a/pow(cosh(rho),2)*sin(theta);//*sin(theta);
-                    //hatGmunu[0][1] = - hatGmunu[1][0];
-                    //hatFmunu[2][3] = hatGmunu[1][0];
-                    //hatFmunu[3][2] = - hatFmunu[2][3];
+ 
+                    double a = 4.;// 1e-16;
 
                     hatFmunu[1][0] = a/pow(cosh(rho),2)*sin(theta);
                     hatFmunu[2][0] = 0;//-a/pow(cosh(rho),2)*sin(theta);
-                    hatFmunu[3][0] = 0.;//a/pow(cosh(rho),2);//*sin(theta);
-                    //hatFmunu[0][1] =  - hatFmunu[1][0];
-                    //hatGmunu[2][3] = hatFmunu[1][0];
-                    //hatGmunu[3][2] = - hatGmunu[2][3];
+                    hatFmunu[3][0] = 0;//a/pow(cosh(rho),2);//*sin(theta);
 
                     double ne = (2./tau/tau/tau)/mu0*a*cos(theta)/cosh(rho)/cosh(rho);
+            
+                    double b = 1.;
+
+                    hatGmunu[1][0] =  0;//b/pow(cosh(rho),2)/sin(theta);
+                    hatGmunu[2][0] =  0;///pow(cosh(rho)*sin(theta),2);//sin(theta);//*sin(theta);
+                    hatGmunu[3][0] =  b/pow(cosh(rho),2);//a/pow(cosh(rho),2)*sin(theta);//*sin(theta);
 
                     if(rr == 0.){
                         delxMC_delxM[1][1] = 0.;// cos(phi);
@@ -484,8 +485,8 @@ int main(int argc, char* argv[]) {
                     myfile  << p.y.xmu[1] << " "
                             << p.y.xmu[2] << " "
                             << p.y.xmu[3] << " "
-                            << p.y.umu[1] << " "
-                            << p.y.umu[2] << " "
+                            << u1 << " "
+                            << u2 << " "
                             << 0. << " "
                             << p.y.enrg   << " "
                             << 0.  << " "

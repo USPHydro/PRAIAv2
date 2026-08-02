@@ -54,7 +54,7 @@ EOS::EOS(std::string eos_path, int d_){
         t = new double*[1];
         s = new double*[1];
         cs2 = new double*[1];
-
+        
         std::string line;
         getline(eos_file, line);
         std::istringstream  iss(line);
@@ -73,7 +73,7 @@ EOS::EOS(std::string eos_path, int d_){
         t[0] = new double[e_n[0]];
         s[0] = new double[e_n[0]];
         cs2[0] = new double[e_n[0]];
-
+       
         for(int j = 0; j < e_n[0]; j++){
 
             getline(eos_file, line);
@@ -118,6 +118,7 @@ EOS::EOS(std::string eos_path, int d_){
         u = new double*[7];
         s = new double*[7];
         cs2 = new double*[7];
+        xi = new double*[7];
 
 
         for(int i = 0; i < 7; i++){
@@ -163,6 +164,7 @@ EOS::EOS(std::string eos_path, int d_){
             u[i]   = new double[e_n[i]*n_n[i]];
             s[i]   = new double[e_n[i]*n_n[i]];
             cs2[i] = new double[e_n[i]*n_n[i]];
+            xi[i] = new double[e_n[i]*n_n[i]];
 
             for(int e_i = 0; e_i < e_n[i]; e_i++){
                 for(int n_i = 0; n_i < n_n[i]; n_i++){
@@ -176,10 +178,11 @@ EOS::EOS(std::string eos_path, int d_){
                             >> s[i]  [n_i + n_n[i]*e_i]
                             >> p[i]  [n_i + n_n[i]*e_i]
                             >> cs2[i][n_i + n_n[i]*e_i]
+                            >> xi[i][n_i + n_n[i]*e_i]
                     )){
 
                         std::cout<<"Invalid EOS File. Content line must be"<<std::endl;
-                        std::cout<<"t u s p cs2"<<std::endl;
+                        std::cout<<"t u s p cs2 xi"<<std::endl;
                         std::cout<<"File has"<<std::endl;
                         std::cout<<line<<std::endl;
                         exit(1);
@@ -219,7 +222,7 @@ void EOS::getValues(double e_aux, double nb_aux,
 				   double *delp_de_aux, double *delp_dnb_aux, 
                    double *delt_de_aux, double *delt_dnb_aux,
                    double *delmu_b_de_aux, double *delmu_b_dnb_aux,
-                   double *cs2_aux){
+                   double *cs2_aux, double *xi_aux){
 
 
     *p_aux = 0.;
@@ -231,6 +234,7 @@ void EOS::getValues(double e_aux, double nb_aux,
     *delmu_b_de_aux = 0.;
     *delmu_b_dnb_aux = 0.;
     *cs2_aux = 0.;
+    if (xi_aux != nullptr) *xi_aux = 0.;
 
     if(d == 0){
         const double e_safe = std::max(e_aux, eos_energy_floor);
@@ -364,6 +368,10 @@ void EOS::getValues(double e_aux, double nb_aux,
             w11 * cs2[i][idx11] + w12 * cs2[i][idx12]
             + w21 * cs2[i][idx21] + w22 * cs2[i][idx22];
 
+        double xi_norm =
+            w11 * xi[i][idx11] + w12 * xi[i][idx12]
+            + w21 * xi[i][idx21] + w22 * xi[i][idx22];
+
         double mu_norm = 0.0;
         if (nb_eff_abs > 0.0) {
             mu_norm =
@@ -421,6 +429,7 @@ void EOS::getValues(double e_aux, double nb_aux,
         delmu_b_de_norm = finite_or(delmu_b_de_norm, 0.0);
         delmu_b_dnb_norm = finite_or(delmu_b_dnb_norm, 0.0);
         cs2_norm = clamp_value(cs2_norm , eos_cs2_min, eos_cs2_max);
+        xi_norm = std::max(0.0, finite_or(xi_norm, 0.0));
         
         if (below_e_domain) {
             const double e_safe = std::max(e_aux, eos_energy_floor);
@@ -451,6 +460,7 @@ void EOS::getValues(double e_aux, double nb_aux,
         *mu_b_aux = mu_norm;
         *s_aux    = s_norm;
         *cs2_aux  =  cs2_norm;
+        if (xi_aux != nullptr) *xi_aux = xi_norm;
         *delp_de_aux    = delp_de_norm;
         *delt_de_aux    = delt_de_norm;
         *delmu_b_de_aux = delmu_b_de_norm;    

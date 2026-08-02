@@ -101,11 +101,7 @@ void IC::hydrodynamic_mode0(){
                             )/part->u[0];
             }
 
-
-            part->d = 1.;
-
             vecParticle.push_back(part);
-
             part->index = l;
             if(previous) previous->next = part;
             previous = part;
@@ -276,12 +272,10 @@ void IC::hydrodynamic_mode1(){
                                &delp_de_aux, &delp_dnb_aux, 
                                &delt_de_aux, &delt_dnb_aux,
                                &delmu_b_de_aux, &delmu_b_dnb_aux,
-                               &cs2_aux);
+                               &cs2_aux, nullptr);
 
                 if(globals->bulk_viscosity_mode == 1)                
                     part->bulk = (part->e - trace)/3. - p_aux;
-
- 
 
 
                 if(globals->shear_viscosity_mode == 1){
@@ -293,10 +287,7 @@ void IC::hydrodynamic_mode1(){
                     part->shear[3][3] = shear33;
                 }
                
-                part->d = 1.;
-
                 vecParticle.push_back(part);
-
                 part->index = l;
                 if(previous) previous->next = part;
                 previous = part;

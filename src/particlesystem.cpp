@@ -196,6 +196,7 @@ void ParticleSystem::allocateMemory(){
 
     p   = new double[sph_particle_number];
     cs2 = new double[sph_particle_number];
+    xi  = new double[sph_particle_number];
     t   = new double[sph_particle_number];
     s   = new double[sph_particle_number];
     delp_de = new double[sph_particle_number]; 
@@ -378,6 +379,7 @@ void ParticleSystem::cleanCache(int i, int rk){
 
     p[i] = 0.0;
     cs2[i] = 0.0;
+    xi[i] = 0.0;
     t[i] = 0.0;
     s[i] = 0.0;
     delp_de[i] = 0.0;
@@ -543,6 +545,23 @@ void ParticleSystem::computeGradients(int i, double x0){
                 }
             }
 
+            // Antisymetric 
+            /*if(globals->electromagnetic_field_mode >= 1){
+                for(int ii = 1; ii <= 3; ii++){ 
+                    for(int ij = 1; ij <= 3; ij++){
+                        _F_[ii][i] -= nu[j]*x0*(
+                            (FF[0][ii][i]*v[ij][i] - FF[ij][ii][i]) -
+                            (FF[0][ii][j]*v[ij][j] - FF[ij][ii][j]) 
+                        )*gk[ij];
+
+                        _G_[ii][i] -= nu[j]*x0*(
+                            (GG[0][ii][i]*v[ij][i] - GG[ij][ii][i]) -
+                            (GG[0][ii][j]*v[ij][j] - GG[ij][ii][j]) 
+                        )*gk[ij];
+                    }
+                }
+            }
+*/
             if(globals->electromagnetic_field_mode >= 1){
                 for(int ii = 1; ii <= 3; ii++){ 
                     for(int ij = 1; ij <= 3; ij++){
@@ -588,7 +607,10 @@ void ParticleSystem::computeGradients(int i, double x0){
     for(int ij = 1; ij <= 3; ij++){
         for(int nu = 0; nu <= 3; nu++){ 
             d_iuj[ij][nu][i] /= d[i];
+            
         }
+        //_F_[ij][i] /= (d[i]*d[i]);
+        //_G_[ij][i] /= (d[i]*d[i]);
         deltdx[ij][i] *= d[i];
         deledx[ij][i] *= d[i];
         //delchemical_potential_t_dx[0][ij][i] *= d[i];
@@ -1286,7 +1308,7 @@ void ParticleSystem::setNu(){
                         &delp_de_aux, &delp_dnb_aux, 
                         &delt_de_aux, &delt_dnb_aux,
                         &delmu_b_de_aux, &delmu_b_dnb_aux,
-                        &cs2_aux);         
+                        &cs2_aux, nullptr);         
 
         vecParticle[i]->d = s_aux*globals->initial_time*vecParticle[i]->u[0];
     }*/

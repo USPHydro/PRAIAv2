@@ -4,3 +4,15 @@ CMakeCache.txt
 cmake_install.cmake
 Makefile
 condor_logs/
+
+# Local binaries and batch-job output
+/PRAIA
+/gubser_ico
+/ico/gubser
+/slurm-*.out
+
+# Generated simulation and initial-condition data
+/data/
+/data_*/
+/ico_gubser/
+/ico/ico_gubser/

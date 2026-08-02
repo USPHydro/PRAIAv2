@@ -20,18 +20,27 @@ file(GLOB PRAIA_SOURCES CONFIGURE_DEPENDS
 )
 
 add_executable(PRAIA ${PRAIA_SOURCES})
+add_executable(gubser_ico "${CMAKE_CURRENT_SOURCE_DIR}/ico/gubser.cpp")
 
 target_include_directories(PRAIA PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
 )
 
 target_link_libraries(PRAIA PRIVATE OpenMP::OpenMP_CXX)
+target_link_libraries(gubser_ico PRIVATE OpenMP::OpenMP_CXX)
 
 target_compile_options(PRAIA PRIVATE
     -Wall
     -Wextra
 )
+target_compile_options(gubser_ico PRIVATE
+    -Wall
+    -Wextra
+)
 
 install(TARGETS PRAIA
+    RUNTIME DESTINATION .
+)
+install(TARGETS gubser_ico
     RUNTIME DESTINATION .
 )

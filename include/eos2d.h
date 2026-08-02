@@ -9,7 +9,7 @@ class EOS{
 	int *e_n, *n_n;
 	double *de, *e_min, *e_max;
 	double *dn, *n_min, *n_max;
-	double **p, **t, **u, **s, **cs2;
+	double **p, **t, **u, **s, **cs2, **xi;
 
 	int d;
 
@@ -21,7 +21,7 @@ class EOS{
 				   double *delp_de_aux, double *delp_dnb_aux, 
                    double *delt_de_aux, double *delt_dnb_aux,
                    double *delmu_b_de_aux, double *delmu_b_dnb_sux,
-                   double *cs2_aux);
+                   double *cs2_aux, double *xi_aux);
 
 };
 

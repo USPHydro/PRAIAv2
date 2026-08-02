@@ -79,12 +79,12 @@ int main(int argc, char** argv){
         cs2_aux;
 
 
-   eos->getValues(1/hbarc, 0, 
+   eos->getValues(0.47/hbarc, 0, 
                     &p_aux, &s_aux, &t_aux,  &mu_b_aux,
                     &delp_de_aux, &delp_dnb_aux, 
                     &delt_de_aux, &delt_dnb_aux,
                     &delmu_b_de_aux, &delmu_b_dnb_aux,
-                    &cs2_aux);
+                    &cs2_aux, nullptr);
 
     std::cout<<"t = "<<t_aux*hbarc<<std::endl;
 
@@ -126,7 +126,7 @@ int main(int argc, char** argv){
                     &delp_de_aux, &delp_dnb_aux, 
                     &delt_de_aux, &delt_dnb_aux,
                     &delmu_b_de_aux, &delmu_b_dnb_aux,
-                    &cs2_aux);
+                    &cs2_aux, nullptr);
 
     std::cout<<"t = "<<t_aux*hbarc<<std::endl;
 
@@ -161,7 +161,7 @@ int main(int argc, char** argv){
                     &delp_de_aux, &delp_dnb_aux, 
                     &delt_de_aux, &delt_dnb_aux,
                     &delmu_b_de_aux, &delmu_b_dnb_aux,
-                    &cs2_aux);
+                    &cs2_aux, nullptr);
 
         //outfile<<t_aux*hbarc<<" "<<e/pow(t_aux,4)<<" "<<p_aux/pow(t_aux,4)<<" "<<s_aux/pow(t_aux,3)<<" "<<cs2_aux<<std::endl;
         //std::cout<<s_aux*t_aux/(e + p_aux - mu_b_aux*nb_aux)<<" "<<mu_b_aux*nb_aux/(e + p_aux - s_aux*t_aux)<<" "<<n<<std::endl;
@@ -204,7 +204,7 @@ int main(int argc, char** argv){
                     &delp_de_aux, &delp_dnb_aux, 
                     &delt_de_aux, &delt_dnb_aux,
                     &delmu_b_de_aux, &delmu_b_dnb_aux,
-                    &cs2_aux);
+                    &cs2_aux, nullptr);
 
         //outfile<<t_aux*hbarc<<" "<<e/pow(t_aux,4)<<" "<<p_aux/pow(t_aux,4)<<" "<<s_aux/pow(t_aux,3)<<" "<<cs2_aux<<std::endl;
         //std::cout<<s_aux*t_aux/(e + p_aux - mu_b_aux*nb_aux)<<" "<<mu_b_aux*nb_aux/(e + p_aux - s_aux*t_aux)<<" "<<n<<std::endl;
@@ -234,7 +234,7 @@ int main(int argc, char** argv){
                     &delp_de_aux, &delp_dnb_aux, 
                     &delt_de_aux, &delt_dnb_aux,
                     &delmu_b_de_aux, &delmu_b_dnb_aux,
-                    &cs2_aux);
+                    &cs2_aux, nullptr);
 
     std::cout<<"t = "<<t_aux*hbarc<<std::endl;
 
@@ -268,7 +268,7 @@ int main(int argc, char** argv){
                     &delp_de_aux, &delp_dnb_aux, 
                     &delt_de_aux, &delt_dnb_aux,
                     &delmu_b_de_aux, &delmu_b_dnb_aux,
-                    &cs2_aux);
+                    &cs2_aux, nullptr);
 
         //outfile<<t_aux*hbarc<<" "<<e/pow(t_aux,4)<<" "<<p_aux/pow(t_aux,4)<<" "<<s_aux/pow(t_aux,3)<<" "<<cs2_aux<<std::endl;
         outfile<<t_aux*hbarc<<" "<<e*hbarc<<" "<<p_aux*hbarc<<" "<<s_aux<<" "<<cs2_aux<<std::endl;
