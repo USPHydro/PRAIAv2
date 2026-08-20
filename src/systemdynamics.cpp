@@ -234,10 +234,11 @@ void ParticleSystem::loadRungeKuttaState(int i, int rk, double x0){
             double pp = 2.,
                    ff = 1.,
                    causal_cs2 = cs2[i] > 1. ? 1. : cs2[i],
-                   zeta_over_s = globals->bulk_zeta_over_s_amplitude*ff*pow(1./3. - causal_cs2, pp)*(1 + xi[i]*xi[i]*xi[i]);
+                   critical_scaling = (1 + xi[i]*xi[i]*xi[i]),
+                   zeta_over_s = globals->bulk_zeta_over_s_amplitude*ff*pow(1./3. - causal_cs2, pp)*critical_scaling;
 
             zeta_bulk[i] = zeta_over_s*(e[i] + p[i])/(t[i] + 1e-16);
-            tau_bulk[i] = std::max(5*globals->bulk_zeta_over_s_amplitude*ff/((t[i] + 1e-16)), globals->time_step);
+            tau_bulk[i] = std::max(5*globals->bulk_zeta_over_s_amplitude*ff*critical_scaling/((t[i] + 1e-16)), globals->time_step);
         }
     }
 
