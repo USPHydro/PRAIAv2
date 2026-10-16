@@ -621,6 +621,14 @@ Globals::Globals(int argc, char** argv){
     [No Default]
     )", cxxopts::value<int>())
 
+        ("transport_diagnostics_mode", R"(
+    Export diffusion Knudsen/inverse-Reynolds numbers and field projections
+    [DEFAULT = 0]
+
+    0 - Off (preserve the legacy evolution-file columns)
+    1 - On
+    )", cxxopts::value<int>())
+
         ("initial_time", R"(
     Initial Time (fm)
     [Default = 1]
@@ -924,6 +932,7 @@ Globals::Globals(int argc, char** argv){
     this->switching          = getInt("switching", 0);
     this->save_evolution     = getInt("save_evolution");
     this->save_evolution_step= getInt("save_evolution_step");
+    this->transport_diagnostics_mode = getInt("transport_diagnostics_mode");
 
     // doubles
     this->initial_time = getDbl("initial_time", 1.0);
@@ -1007,7 +1016,6 @@ Globals::Globals(int argc, char** argv){
     // ------------------------
     std::cout <<" Selected Parameters: \n";
     std::cout <<" hydrodynamic_mode = " << hydrodynamic_mode << " \n"
-              <<" backreaction = " << backreaction << " \n"
               <<" system_dynamics_mode = " << system_dynamics_mode << " \n"
               <<" reset_velocity = " << reset_velocity << " \n"
               <<" bulk_viscosity_mode = " << bulk_viscosity_mode << " \n"
@@ -1016,12 +1024,16 @@ Globals::Globals(int argc, char** argv){
               <<" baryon_diffusion_mode = " << baryon_diffusion_mode << " \n"
               <<" electric_density_mode = " << electric_density_mode << " \n"
               <<" electric_diffusion_mode = " << electric_diffusion_mode << " \n"
+              <<" axial_density_mode = " << axial_density_mode << " \n"
+              <<" axial_diffusion_mode = " << axial_diffusion_mode << " \n"
               <<" electromagnetic_field_mode = " << electromagnetic_field_mode << " \n"
+              <<" backreaction = " << backreaction << " \n"
               <<" nucleon_field_mode = " << nucleon_field_mode << " \n"
               <<" eos = " << eos << " \n"
               <<" integrator = " << integrator << " \n"
               <<" switching = " << switching << " \n"
               <<" save_evolution = " << save_evolution << " \n"
+              <<" transport_diagnostics_mode = " << transport_diagnostics_mode << " \n"
               <<" initial_time = " << initial_time << " \n"
               <<" final_time = " << final_time << " \n"
               <<" time_step = " << time_step << " \n"
@@ -1046,7 +1058,7 @@ Globals::Globals(int argc, char** argv){
               <<" bulk_zeta_over_s_amplitude = " << bulk_zeta_over_s_amplitude << " \n"
               <<" eta_shear_over_s = " << eta_shear_over_s << " \n"
               <<" K = " << K << " \n"
-                <<" K_nb = " << K_nb << " \n"
+              <<" K_nb = " << K_nb << " \n"
               <<" tauvt = " << tauvT << std::endl;
     std::cout<<"#######################################################################################"<<std::endl;
 
@@ -1054,7 +1066,6 @@ Globals::Globals(int argc, char** argv){
 
     outfile   <<"#Selected Parameters: \n";
     outfile   <<"hydrodynamic_mode = " << hydrodynamic_mode << " \n"
-              <<"backreaction = " << backreaction << " \n"
               <<"system_dynamics_mode = " << system_dynamics_mode << " \n"
               <<"reset_velocity = " << reset_velocity << " \n"
               <<"bulk_viscosity_mode = " << bulk_viscosity_mode << " \n"
@@ -1063,12 +1074,16 @@ Globals::Globals(int argc, char** argv){
               <<"baryon_diffusion_mode = " << baryon_diffusion_mode << " \n"
               <<"electric_density_mode = " << electric_density_mode << " \n"
               <<"electric_diffusion_mode = " << electric_diffusion_mode << " \n"
+              <<"axial_density_mode = " << axial_density_mode << " \n"
+              <<"axial_diffusion_mode = " << axial_diffusion_mode << " \n"
               <<"electromagnetic_field_mode = " << electromagnetic_field_mode << " \n"
+              <<"backreaction = " << backreaction << " \n"
               <<"nucleon_field_mode = " << nucleon_field_mode << " \n"
               <<"eos = " << eos << " \n"
               <<"integrator = " << integrator << " \n"
               <<"switching = " << switching << " \n"
               <<"save_evolution = " << save_evolution << " \n"
+              <<"transport_diagnostics_mode = " << transport_diagnostics_mode << " \n"
               <<"initial_time = " << initial_time << " \n"
               <<"final_time = " << final_time << " \n"
               <<"time_step = " << time_step << " \n"
@@ -1089,12 +1104,11 @@ Globals::Globals(int argc, char** argv){
               <<"surface_path = " << surface_path << " \n"
               <<"data_path = "<< data_path << "\n"
               <<"sigmat = " << sigmaT << " \n"
-                <<"sigmab = " << sigmaB << " \n"
-                <<"bulk_zeta_over_s_amplitude = " << bulk_zeta_over_s_amplitude << " \n"
-                <<"eta_shear_over_s = " << eta_shear_over_s << " \n"
-                <<"K = " << K << " \n"
-                <<"K_nb = " << K_nb << " \n"
-                
+              <<"sigmab = " << sigmaB << " \n"
+              <<"bulk_zeta_over_s_amplitude = " << bulk_zeta_over_s_amplitude << " \n"
+              <<"eta_shear_over_s = " << eta_shear_over_s << " \n"
+              <<"K = " << K << " \n"
+              <<"K_nb = " << K_nb << " \n"
               <<"tauvt = " << tauvT << std::endl;
 
     outfile.close();

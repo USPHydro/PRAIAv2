@@ -11,8 +11,8 @@ IC::IC(Globals* globals_, EOS* eos_){
     globals = globals_;
     eos = eos_;
 
-    if(globals->hydrodynamic_mode == 0) hydrodynamic_mode0();
-    if(globals->hydrodynamic_mode == 1) hydrodynamic_mode1();
+    if(globals->hydrodynamic_mode == 0) hydrodynamic_mode0(); // Initializer for Hydrodynamic Tests (Gubser and Bjorken)
+    if(globals->hydrodynamic_mode == 1) hydrodynamic_mode1(); // Initializer for AMPT Genesis Initial Conditions
 };
 
 // Hydrodynamic Mode 0: Hydrodynamic Test
@@ -27,7 +27,8 @@ void IC::hydrodynamic_mode0(){
     double shear11 = 0, 
            shear21 = 0, shear22 = 0, 
            shear31 = 0,  shear32 = 0, shear33 = 0;
-    double E1 = 0, E2 = 0, E3 = 0., B1 = 0, B2 = 0, B3 = 0;
+    double E1 = 0, E2 = 0, E3 = 0.,
+           B1 = 0, B2 = 0, B3 = 0;
     double charge_density_q; 
     std::ifstream ic_file(globals->ic_path);
 
@@ -165,6 +166,7 @@ void IC::hydrodynamic_mode1(){
            delmu_b_de_aux, delmu_b_dnb_aux,
            cs2_aux;
 
+    // AMPT FILE HEADER
     //# nx = 71
     //# ny = 71
     //# neta = 36
@@ -203,15 +205,9 @@ void IC::hydrodynamic_mode1(){
                    >> charge_density_q >> dummy >> charge_diffusion_q1 >> charge_diffusion_q2 >> charge_diffusion_q3
                    >> dummy >> dummy >> dummy >> dummy >> dummy){
 
-            //if( e >= 1.5e-1){
-            //double umag = sqrt(u1*u1 + u2*u2 + u3*u3*globals->initial_time*globals->initial_time);
+
             double K = globals->K;
-            //if( e > 1.5e-1 && fabs(mu_b_aux/t_aux) <= 3.){
-            //if( e > 1.5e-1 && fabs(mu_b_aux/t_aux) <= 3.){
             if( e/hbarc >= 1.5e-6){
-            //if( K*e > 0 ){
-            //if( e > 1.5e-1){
-            //if( e > 1.5e-1 ){   
                 e *= K/hbarc;
                 trace *= K/hbarc;
                 shear11 *= K/hbarc;
@@ -240,15 +236,15 @@ void IC::hydrodynamic_mode1(){
                 if(globals->baryon_density_mode == 1)
                     part->charge_density[0] = globals->K_nb*charge_density_b;
 
-                if(globals->baryon_diffusion_mode == 1){
-                    part->charge_diffusion[0][1] = charge_diffusion_b1;
-                    part->charge_diffusion[0][2] = charge_diffusion_b2;
-                    part->charge_diffusion[0][3] = charge_diffusion_b3;
-                    part->charge_diffusion[0][0] = (
-                                     part->charge_diffusion[0][1]*part->u[1] 
-                                   + part->charge_diffusion[0][2]*part->u[2] 
-                                   + part->charge_diffusion[0][3]*part->u[3]*part->x[0]*part->x[0]
-                                )/part->u[0];
+                    if(globals->baryon_diffusion_mode == 1){
+                        part->charge_diffusion[0][1] = charge_diffusion_b1;
+                        part->charge_diffusion[0][2] = charge_diffusion_b2;
+                        part->charge_diffusion[0][3] = charge_diffusion_b3;
+                        part->charge_diffusion[0][0] = (
+                                        part->charge_diffusion[0][1]*part->u[1]
+                                    + part->charge_diffusion[0][2]*part->u[2]
+                                    + part->charge_diffusion[0][3]*part->u[3]*part->x[0]*part->x[0]
+                                    )/part->u[0];
                 }
 
                 if(globals->electromagnetic_field_mode < 1 && globals->nucleon_field_mode < 1){
@@ -316,6 +312,7 @@ void IC::hydrodynamic_mode1(){
 
 }
 
+// Initialize Nucleons to initialize Electromagnetic Fields
 void IC::initializeNucleons(){
 
     std::ifstream spec_file(globals->spec_path);

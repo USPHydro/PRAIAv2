@@ -404,6 +404,7 @@ void ParticleSystem::loadBaryonChargeDynamics(int i){
 
             F_charge_diffusion[0][mu][i] = - charge_diffusion[0][mu][i]/tau_charge_diffusion[0][i]
                           - delta_charge_diffusion[0][i]/tau_charge_diffusion[0][i]*charge_diffusion[0][mu][i]*F_theta[i]
+                          + delta_charge_diffusion[1][i]/tau_charge_diffusion[1][i]*(E[mu][i]+Es[mu][i])
             ;
         }
 
@@ -452,7 +453,7 @@ void ParticleSystem::loadElectricChargeDynamics(int i){
                            - delta_charge_diffusion[1][i]/tau_charge_diffusion[1][i]*charge_diffusion[1][mu][i]*F_theta[i]
                            + electric_conductivity[1][i]/tau_charge_diffusion[1][i]*(E[mu][i]+Es[mu][i])
                            //+ sigmab/tau_charge_diffusion[1][i]*(B[mu][i]+Bs[mu][i])*ecdotb
-                           //+ chemical_potential[3][i]*(B[mu][i] + Bs[mu][i])/2./pi/pi/tau_charge_diffusion[1][i]
+                           + chemical_potential[3][i]*(B[mu][i] + Bs[mu][i])/2./pi/pi/tau_charge_diffusion[1][i]
                            //+ Nc*vecParticipant.size()/(2.*pi*pi)*chemical_potential[3][i]*(1. - chemical_potential[3][i]*charge_density[3][i]/(e[i]+p[i]))*(B[mu][i] + Bs[mu][i])/tau_charge_diffusion[1][i]
             ;
         }

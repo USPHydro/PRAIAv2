@@ -144,6 +144,9 @@ class ParticleSystem{
     // KNUDSEN AND REYNOLDS NUMBERS
     double *Kn_shear, *Re_1_shear, *Kn_bulk, *Re_1_bulk, *Kn_Vb, *Re_1_Vb, *Kn_Ve, *Re_1_Ve, *Kn_V5, *Re_1_V5;
 
+    // Signed diffusion-current projections on the local total E and B fields.
+    double *V_parallel_E[4], *V_parallel_B[4];
+
     // Charges
     double total_charge[4],               // total charges (B, Q, S, 5)
            total_charge_diffusion[4],     // total charge diffusion currents (B, Q, S, 5)
@@ -161,7 +164,11 @@ class ParticleSystem{
            Kn_bulk_min,
            Kn_shear_min,
            Kn_bulk_max,
-           Kn_shear_max;
+           Kn_shear_max,
+           Kn_V_min[4],
+           Kn_V_max[4],
+           Re_1_V_min[4],
+           Re_1_V_max[4];
 
     double total_internal_energy,
            transverse_momentum_anisotropy,

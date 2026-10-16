@@ -71,26 +71,6 @@ int main(int argc, char** argv){
     std::cout<<"- Loading EOS -"<<std::endl;    
     EOS *eos = new EOS(globals->eos_path, globals->eos);
 
-    /*double e_aux, nb_aux, 
-        p_aux, s_aux, t_aux, mu_b_aux,
-        delp_de_aux, delp_dnb_aux, 
-        delt_de_aux, delt_dnb_aux,
-        delmu_b_de_aux, delmu_b_dnb_aux,
-        cs2_aux;
-
-
-   eos->getValues(0.47/hbarc, 0, 
-                    &p_aux, &s_aux, &t_aux,  &mu_b_aux,
-                    &delp_de_aux, &delp_dnb_aux, 
-                    &delt_de_aux, &delt_dnb_aux,
-                    &delmu_b_de_aux, &delmu_b_dnb_aux,
-                    &cs2_aux, nullptr);
-
-    std::cout<<"t = "<<t_aux*hbarc<<std::endl;
-
-    exit(0);*/
-
-
     std::cout<<"- Load Initial Conditions -"<<std::endl;
     IC* ic = new IC(globals, eos);
     ParticleSystem* partsys;
@@ -112,6 +92,25 @@ int main(int argc, char** argv){
 
 	return 0;
 };
+
+    /*double e_aux, nb_aux,
+        p_aux, s_aux, t_aux, mu_b_aux,
+        delp_de_aux, delp_dnb_aux,
+        delt_de_aux, delt_dnb_aux,
+        delmu_b_de_aux, delmu_b_dnb_aux,
+        cs2_aux;
+
+
+   eos->getValues(0.47/hbarc, 0,
+                    &p_aux, &s_aux, &t_aux,  &mu_b_aux,
+                    &delp_de_aux, &delp_dnb_aux,
+                    &delt_de_aux, &delt_dnb_aux,
+                    &delmu_b_de_aux, &delmu_b_dnb_aux,
+                    &cs2_aux, nullptr);
+
+    std::cout<<"t = "<<t_aux*hbarc<<std::endl;
+
+    exit(0);*/
 
 /*double e_aux, nb_aux, 
         p_aux, s_aux, t_aux, mu_b_aux,
@@ -174,8 +173,7 @@ int main(int argc, char** argv){
     
     exit(0);*/
 
-    /*
-    std::ofstream outfile(globals->data_path+"/eos2_0.dat");
+    /*std::ofstream outfile(globals->data_path+"/eos2_0.dat");
     double e = 0.,
            n = 0., 
            e_min = 0.01/hbarc,
@@ -215,8 +213,7 @@ int main(int argc, char** argv){
 
     outfile.close();
     
-    exit(0);
-    */
+    exit(0);*/
 
 
 
@@ -240,9 +237,7 @@ int main(int argc, char** argv){
 
     exit(0);*/
 
-    /*
-
-        std::ofstream outfile(globals->data_path+"/eos_0.dat");
+    /*std::ofstream outfile(globals->data_path+"/eos_0.dat");
 
     double e = 0.,
            e_min = 0.01/hbarc,
@@ -277,6 +272,4 @@ int main(int argc, char** argv){
 
     outfile.close();
 
-    exit(0);
-    
-    */
+    exit(0);*/

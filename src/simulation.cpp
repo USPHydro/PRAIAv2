@@ -32,6 +32,11 @@ void Simulation::evolve(){
     
     // FILE TO SAVE SOME QUANTITIES
     std::ofstream outfile(globals->data_path+"/evolution.dat");
+    if(globals->transport_diagnostics_mode >= 1){
+        outfile << "# Columns 65-76: KnVb_min KnVb_max ReInvVb_min ReInvVb_max "
+                   "KnVe_min KnVe_max ReInvVe_min ReInvVe_max "
+                   "KnV5_min KnV5_max ReInvV5_min ReInvV5_max\n";
+    }
 
     double f10t = 0., f20t = 0., f30t = 0.,
            f21t = 0., f31t = 0., f32t = 0.,
@@ -168,7 +173,17 @@ void Simulation::evolve(){
                         <<partsys->torque[1]<<" "                              // 61 - Electromagnetic Torque Nx
                         <<partsys->torque[2]<<" "                              // 62 - Electromagnetic Torque Ny
                         <<partsys->torque[3]<<" "                              // 63 - Electromagnetic Torque Nz
-                        <<partsys->power<<std::endl;                           // 64 - Lorentz-Force Power
+                        <<partsys->power;                                      // 64 - Lorentz-Force Power
+                    if(globals->transport_diagnostics_mode >= 1){
+                        const int charges[3] = {0, 1, 3};
+                        for(int charge : charges){
+                            outfile << " " << partsys->Kn_V_min[charge]
+                                    << " " << partsys->Kn_V_max[charge]
+                                    << " " << partsys->Re_1_V_min[charge]
+                                    << " " << partsys->Re_1_V_max[charge];
+                        }
+                    }
+                    outfile << std::endl;
 
             if(globals->save_evolution == 1 || time == globals->initial_time){
                 if(step % (globals->save_evolution_step) == 0){
@@ -208,6 +223,11 @@ void Simulation::evolve(){
 
 void Simulation::exportData(int step){
     std::ofstream outfile(globals->data_path+"/"+std::to_string(step)+".dat");
+    if(globals->transport_diagnostics_mode >= 1){
+        outfile << "# Columns 73-84: Kn_Vb ReInv_Vb Kn_Ve ReInv_Ve Kn_V5 ReInv_V5 "
+                   "Vb_parallel_E Vb_parallel_B Ve_parallel_E Ve_parallel_B "
+                   "V5_parallel_E V5_parallel_B\n";
+    }
     
     for(int i = 0; i < partsys->vecParticle.size(); i++){
         double Ef0 = partsys->E[0][i],
@@ -278,43 +298,68 @@ void Simulation::exportData(int step){
                 << partsys->shear[3][1][i]*hbarc << " " //23
                 << partsys->shear[3][2][i]*hbarc << " " //24
                 << partsys->shear[3][3][i]*hbarc << " " //25
-                << Ef1 << " " //26
-                << Ef2 << " " //27
-                << Ef3 << " " //28
-                << Bf1 << " " //29
-                << Bf2 << " " //30
-                << Bf3 << " " //31
-                << sqrt(Kn_shear_aux) << " " //32
-                << partsys->Kn_bulk[i] << " " //33
-                << partsys->Kn_shear[i] << " " //34
-                << partsys->Re_1_bulk[i] << " " //35
-                << partsys->Re_1_shear[i] << " " //36
-                << partsys->FF[1][0][i] << " " //37
-                << partsys->FF[2][0][i] << " " //38
-                << partsys->FF[3][0][i] << " " //39
-                << partsys->FF[3][2][i] << " " //40
-                << -partsys->FF[3][1][i] << " " //41
-                << partsys->FF[2][1][i] << " " //42
-                << partsys->FFs[1][0][i] << " " //43
-                << partsys->FFs[2][0][i] << " " //44
-                << partsys->FFs[3][0][i] << " " //45
-                << partsys->FFs[3][2][i] << " " //46
-                << -partsys->FFs[3][1][i] << " " //47
-                << partsys->FFs[2][1][i] << " " //48
-                << EdotE_f<<" " //49
-                << EdotE_s<<" " //50
-                << EdotE_t<<" " //51
-                << BdotB_f<<" " //52
-                << BdotB_s<<" " //53
-                << BdotB_t<<" " //54
-                << partsys->charge_density[3][i] << " " //55
-                << partsys->charge_diffusion[3][1][i] << " " //56
-                << partsys->charge_diffusion[3][2][i] << " " //57
-                << partsys->charge_diffusion[3][3][i] << " " //58
-                << partsys->chemical_potential[1][i] << " " //59
-                << partsys->chemical_potential[3][i] << " " //60
-                << partsys->chemical_potential[0][i]*hbarc << " " //61
-                << partsys->s[i]/partsys->charge_density[0][i] <<std::endl;
+                << sqrt(Kn_shear_aux) << " " //26
+                << partsys->Kn_bulk[i] << " " //27
+                << partsys->Kn_shear[i] << " " //28
+                << partsys->Re_1_bulk[i] << " " //29
+                << partsys->Re_1_shear[i] << " " //30
+                << Ef0 << " " //31
+                << Ef1 << " " //32
+                << Ef2 << " " //33
+                << Ef3 << " " //34
+                << Bf0 << " " //35
+                << Bf1 << " " //36
+                << Bf2 << " " //37
+                << Bf3 << " " //38
+                << Es0 << " " //39
+                << Es1 << " " //40
+                << Es2 << " " //41
+                << Es3 << " " //42
+                << Bs0 << " " //43
+                << Bs1 << " " //44
+                << Bs2 << " " //45
+                << Bs3 << " " //46
+                << partsys->FF[1][0][i] << " " //47
+                << partsys->FF[2][0][i] << " " //48
+                << partsys->FF[3][0][i] << " " //49
+                << partsys->FF[3][2][i] << " " //50
+                << -partsys->FF[3][1][i] << " " //51
+                << partsys->FF[2][1][i] << " " //52
+                << partsys->FFs[1][0][i] << " " //53
+                << partsys->FFs[2][0][i] << " " //54
+                << partsys->FFs[3][0][i] << " " //55
+                << partsys->FFs[3][2][i] << " " //56
+                << -partsys->FFs[3][1][i] << " " //57
+                << partsys->FFs[2][1][i] << " " //58
+                << EdotE_f<<" " //59
+                << EdotE_s<<" " //60
+                << EdotE_t<<" " //61
+                << BdotB_f<<" " //62
+                << BdotB_s<<" " //63
+                << BdotB_t<<" " //64
+                << partsys->charge_density[3][i] << " " //65
+                << partsys->charge_diffusion[3][1][i] << " " //66
+                << partsys->charge_diffusion[3][2][i] << " " //67
+                << partsys->charge_diffusion[3][3][i] << " " //68
+                << partsys->chemical_potential[1][i] << " " //69
+                << partsys->chemical_potential[3][i] << " " //70
+                << partsys->chemical_potential[0][i]*hbarc << " " //71
+                << partsys->s[i]/partsys->charge_density[0][i]; //72
+        if(globals->transport_diagnostics_mode >= 1){
+            outfile << " " << partsys->Kn_Vb[i]                 //73
+                    << " " << partsys->Re_1_Vb[i]               //74
+                    << " " << partsys->Kn_Ve[i]                 //75
+                    << " " << partsys->Re_1_Ve[i]               //76
+                    << " " << partsys->Kn_V5[i]                 //77
+                    << " " << partsys->Re_1_V5[i]               //78
+                    << " " << partsys->V_parallel_E[0][i]       //79
+                    << " " << partsys->V_parallel_B[0][i]       //80
+                    << " " << partsys->V_parallel_E[1][i]       //81
+                    << " " << partsys->V_parallel_B[1][i]       //82
+                    << " " << partsys->V_parallel_E[3][i]       //83
+                    << " " << partsys->V_parallel_B[3][i];      //84
+        }
+        outfile << std::endl;
     }
     outfile.close(); 
 

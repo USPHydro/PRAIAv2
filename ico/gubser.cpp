@@ -100,7 +100,7 @@ struct Config {
     double initial_pi23 = 0.0;
     double initial_charge_density = 50.0;
 
-    double em_a = 4.0; // Fhat^{theta rho} = a sin(theta)/cosh^2(rho)
+    double em_a = 0.3; // Fhat^{theta rho} = a sin(theta)/cosh^2(rho)
     double em_b = 1.0; // Ghat^{eta rho} = b/cosh^2(rho)
     int legacy_rk_midpoint = 1; // old code advanced rho at the midpoint, but not the state itself
     int legacy_profile_average = 1; // old code used 0.5*(finder + finder+1), not linear interpolation

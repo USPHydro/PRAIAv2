@@ -291,6 +291,17 @@ void ParticleSystem::allocateMemory(){
     Re_1_shear = new double[sph_particle_number];
     Kn_bulk = new double[sph_particle_number];
     Re_1_bulk = new double[sph_particle_number];
+    Kn_Vb = new double[sph_particle_number];
+    Re_1_Vb = new double[sph_particle_number];
+    Kn_Ve = new double[sph_particle_number];
+    Re_1_Ve = new double[sph_particle_number];
+    Kn_V5 = new double[sph_particle_number];
+    Re_1_V5 = new double[sph_particle_number];
+
+    for(int a = 0; a < 4; a++){
+        V_parallel_E[a] = new double[sph_particle_number];
+        V_parallel_B[a] = new double[sph_particle_number];
+    }
 
 };
 
@@ -428,6 +439,16 @@ void ParticleSystem::cleanCache(int i, int rk){
     Re_1_shear[i] = 0.0;
     Kn_bulk[i] = 0.0;
     Re_1_bulk[i] = 0.0;
+    Kn_Vb[i] = 0.0;
+    Re_1_Vb[i] = 0.0;
+    Kn_Ve[i] = 0.0;
+    Re_1_Ve[i] = 0.0;
+    Kn_V5[i] = 0.0;
+    Re_1_V5[i] = 0.0;
+    for(int a = 0; a < 4; a++){
+        V_parallel_E[a][i] = 0.0;
+        V_parallel_B[a][i] = 0.0;
+    }
 
 };
 
@@ -632,8 +653,8 @@ void ParticleSystem::computeGradients(int i, double x0){
 
     if(globals->axial_density_mode >= 1){
         _N_charge[3][i] += //-3.*Nc/(2.*pi*pi)
-                   //-g1*g1/16./pi/pi*x0*(
-                   -Nc*vecParticipant.size()/(2.*pi*pi)*(
+                   -g1*g1/16./pi/pi*x0*(
+                   //-Nc*vecParticipant.size()/(2.*pi*pi)*(
             (E[0][i] + Es[0][i])*(B[0][i] + Bs[0][i]) -
             (E[1][i] + Es[1][i])*(B[1][i] + Bs[1][i]) - 
             (E[2][i] + Es[2][i])*(B[2][i] + Bs[2][i]) - 
@@ -730,6 +751,43 @@ void ParticleSystem::update(double x0, int rk){
                 }
                 Kn_shear[i] = tau_shear[i]*sqrt(Kn_shear_aux),
                 Re_1_shear[i] = sqrt(Re_1_shear_aux)/p[i];
+            }
+
+            if(globals->transport_diagnostics_mode >= 1) {
+                const double density_floor = 1e-16;
+                const double field_floor = 1e-30;
+                const int charges[3] = {0, 1, 3};
+
+                for(int charge : charges){
+                    const bool diffusion_is_on =
+                        (charge == 0 && globals->baryon_diffusion_mode >= 1) ||
+                        (charge == 1 && globals->electric_diffusion_mode >= 1) ||
+                        (charge == 3 && globals->axial_diffusion_mode >= 1);
+                    if(!diffusion_is_on) continue;
+
+                    double V2 = 0.0, E2 = 0.0, B2 = 0.0;
+                    double VdotE = 0.0, VdotB = 0.0;
+                    for(int mu = 0; mu <= 3; mu++){
+                        const double Etot = E[mu][i] + Es[mu][i];
+                        const double Btot = B[mu][i] + Bs[mu][i];
+                        V2 += g_[mu][mu]*charge_diffusion[charge][mu][i]*charge_diffusion[charge][mu][i];
+                        E2 += g_[mu][mu]*Etot*Etot;
+                        B2 += g_[mu][mu]*Btot*Btot;
+                        VdotE += g_[mu][mu]*charge_diffusion[charge][mu][i]*Etot;
+                        VdotB += g_[mu][mu]*charge_diffusion[charge][mu][i]*Btot;
+                    }
+
+                    const double current_norm = sqrt(std::max(0.0, -V2));
+                    const double inverse_reynolds = current_norm /
+                        std::max(fabs(charge_density[charge][i]), density_floor);
+                    const double knudsen = fabs(tau_charge_diffusion[charge][i]*theta[i]);
+                    V_parallel_E[charge][i] = (-E2 > field_floor) ? -VdotE/sqrt(-E2) : 0.0;
+                    V_parallel_B[charge][i] = (-B2 > field_floor) ? -VdotB/sqrt(-B2) : 0.0;
+
+                    if(charge == 0){ Kn_Vb[i] = knudsen; Re_1_Vb[i] = inverse_reynolds; }
+                    if(charge == 1){ Kn_Ve[i] = knudsen; Re_1_Ve[i] = inverse_reynolds; }
+                    if(charge == 3){ Kn_V5[i] = knudsen; Re_1_V5[i] = inverse_reynolds; }
+                }
             }
         }
 
@@ -1225,6 +1283,12 @@ void ParticleSystem::computeConservedCharges(double x0){
     Re_1_bulk_max = -1e10; Re_1_shear_max = -1e10;
     Kn_bulk_min = 1e10; Kn_shear_min = 1e10;
     Kn_bulk_max = -1e10; Kn_shear_max = -1e10;
+    for(int a = 0; a < 4; a++){
+        Kn_V_min[a] = 1e10;
+        Kn_V_max[a] = -1e10;
+        Re_1_V_min[a] = 1e10;
+        Re_1_V_max[a] = -1e10;
+    }
 
     //#pragma omp parallel for
     for(int i = 0; i < sph_particle_number; i++){
@@ -1242,18 +1306,50 @@ void ParticleSystem::computeConservedCharges(double x0){
         if(Kn_bulk[i] > Kn_bulk_max) Kn_bulk_max = Kn_bulk[i];
         if(Kn_shear[i] > Kn_shear_max) Kn_shear_max = Kn_shear[i];
 
+        if(globals->transport_diagnostics_mode >= 1){
+            const int charges[3] = {0, 1, 3};
+            const double knudsen[4] = {Kn_Vb[i], Kn_Ve[i], 0.0, Kn_V5[i]};
+            const double reynolds[4] = {Re_1_Vb[i], Re_1_Ve[i], 0.0, Re_1_V5[i]};
+            for(int charge : charges){
+                const bool diffusion_is_on =
+                    (charge == 0 && globals->baryon_diffusion_mode >= 1) ||
+                    (charge == 1 && globals->electric_diffusion_mode >= 1) ||
+                    (charge == 3 && globals->axial_diffusion_mode >= 1);
+                if(!diffusion_is_on) continue;
+                Kn_V_min[charge] = std::min(Kn_V_min[charge], knudsen[charge]);
+                Kn_V_max[charge] = std::max(Kn_V_max[charge], knudsen[charge]);
+                Re_1_V_min[charge] = std::min(Re_1_V_min[charge], reynolds[charge]);
+                Re_1_V_max[charge] = std::max(Re_1_V_max[charge], reynolds[charge]);
+            }
+        }
+
         total_charge[1] += nu[i]/d[i]*(charge_density[1][i]*u[0][i] + charge_diffusion[1][0][i])*x0;
         total_charge[0] += nu[i]/d[i]*(charge_density[0][i]*u[0][i] + charge_diffusion[0][0][i])*x0;
         //total_charge[2] += nu[i]/d[i]*(charge_density[2][i]*u[0][i] + charge_diffusion[2][0][i])*x0;
-        //total_charge[3] += nu[i]/d[i]*(charge_density[3][i]*u[0][i] + charge_diffusion[3][0][i])*x0;
+        total_charge[3] += nu[i]/d[i]*(charge_density[3][i]*u[0][i] + charge_diffusion[3][0][i])*x0;
         total_charge_diffusion[1] += nu[i]/d[i]*charge_diffusion[1][0][i]*x0;
         total_charge_diffusion[0] += nu[i]/d[i]*charge_diffusion[0][0][i]*x0;
         //total_charge_diffusion[2] += nu[i]/d[i]*charge_diffusion[2][0][i]*x0;
-        //total_charge_diffusion[3] += nu[i]/d[i]*charge_diffusion[3][0][i]*x0;
+        total_charge_diffusion[3] += nu[i]/d[i]*charge_diffusion[3][0][i]*x0;
         //Nspecific += nu[i];
 
         S += nu[i]/d[i]*s[i]*u[0][i]*x0;
         E_ += nu[i]/d[i]*x0*(TT[0][0][i])*hbarc;
+    }
+
+    if(globals->transport_diagnostics_mode >= 1){
+        const bool diffusion_is_on[4] = {
+            globals->baryon_diffusion_mode >= 1,
+            globals->electric_diffusion_mode >= 1,
+            false,
+            globals->axial_diffusion_mode >= 1
+        };
+        for(int a = 0; a < 4; a++){
+            if(!diffusion_is_on[a]){
+                Kn_V_min[a] = Kn_V_max[a] = 0.0;
+                Re_1_V_min[a] = Re_1_V_max[a] = 0.0;
+            }
+        }
     }
 }
 
@@ -1495,7 +1591,7 @@ void ParticleSystem::initializeElectromagnetism(){
         for(int m = grid->grid[i][1] - 1; m <= grid->grid[i][1] + 1; m++){
         for(int n = grid->grid[i][2] - 1; n <= grid->grid[i][2] + 1; n++){
 
-            int i_grid = l + m*grid->ngrid[0] + n*grid->ngrid[0]*grid->ngrid[1];//grid->particle_grid[i];
+            int i_grid = l + m*grid->ngrid[0] + n*grid->ngrid[0]*grid->ngrid[1];
 
             if(grid->grid_start_at_particle[i_grid] == -1) continue;
             
@@ -1595,7 +1691,7 @@ void ParticleSystem::initializeElectromagnetism(){
         Ne_from_Je += vol * charge_current[1][0][i];
     }
 
-    std::cout << "Integral Je0        = " << Ne_from_Je << std::endl;
+    std::cout << "Integral Je0 = " << Ne_from_Je << std::endl;
 
     //exit(0);
 

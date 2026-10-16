@@ -48,7 +48,8 @@ class Globals{
         integrator = 1,
         switching = 1,
         save_evolution = 0,
-        save_evolution_step = 20;
+        save_evolution_step = 20,
+        transport_diagnostics_mode = 0;
 
     double initial_time = 1.,
            final_time = 10.,

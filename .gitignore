@@ -9,10 +9,12 @@ condor_logs/
 /PRAIA
 /gubser_ico
 /ico/gubser
+/ico/gubser2
 /slurm-*.out
 
 # Generated simulation and initial-condition data
 /data/
 /data_*/
 /ico_gubser/
+/ico_gubser_*/
 /ico/ico_gubser/

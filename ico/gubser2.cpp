@@ -424,11 +424,11 @@ int main(int argc, char* argv[]) {
                     hatg_munu[2][2] = - pow(sin(theta)*cosh(rho),2);
                     hatg_munu[3][3] = - 1.;
  
-                    double a = 4.;// 1e-16;
+                    double a = 0.3;// 1e-16;
 
                     hatFmunu[1][0] = a/pow(cosh(rho),2)*sin(theta);
                     hatFmunu[2][0] = 0;//-a/pow(cosh(rho),2)*sin(theta);
-                    hatFmunu[3][0] = 0;//a/pow(cosh(rho),2);//*sin(theta);
+                    hatFmunu[3][0] = a/pow(cosh(rho),2);//*sin(theta);
 
                     double ne = (2./tau/tau/tau)/mu0*a*cos(theta)/cosh(rho)/cosh(rho);
             
