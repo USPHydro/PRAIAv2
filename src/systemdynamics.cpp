@@ -460,8 +460,10 @@ void ParticleSystem::loadEnergyDensityDynamics(int i){
     if((globals->electromagnetic_field_mode >= 1 || globals->nucleon_field_mode >= 1) && globals->electric_diffusion_mode >= 1){
         for(int mu = 0; mu <= 3; mu ++) F_e[i] += - (E[mu][i] + Es[mu][i])*charge_diffusion_cov[1][mu][i]*double(globals->backreaction);
     }
-    
-    // PRESSURE //////////////////////////////////////////////////////////////////////
+}
+
+// Precisa de M_e, F_e, M_charge_density e F_charge_density já calculados.
+void ParticleSystem::loadPressureDynamics(int i){
     F_p[i] = delp_de[i]*F_e[i];
     for(int mu = 0; mu <= 3; mu ++) M_p[mu][i] = delp_de[i]*M_e[mu][i];
 
@@ -793,13 +795,16 @@ void ParticleSystem::computeDynamicsDerivatives(int i){
 
     //std::cout<<" load d "<<std::endl;
 
+    // A difusão usa M_e e F_e, e a pressão usa M e F das densidades de carga.
+    loadEnergyDensityDynamics(i);
+
     loadBaryonChargeDynamics(i);
 
     loadElectricChargeDynamics(i);
 
     loadAxialChargeDynamics(i);
 
-    loadEnergyDensityDynamics(i);
+    loadPressureDynamics(i);
     
     //std::cout<<" load f "<<std::endl;
 

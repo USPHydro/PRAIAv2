@@ -202,6 +202,7 @@ class ParticleSystem{
 
     void loadShearDynamics(int);
     void loadEnergyDensityDynamics(int);
+    void loadPressureDynamics(int);
     void loadBulkDynamics(int);
     void loadElectromagneticDynamics(int);
     void loadElectricChargeDynamics(int);
