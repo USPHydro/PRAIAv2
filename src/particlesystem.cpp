@@ -615,13 +615,13 @@ void ParticleSystem::computeGradients(int i, double x0){
             }
 
 
-            /*if(globals->eos >= 2){
+            // d_i alpha_X (covariante), na forma de diferença: alpha uniforme dá gradiente nulo.
+            for(int a = 0; a < 2; a++){
+                if(!chargeDiffusionIsOn(a)) continue;
                 for(int ii = 1; ii <= 3; ii++){
-                    delchemical_potential_t_dx[0][ii][i] += nu[j]*(
-                        ((chemical_potential[0][i]/t[i])/d[i]/d[i] + (chemical_potential[0][j]/t[j])/d[j]/d[j])*gk[ii]
-                    );
+                    delchemical_potential_t_dx[a][ii][i] += nu[j]*(chemical_potential_t[a][j] - chemical_potential_t[a][i])*gk[ii];
                 }
-            }*/
+            }
 
         }
     }
@@ -640,7 +640,7 @@ void ParticleSystem::computeGradients(int i, double x0){
         //_G_[ij][i] /= (d[i]*d[i]);
         deltdx[ij][i] *= d[i];
         deledx[ij][i] *= d[i];
-        //delchemical_potential_t_dx[0][ij][i] *= d[i];
+        for(int a = 0; a < 2; a++) delchemical_potential_t_dx[a][ij][i] /= d[i];
     }
     
     d_iuj[3][3][i] += (1./x0)*u[0][i];
