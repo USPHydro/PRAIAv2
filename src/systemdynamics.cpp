@@ -1,6 +1,7 @@
 #include "particlesystem.h"
 #include "kernel.h"
 #include "charge_diffusion.h"
+#include "vorticity.h"
 #include <iostream>
 #include <algorithm> 
 
@@ -1008,7 +1009,6 @@ void ParticleSystem::computeDynamicsDerivatives(int i){
     for(int alpha = 0; alpha <= 3; alpha ++){
         theta[i] += M_theta[alpha][i]*ddu[alpha][i]; 
     }
-    theta[i] /= u[0][i];
        
     
     de[i] = F_e[i];
@@ -1141,21 +1141,20 @@ void ParticleSystem::computeDynamicsDerivatives(int i){
     deltdx[0][i] = delt_de[i]*de[i] + delt_dcharge_density[0][i]*dcharge_density[0][i] - v[1][i]*deltdx[1][i] - v[2][i]*deltdx[2][i] - v[3][i]*deltdx[3][i];
     deledx[0][i] = de[i] - v[1][i]*deledx[1][i] - v[2][i]*deledx[2][i] - v[3][i]*deledx[3][i];
 
-    for(int ii = 0; ii < 12; ii++){
-        int mu = even[ii][0];
-        int nu = even[ii][1];
-        int alpha = even[ii][2];
-        int beta = even[ii][3];
+    loadVorticityVector(i);
+}
 
-        vorticity_vector[mu][i] -= (1./2.)*u_[nu][i]*g[alpha][alpha]*d_iuj[alpha][beta][i]/x0;
+// Vetor de vorticidade, a partir de vorticity[mu][nu] (contravariante) já completo.
+void ParticleSystem::loadVorticityVector(int i){
+    const double g_cov[4] = {g_[0][0], g_[1][1], g_[2][2], g_[3][3]},
+                 u_cov[4] = {u_[0][i], u_[1][i], u_[2][i], u_[3][i]};
+    double w[4][4], w_cov[4][4], w_vector[4];
 
-        mu = odd[ii][0];
-        nu = odd[ii][1];
-        alpha = odd[ii][2];
-        beta = odd[ii][3];
+    for(int mu = 0; mu <= 3; mu++)
+        for(int nu = 0; nu <= 3; nu++) w[mu][nu] = vorticity[mu][nu][i];
 
-        vorticity_vector[mu][i] += (1./2.)*u_[nu][i]*g[alpha][alpha]*d_iuj[alpha][beta][i]/x0;
-    }
+    lowerVorticity(g_cov, w, w_cov);
+    vorticityVector(x[0][i], u_cov, w_cov, w_vector);
 
-    vorticity_vector[0][i] = -(vorticity_vector[1][i]*u_[1][i] + vorticity_vector[2][i]*u_[2][i] + vorticity_vector[3][i]*u_[3][i])/u_[0][i];
+    for(int mu = 0; mu <= 3; mu++) vorticity_vector[mu][i] = w_vector[mu];
 }

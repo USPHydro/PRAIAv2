@@ -1816,9 +1816,9 @@ void ParticleSystem::getValues5(double *_stress_, double *_vorticity_){
             double x0 = x[0][j];
 
             double www = vorticity_vector[0][j]*vorticity_vector[0][j] -
-                         vorticity_vector[1][j]*vorticity_vector[0][j] -
-                         vorticity_vector[2][j]*vorticity_vector[0][j] -
-                         vorticity_vector[3][j]*vorticity_vector[0][j]*x0*x0;
+                         vorticity_vector[1][j]*vorticity_vector[1][j] -
+                         vorticity_vector[2][j]*vorticity_vector[2][j] -
+                         vorticity_vector[3][j]*vorticity_vector[3][j]*x0*x0;
 
             double wwwwww = 0.;
             
