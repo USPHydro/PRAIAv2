@@ -145,13 +145,22 @@ int main(){
         worst_eig = std::max(worst_eig, std::fabs(largestRealEigenvalue(n, A) - top));
     }
 
+    // kappa cinético: com n = chi sinh(alpha), os dois ramos têm de dar o mesmo valor em alpha pequeno
+    const double small = KINETIC_KAPPA_SMALL_ALPHA, chi = 0.3, coeff = 0.7, T = 0.9;
+    const double lower = kineticKappa(coeff, T, chi*std::sinh(0.999*small), 0.999*small, 1./(chi*std::cosh(0.999*small)), 1e6),
+                 upper = kineticKappa(coeff, T, -chi*std::sinh(1.001*small), -1.001*small, 1./(chi*std::cosh(small)), 1e6);
+    const double kinetic_jump = std::fabs(lower/upper - 1.);
+    const bool kinetic_ok = kinetic_jump < 1e-3 && kineticKappa(coeff, T, 0., 0., 1./chi, 1.) > 0.
+                         && kineticKappa(coeff, T, 1., 5., 1., 1.) == 0.; // colchete negativo
+
+    printf("salto do kappa cinetico na transicao = %.3e\n", kinetic_jump);
     printf("casos = %d, perto da singularidade (ignorados) = %d\n", cases, skipped);
     printf("residuo relativo maximo (2.4) = %.3e\n", worst_24);
     printf("residuo relativo maximo (2.5) = %.3e\n", worst_25);
     printf("residuo relativo maximo (2.6) = %.3e\n", worst_26);
     printf("erro maximo do maior autovalor = %.3e\n", worst_eig);
 
-    const bool ok = cases > 0 && worst_24 < TOLERANCE && worst_25 < TOLERANCE && worst_26 < TOLERANCE;
+    const bool ok = kinetic_ok && cases > 0 && worst_24 < TOLERANCE && worst_25 < TOLERANCE && worst_26 < TOLERANCE;
     printf("%s\n", ok ? "PASSOU" : "FALHOU");
     return ok ? 0 : 1;
 }

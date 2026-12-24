@@ -2,7 +2,10 @@
 """Testes A e B da difusão com kappa: relaxação de um modo cos(kx) da carga Q.
 
 Uso: diffusion_modes.py A|B|eta|mixed|uniform <binario PRAIA> <pasta de trabalho> [--hx 0.2 0.1 0.05]
-         [--ratio 4] [--dt 0.005]
+         [--ratio 4] [--dt 0.005] [--kappa 0.1] [--vd2-max 0]
+
+Com --kappa ou --vd2-max diferentes do padrão (só no caso B), a referência é a solução exata de (9.2),
+com tau_V já multiplicado pelo fator do piso causal.
 
 A: fluido em repouso, x0 = 1 fm.   n = n0/x0 + a cos(kx),  V^x = b sin(kx)          (9.1)
 B: v = 0.6 em x, x0 = 1000 fm.     n = n0 + 0.1 Re[nhat(t) exp(iqx)]                (9.2)
@@ -65,22 +68,24 @@ def exact_mixed(x0, steps=20000):
     return y
 
 
-def exact_b(t):
+def exact_b(t, kappa=KHAT, vd2_max=0.0):
     """Modos de (9.2), combinados para V^x(0) = 0 e nhat(0) = 1."""
-    tau, v, gam = C/T0, 0.6, 1.25
+    bare = kappa/(C*CHI)
+    factor = max(1.0, bare/vd2_max) if vd2_max > 0 else 1.0
+    tau, vd2, v, gam = C/T0*factor, bare/factor, 0.6, 1.25
     iq = 1j*K
     s = np.array([gam*iq*v, gam])       # s = s[0] + s[1] lambda
     p = np.array([gam*iq, gam*v])
-    lam = np.roots([tau*s[1]**2 - tau*VD2*p[1]**2,
-                    2*tau*s[0]*s[1] + s[1] - 2*tau*VD2*p[0]*p[1],
-                    tau*s[0]**2 + s[0] - tau*VD2*p[0]**2])
+    lam = np.roots([tau*s[1]**2 - tau*vd2*p[1]**2,
+                    2*tau*s[0]*s[1] + s[1] - 2*tau*vd2*p[0]*p[1],
+                    tau*s[0]**2 + s[0] - tau*vd2*p[0]**2])
     ratio = -gam*(s[0] + s[1]*lam)/(p[0] + p[1]*lam)   # V^x/n
     w = np.linalg.solve(np.array([[1, 1], ratio]), np.array([1, 0]))
     return (w*np.exp(lam*t)).sum()
 
 
-def run(case, praia, work, hx, ratio, dt, kappa=KHAT):
-    out = os.path.abspath(os.path.join(work, f'{case}_h{hx:g}_r{ratio:g}_dt{dt:g}_k{kappa:g}'))
+def run(case, praia, work, hx, ratio, dt, kappa=KHAT, vd2_max=0.0):
+    out = os.path.abspath(os.path.join(work, f'{case}_h{hx:g}_r{ratio:g}_dt{dt:g}_k{kappa:g}' + (f'_v{vd2_max:g}' if vd2_max else '')))
     os.makedirs(out, exist_ok=True)
     dx, half = hx/ratio, 13.0
     m = int(round(half/dx))
@@ -93,7 +98,7 @@ def run(case, praia, work, hx, ratio, dt, kappa=KHAT):
     t0 = 1000.0 if case == 'B' else 1.0
     cfg = dict(hydrodynamic_mode=0, system_dynamics_mode=1, integrator=1, eos=0, backreaction=0,
                shear_viscosity_mode=0, bulk_viscosity_mode=0, electromagnetic_field_mode=0, nucleon_field_mode=0,
-               electric_density_mode=1, electric_diffusion_mode=1, charge_eos_mode=1, kappa_qq=kappa, tauvt=C,
+               electric_density_mode=1, electric_diffusion_mode=1, charge_eos_mode=1, kappa_qq=kappa, vd2_max=vd2_max, tauvt=C,
                chi_q=repr(CHI), sigmat=0, switching=0, save_evolution=1, save_evolution_step=int(round(0.5/dt)),
                initial_time=t0, final_time=t0 + 2 + dt/2, time_step=dt, hx=hx,
                y_min=-2, y_max=2, ic_path=os.path.join(out, 'ic.dat'), data_path=out, surface_path='surface.dat')
@@ -137,7 +142,12 @@ def main():
     ap.add_argument('--hx', type=float, nargs='+', default=[0.2, 0.1, 0.05])
     ap.add_argument('--ratio', type=float, default=4, help='hx/dx')
     ap.add_argument('--dt', type=float, default=0.005)
+    ap.add_argument('--kappa', type=float, default=KHAT, help='kappa_QQ/T^2')
+    ap.add_argument('--vd2-max', type=float, default=0.0, help='piso causal de tau_V')
     args = ap.parse_args()
+    default = args.kappa == KHAT and args.vd2_max == 0
+    if args.case not in ('B',) and args.kappa != KHAT:
+        ap.error('--kappa só está disponível no caso B')
     praia = os.path.abspath(args.praia)
 
     if args.case == 'A':
@@ -148,7 +158,7 @@ def main():
               '%.1e' % max(abs(complex(*v[:2]) - exact_b(t)) for t, v in TABLE_3.items()))
 
     for hx in args.hx:
-        data = run(args.case, praia, args.work, hx, args.ratio, args.dt)
+        data = run(args.case, praia, args.work, hx, args.ratio, args.dt, args.kappa, args.vd2_max)
         print(f'\nhx = {hx:g}, dx = {hx/args.ratio:g}, dt = {args.dt:g}')
         if args.case == 'uniform':
             for t, d in data.items():
@@ -174,7 +184,13 @@ def main():
             else:
                 # n também cai como 1/x0 (0,2% em t = 2): corrigido por x0/1000
                 _, c, s = fit(d, 16, 0.6*t)/AMP*(1000 + t)/1000
-                z, ref = complex(c, -s), complex(*TABLE_3[t][:2])
+                z = complex(c, -s)
+                if not default:
+                    ref = exact_b(t, args.kappa, args.vd2_max)
+                    print(f'  t = {t:.1f}   nhat = {z.real:+.6f} {z.imag:+.6f}i   exato = {ref.real:+.6f} {ref.imag:+.6f}i   '
+                          f'erro de |nhat| = {100*(abs(z)/abs(ref)-1):+.3f}%   erro de fase = {np.angle(z/ref):+.2e} rad')
+                    continue
+                ref = complex(*TABLE_3[t][:2])
                 r1, r2 = TABLE_3[t][2:]
                 print(f'  t = {t:.1f}   nhat = {z.real:+.6f} {z.imag:+.6f}i   |nhat| = {abs(z):.6f} (erro {100*(abs(z)/abs(ref)-1):+.3f}%; '
                       f'R=1 daria {100*(r1/abs(ref)-1):+.2f}%, sem u^i Dalpha {100*(r2/abs(ref)-1):+.2f}%)   '

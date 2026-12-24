@@ -47,6 +47,12 @@ if(PRAIA_BUILD_TESTS)
     )
     target_include_directories(test_charge_diffusion PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
     target_compile_options(test_charge_diffusion PRIVATE -Wall -Wextra)
+    add_executable(eos_vd2_table
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/eos_vd2_table.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/charge_diffusion.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/eos2d.cpp"
+    )
+    target_include_directories(eos_vd2_table PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
     add_test(NAME charge_diffusion_algebra COMMAND test_charge_diffusion)
 endif()
 
