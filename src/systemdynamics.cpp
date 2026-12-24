@@ -79,7 +79,12 @@ void ParticleSystem::loadChargeTransportCoefficients(int i){
         if(a == 0 && globals->kappa_b_mode == 1)
             kappa[0][0][i] = kineticKappa(globals->kappa_b_coeff, T, charge_density[0][i], chemical_potential_t[0][i],
                                           delchemical_potential_t_dcharge_density[0][0][i], e[i] + p[i]);
+    }
 
+    removeAntidiffusion(i);
+
+    for(int a = 0; a < 2; a++){
+        if(!chargeDiffusionIsOn(a)) continue;
         electric_conductivity[a][i] = (globals->conductivity_mode == 1) ? kappa[a][1][i]/(T + 1e-16)
                                                                         : sigmaE[a]*T;
         magnetic_conductivity[a][i] = sigmaB[a]*T;
@@ -88,21 +93,60 @@ void ParticleSystem::loadChargeTransportCoefficients(int i){
     applyCausalFloor(i);
 }
 
-// Piso causal: aumenta tau_V de todas as cargas com difusão pelo mesmo fator, de modo que o maior
-// autovalor de (kappa/tau_V).dalpha/dn não passe de vd2_max. kappa não muda.
-void ParticleSystem::applyCausalFloor(int i){
-    const int charges[] = {0, 1};
-    double KA[MAX_CHARGES][MAX_CHARGES] = {};
+// K.dalpha/dn, com K_XY = kappa_XY/tau_X, para as cargas B e Q com densidade e difusão. Devolve a dimensão.
+int ParticleSystem::diffusionMatrix(int i, double (&KA)[MAX_CHARGES][MAX_CHARGES]) const {
     int index[MAX_CHARGES], n = 0;
 
-    for(int a : charges)
+    for(int a = 0; a < 2; a++)
         if(chargeDensityIsOn(a) && chargeDiffusionIsOn(a)) index[n++] = a;
 
     for(int X = 0; X < n; X++)
-        for(int Z = 0; Z < n; Z++)
+        for(int Z = 0; Z < n; Z++){
+            KA[X][Z] = 0.;
             for(int Y = 0; Y < n; Y++)
                 KA[X][Z] += kappa[index[X]][index[Y]][i]/tau_charge_diffusion[index[X]][i]
                            *delchemical_potential_t_dcharge_density[index[Y]][index[Z]][i];
+        }
+
+    return n;
+}
+
+// Sem suscetibilidade positiva a difusão seria uma antidifusão. Isso ocorre nas regiões da tabela da EoS
+// preenchidas fora do domínio físico. Zera a linha e a coluna de kappa das cargas com dalpha_a/dn_a <= 0
+// e, se ainda sobrar um autovalor negativo de K.dalpha/dn, toda a matriz.
+void ParticleSystem::removeAntidiffusion(int i){
+    const bool kappa_on[2] = {
+        globals->kappa_bb != 0. || globals->kappa_bq != 0. || globals->kappa_b_mode == 1,
+        globals->kappa_qq != 0. || globals->kappa_bq != 0.
+    };
+
+    for(int a = 0; a < 2; a++){
+        if(!kappa_on[a] || !chargeDiffusionIsOn(a)) continue;
+        if(!(delchemical_potential_t_dcharge_density[a][a][i] <= 0.)) continue;
+        for(int b = 0; b < 2; b++) kappa[a][b][i] = kappa[b][a][i] = 0.;
+        diffusion_kappa_removed[i] = true;
+    }
+
+    double KA[MAX_CHARGES][MAX_CHARGES] = {}, scale = 0.;
+    const int n = diffusionMatrix(i, KA);
+    for(int X = 0; X < n; X++)
+        for(int Z = 0; Z < n; Z++){
+            scale = std::max(scale, fabs(KA[X][Z]));
+            KA[X][Z] = -KA[X][Z];
+        }
+
+    // menor autovalor = -(maior autovalor de -K.dalpha/dn); a folga só absorve o arredondamento
+    if(largestRealEigenvalue(n, KA) > 1e-12*scale){
+        for(int a = 0; a < 2; a++) for(int b = 0; b < 2; b++) kappa[a][b][i] = 0.;
+        diffusion_kappa_removed[i] = true;
+    }
+}
+
+// Piso causal: aumenta tau_V de todas as cargas com difusão pelo mesmo fator, de modo que o maior
+// autovalor de (kappa/tau_V).dalpha/dn não passe de vd2_max. kappa não muda.
+void ParticleSystem::applyCausalFloor(int i){
+    double KA[MAX_CHARGES][MAX_CHARGES] = {};
+    const int n = diffusionMatrix(i, KA);
 
     diffusion_vd2_bare[i] = largestRealEigenvalue(n, KA);
     if(globals->vd2_max <= 0. || !(diffusion_vd2_bare[i] > globals->vd2_max)) return;
@@ -586,15 +630,15 @@ bool ParticleSystem::isFrozenOut(int i) const {
 
 // Grava, por passo, a atuação do piso causal, v_d^2 e a razão |V_X|/|n_X|.
 void ParticleSystem::exportDiffusionDiagnostics(double x0){
-    long n[2] = {}, n_floor[2] = {}, n_undefined[2] = {};
+    long n[2] = {}, n_floor[2] = {}, n_removed[2] = {};
     double factor[2] = {1., 1.}, vd2_bare[2] = {}, vd2[2] = {}, ratio_b = 0., ratio_q = 0.;
 
-    #pragma omp parallel for reduction(+:n,n_floor,n_undefined) reduction(max:factor,vd2_bare,vd2,ratio_b,ratio_q)
+    #pragma omp parallel for reduction(+:n,n_floor,n_removed) reduction(max:factor,vd2_bare,vd2,ratio_b,ratio_q)
     for(int i = 0; i < sph_particle_number; i++){
         const int c = isFrozenOut(i) ? 1 : 0;
         n[c]++;
         if(diffusion_tau_factor[i] > 1.) n_floor[c]++;
-        if(kineticKappaIsUndefined(i)) n_undefined[c]++;
+        if(diffusion_kappa_removed[i]) n_removed[c]++;
         factor[c] = std::max(factor[c], diffusion_tau_factor[i]);
         vd2_bare[c] = std::max(vd2_bare[c], diffusion_vd2_bare[i]);
         vd2[c] = std::max(vd2[c], diffusion_vd2[i]);
@@ -612,21 +656,14 @@ void ParticleSystem::exportDiffusionDiagnostics(double x0){
     if(!diffusion_file.is_open()){
         diffusion_file.open(globals->data_path + "/diffusion.dat");
         diffusion_file << "# above freeze-out: 1 particles, 2 fraction with the tau_V floor active, 3 largest tau_V factor, "
-                          "4 max v_d^2 before the floor, 5 max v_d^2 used, 6 particles with undefined kinetic kappa | "
+                          "4 max v_d^2 before the floor, 5 max v_d^2 used, 6 particles with kappa set to 0 (dalpha/dn <= 0) | "
                           "below freeze-out: 7-12 the same | above: 13 max |V_B|/|n_B|, 14 max |V_Q|/|n_Q|. Column 0 is x0 [fm]\n";
     }
     diffusion_file << x0;
     for(int c = 0; c < 2; c++)
         diffusion_file << " " << n[c] << " " << (n[c] > 0 ? double(n_floor[c])/double(n[c]) : 0.) << " " << factor[c]
-                       << " " << vd2_bare[c] << " " << vd2[c] << " " << n_undefined[c];
+                       << " " << vd2_bare[c] << " " << vd2[c] << " " << n_removed[c];
     diffusion_file << " " << ratio_b << " " << ratio_q << std::endl;
-}
-
-// mu_B/T pequeno sem suscetibilidade positiva: a EoS não define kappa_BB (ver kineticKappa)
-bool ParticleSystem::kineticKappaIsUndefined(int i) const {
-    return globals->kappa_b_mode == 1 && charge_density[0][i] != 0. &&
-           fabs(chemical_potential_t[0][i]) < KINETIC_KAPPA_SMALL_ALPHA &&
-           !(delchemical_potential_t_dcharge_density[0][0][i] > 0.);
 }
 
 // Avisa sobre difusão acausal ou passo de tempo grande demais. O critério é v_d^2 >= 1 no referencial do
@@ -637,10 +674,10 @@ void ParticleSystem::checkChargeDiffusion(double x0, int rk){
     if(rk == 0 && (globals->kappa_bb != 0. || globals->kappa_qq != 0. || globals->kappa_b_mode == 1))
         exportDiffusionDiagnostics(x0);
 
-    int n_hot = 0, n_cold = 0, n_stiff = 0, n_undefined = 0;
+    int n_hot = 0, n_cold = 0, n_stiff = 0, n_removed = 0;
     double vd2_hot = 0., vd2_cold = 0., tau_min = 1e300;
 
-    #pragma omp parallel for reduction(+:n_hot,n_cold,n_stiff,n_undefined) \
+    #pragma omp parallel for reduction(+:n_hot,n_cold,n_stiff,n_removed) \
                              reduction(max:vd2_hot,vd2_cold) reduction(min:tau_min)
     for(int i = 0; i < sph_particle_number; i++){
         const bool cold = isFrozenOut(i);
@@ -649,7 +686,7 @@ void ParticleSystem::checkChargeDiffusion(double x0, int rk){
             if(cold){ n_cold++; vd2_cold = std::max(vd2_cold, diffusion_vd2[i]); }
             else    { n_hot++;  vd2_hot  = std::max(vd2_hot,  diffusion_vd2[i]); }
         }
-        if(!cold && kineticKappaIsUndefined(i)) n_undefined++;
+        if(!cold && diffusion_kappa_removed[i]) n_removed++;
 
         for(int a : {0, 1, 3}){
             if(cold || !chargeDiffusionIsOn(a)) continue;
@@ -664,10 +701,10 @@ void ParticleSystem::checkChargeDiffusion(double x0, int rk){
                   << " particles at x0 = " << x0 << " fm (minimum = " << tau_min
                   << " fm). Reduce time_step. Reported once." << std::endl;
     }
-    if(n_undefined > 0 && !warned_diffusion_undefined){
-        warned_diffusion_undefined = true;
-        std::cout << "[DIFFUSION WARNING] kinetic kappa_BB undefined, set to 0, in " << n_undefined << " particles above freeze-out at x0 = "
-                  << x0 << " fm: the EoS gives mu_B = 0 with n_B != 0. Reported once, see diffusion.dat." << std::endl;
+    if(n_removed > 0 && !warned_diffusion_removed){
+        warned_diffusion_removed = true;
+        std::cout << "[DIFFUSION WARNING] kappa set to 0 in " << n_removed << " particles above freeze-out at x0 = "
+                  << x0 << " fm, where d(mu/T)/dn <= 0. Reported once, see diffusion.dat." << std::endl;
     }
     if(n_cold > 0 && !warned_diffusion_cold){
         warned_diffusion_cold = true;

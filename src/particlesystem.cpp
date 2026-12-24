@@ -195,6 +195,7 @@ void ParticleSystem::allocateMemory(){
     }
 
     diffusion_singular = new bool[sph_particle_number];
+    diffusion_kappa_removed = new bool[sph_particle_number];
     diffusion_vd2 = new double[sph_particle_number];
     diffusion_vd2_bare = new double[sph_particle_number];
     diffusion_tau_factor = new double[sph_particle_number];
@@ -397,6 +398,7 @@ void ParticleSystem::cleanCache(int i, int rk){
     }
 
     diffusion_singular[i] = false;
+    diffusion_kappa_removed[i] = false;
     diffusion_vd2[i] = 0.0;
     diffusion_vd2_bare[i] = 0.0;
     diffusion_tau_factor[i] = 1.0;

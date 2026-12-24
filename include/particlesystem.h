@@ -4,6 +4,7 @@
 #include "ic.h"
 #include "eos2d.h"
 #include "switching.h"
+#include "charge_diffusion.h"
 #include "particle.h"
 #include "grid2.h"
 #include "globals.h"
@@ -121,10 +122,11 @@ class ParticleSystem{
     double *diffusion_vd2,             // largest eigenvalue of (kappa/tau_V).dalpha/dn
            *diffusion_vd2_bare,        // the same, before the causal floor of tau_V
            *diffusion_tau_factor;      // factor applied to tau_V by the causal floor
-    bool *diffusion_singular;          // R could not be factorized
+    bool *diffusion_singular,          // R could not be factorized
+         *diffusion_kappa_removed;     // kappa set to zero because dalpha/dn <= 0
     bool warned_diffusion_stiff = false,
          warned_diffusion_cold = false,
-         warned_diffusion_undefined = false;
+         warned_diffusion_removed = false;
     std::ofstream diffusion_file;      // <data_path>/diffusion.dat
     
     // gradients
@@ -220,7 +222,8 @@ class ParticleSystem{
     void checkChargeDiffusion(double, int);
     void applyCausalFloor(int);
     bool isFrozenOut(int) const;
-    bool kineticKappaIsUndefined(int) const;
+    int diffusionMatrix(int, double (&)[MAX_CHARGES][MAX_CHARGES]) const;
+    void removeAntidiffusion(int);
     void exportDiffusionDiagnostics(double);
     void loadAxialChargeDynamics(int);
     void computeDynamicsDerivatives(int);
