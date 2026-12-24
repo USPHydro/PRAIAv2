@@ -3,6 +3,16 @@
 #include <algorithm>
 #include <cmath>
 
+double kineticKappa(double coeff, double T, double n, double alpha, double dalpha_dn, double enthalpy){
+    const double C_over_T = coeff/(T + 1e-16),
+                 abs_n = fabs(n),
+                 abs_alpha = fabs(alpha);
+
+    if(abs_alpha < KINETIC_KAPPA_SMALL_ALPHA) return (dalpha_dn > 0.) ? C_over_T/(3.*dalpha_dn) : 0.;
+
+    return C_over_T*abs_n*std::max(0., 1./(3.*tanh(abs_alpha)) - abs_n*T/(enthalpy + 1e-16));
+}
+
 double largestRealEigenvalue(int n, const double (&A)[MAX_CHARGES][MAX_CHARGES]){
     if(n <= 0) return 0.;
     if(n == 1) return A[0][0];

@@ -76,6 +76,9 @@ void ParticleSystem::loadChargeTransportCoefficients(int i){
         if(a > 1) continue;
 
         for(int b = 0; b < 2; b++) kappa[a][b][i] = kappa_hat[a][b]*T*T;
+        if(a == 0 && globals->kappa_b_mode == 1)
+            kappa[0][0][i] = kineticKappa(globals->kappa_b_coeff, T, charge_density[0][i], chemical_potential_t[0][i],
+                                          delchemical_potential_t_dcharge_density[0][0][i], e[i] + p[i]);
 
         electric_conductivity[a][i] = (globals->conductivity_mode == 1) ? kappa[a][1][i]/(T + 1e-16)
                                                                         : sigmaE[a]*T;

@@ -83,6 +83,9 @@ class Globals{
            kappa_bq = 0.,
            kappa_qq = 0.;
 
+    int kappa_b_mode = 0;          // 0: kappa_BB = kappa_bb T^2, 1: kinetic
+    double kappa_b_coeff = 0.2;    // C_B of the kinetic kappa_BB
+
     double tauvT_b = 0.2,          // tau_V = tauvT_X/T
            tauvT_q = 0.2,
            tauvT_5 = 0.2;

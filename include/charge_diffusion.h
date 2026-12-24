@@ -51,6 +51,13 @@ struct ChargeDiffusionOutput {
 
 void solveChargeDiffusion(const ChargeDiffusionInput &in, ChargeDiffusionOutput &out);
 
+// kappa_BB cinético: C/T |n| max(0, coth(|alpha|)/3 - |n| T/(e+P)), com alpha = mu/T.
+// Para |alpha| < KINETIC_KAPPA_SMALL_ALPHA usa o limite finito (C/T)/(3 dalpha/dn). Se dalpha/dn <= 0
+// nesse intervalo, o limite não existe e devolve 0. Isso só ocorre onde a tabela da EoS é preenchida com
+// mu = 0 e n != 0, fora do domínio físico.
+const double KINETIC_KAPPA_SMALL_ALPHA = 1e-2;
+double kineticKappa(double coeff, double T, double n, double alpha, double dalpha_dn, double enthalpy);
+
 // Maior autovalor real de uma matriz n x n com espectro real (n <= MAX_CHARGES).
 double largestRealEigenvalue(int n, const double (&A)[MAX_CHARGES][MAX_CHARGES]);
 

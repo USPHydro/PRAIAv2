@@ -765,6 +765,18 @@ Globals::Globals(int argc, char** argv){
     [DEFAULT = 0]
     )", cxxopts::value<double>())
 
+        ("kappa_b_mode", R"(
+    Baryon diffusion coefficient kappa_BB
+    [DEFAULT = 0]
+    0 - kappa_BB = kappa_bb T^2
+    1 - Kinetic, kappa_BB = C_B/T |n_B| max(0, coth(|mu_B|/T)/3 - |n_B| T/(e+P))
+    )", cxxopts::value<int>())
+
+        ("kappa_b_coeff", R"(
+    C_B of the kinetic kappa_BB (kappa_b_mode = 1)
+    [DEFAULT = tauvt_b]
+    )", cxxopts::value<double>())
+
         ("tauvt_b", R"(
     C_B in tau_V = C_B/T for the baryon diffusion
     [DEFAULT = tauvt]
@@ -1055,6 +1067,8 @@ Globals::Globals(int argc, char** argv){
     this->kappa_bb = getDbl("kappa_bb", 0.);
     this->kappa_bq = getDbl("kappa_bq", 0.);
     this->kappa_qq = getDbl("kappa_qq", 0.);
+    this->kappa_b_mode = getInt("kappa_b_mode", 0);
+    this->kappa_b_coeff = getDbl("kappa_b_coeff", this->tauvT_b);
     this->conductivity_mode = getInt("conductivity_mode", 0);
     this->charge_eos_mode = getInt("charge_eos_mode", 0);
     this->chi_b = getDbl("chi_b", 1./3.);
@@ -1151,6 +1165,8 @@ Globals::Globals(int argc, char** argv){
               <<" kappa_bb = " << kappa_bb << " \n"
               <<" kappa_bq = " << kappa_bq << " \n"
               <<" kappa_qq = " << kappa_qq << " \n"
+              <<" kappa_b_mode = " << kappa_b_mode << " \n"
+              <<" kappa_b_coeff = " << kappa_b_coeff << " \n"
               <<" tauvt_b = " << tauvT_b << " \n"
               <<" tauvt_q = " << tauvT_q << " \n"
               <<" tauvt_5 = " << tauvT_5 << " \n"
@@ -1213,6 +1229,8 @@ Globals::Globals(int argc, char** argv){
               <<"kappa_bb = " << kappa_bb << " \n"
               <<"kappa_bq = " << kappa_bq << " \n"
               <<"kappa_qq = " << kappa_qq << " \n"
+              <<"kappa_b_mode = " << kappa_b_mode << " \n"
+              <<"kappa_b_coeff = " << kappa_b_coeff << " \n"
               <<"tauvt_b = " << tauvT_b << " \n"
               <<"tauvt_q = " << tauvT_q << " \n"
               <<"tauvt_5 = " << tauvT_5 << " \n"
@@ -1235,12 +1253,25 @@ void Globals::validateChargeDiffusion() const {
 
     const bool B_on = baryon_density_mode >= 1 && baryon_diffusion_mode >= 1,
                Q_on = electric_density_mode >= 1 && electric_diffusion_mode >= 1,
-               any_kappa = kappa_bb != 0. || kappa_bq != 0. || kappa_qq != 0.;
+               any_kappa = kappa_bb != 0. || kappa_bq != 0. || kappa_qq != 0. || kappa_b_mode == 1;
 
     if(conductivity_mode != 0 && conductivity_mode != 1)
         fail("conductivity_mode must be 0 or 1.");
     if(charge_eos_mode != 0 && charge_eos_mode != 1)
         fail("charge_eos_mode must be 0 or 1.");
+
+    if(kappa_b_mode != 0 && kappa_b_mode != 1)
+        fail("kappa_b_mode must be 0 or 1.");
+    if(kappa_b_mode == 1){
+        if(kappa_bb != 0. || kappa_bq != 0. || kappa_qq != 0.)
+            fail("kappa_b_mode = 1 only supports the baryon charge: kappa_bb, kappa_bq and kappa_qq must be zero.");
+        if(!B_on)
+            fail("kappa_b_mode = 1 needs baryon_density_mode and baryon_diffusion_mode turned on.");
+        if(!(kappa_b_coeff > 0.))
+            fail("kappa_b_coeff must be positive.");
+        if(eos != 2 && charge_eos_mode != 1)
+            fail("kappa_b_mode = 1 with eos = 0 or 1 needs charge_eos_mode = 1, because these EoS do not provide mu_B.");
+    }
 
     // The relative slack only absorbs the rounding of the product.
     if(!(kappa_bb >= 0.) || !(kappa_qq >= 0.) ||
