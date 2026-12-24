@@ -456,8 +456,9 @@ void ParticleSystem::loadEnergyDensityDynamics(int i){
         }
     }
 
-    if(globals->electromagnetic_field_mode >= 1 && globals->electric_diffusion_mode >= 1){
-        for(int mu = 0; mu <= 3; mu ++) F_e[i] += - (E[mu][i] + Es[mu][i])*charge_diffusion_cov[1][mu][i];
+    // Aquecimento Joule, com as mesmas condições da força de Lorentz em computeGradients
+    if((globals->electromagnetic_field_mode >= 1 || globals->nucleon_field_mode >= 1) && globals->electric_diffusion_mode >= 1){
+        for(int mu = 0; mu <= 3; mu ++) F_e[i] += - (E[mu][i] + Es[mu][i])*charge_diffusion_cov[1][mu][i]*double(globals->backreaction);
     }
     
     // PRESSURE //////////////////////////////////////////////////////////////////////
