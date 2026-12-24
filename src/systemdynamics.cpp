@@ -462,8 +462,14 @@ void ParticleSystem::loadEnergyDensityDynamics(int i){
     }
     
     // PRESSURE //////////////////////////////////////////////////////////////////////
-    F_p[i] = delp_de[i]*F_e[i] + delp_dcharge_density[1][i]*F_charge_density[1][i] + delp_dcharge_density[0][i]*F_charge_density[0][i];
-    for(int mu = 0; mu <= 3; mu ++) M_p[mu][i] = delp_de[i]*M_e[mu][i] + delp_dcharge_density[1][i]*M_charge_density[1][mu][i] + delp_dcharge_density[0][i]*M_charge_density[0][mu][i] ; 
+    F_p[i] = delp_de[i]*F_e[i];
+    for(int mu = 0; mu <= 3; mu ++) M_p[mu][i] = delp_de[i]*M_e[mu][i];
+
+    for(int a = 0; a < 4; a++){
+        if(!chargeDensityIsOn(a)) continue;
+        F_p[i] += delp_dcharge_density[a][i]*F_charge_density[a][i];
+        for(int mu = 0; mu <= 3; mu ++) M_p[mu][i] += delp_dcharge_density[a][i]*M_charge_density[a][mu][i];
+    }
 }
 
 void ParticleSystem::loadBaryonChargeDynamics(int i){
