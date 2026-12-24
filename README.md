@@ -66,11 +66,12 @@ PRAIA solves the equations of relativistic viscous hydrodynamics coupled to Maxw
 - Relativistic viscous hydrodynamics with shear and bulk viscosity
 - Electromagnetic fields evolved together with the fluid, with optional backreaction
 - External fields from spectator nucleons
-- Baryon and electric charge densities with coupled relaxation-type diffusion, driven by gradients of μ/T (matrix κ_BB, κ_BQ, κ_QQ) and by the electric and magnetic fields
+- Diffusion of baryon and electric charge: relaxation-type currents driven by κ_XY ∇(μ_Y/T) and by the electric and magnetic fields, with coupling between B and Q through κ_BQ
+- Constant or kinetic κ_BB, and an optional causal floor on the relaxation time τ_V
 - Axial charge density, with a diffusion mode under development
 - Ideal-gas and tabulated equations of state, including tables at finite baryon density
 - Event-by-event initial conditions from [AMPTGenesis](https://github.com/USPHydro/AMPTGenesis)
-- Switching hypersurface at constant temperature or constant energy density
+- Switching hypersurface at constant temperature or constant energy density, with the thermal and kinematic vorticity, the charge currents and the diffusion coefficients at freeze-out
 - Bjorken and Gubser tests with electromagnetic fields
 
 Some options are still experimental. See [Current limitations](#current-limitations).
@@ -155,6 +156,7 @@ Command-line options override the values in the configuration file. For the full
 | `eos` | `0` ideal gas, `1` one-dimensional table, `2` two-dimensional table at finite baryon density |
 | `integrator` | `1` second-order Runge-Kutta, `2` fourth-order Runge-Kutta |
 | `switching` | `0` off, `1` constant temperature (`tsw`), `2` constant energy density (`esw`) |
+| `surface_format` | `1` 75 columns (default), `0` only the 54 original columns. See [Freeze-out surface](#freeze-out-surface) |
 
 ### Charge diffusion
 
@@ -183,7 +185,7 @@ with relaxation time τ_X = C_X/T. All coefficients are dimensionless:
 - **Causality:** the diffusion signal speed v_d² is the largest eigenvalue of (κ/τ)·∂(μ/T)/∂n. PRAIA requires v_d² < 1 whatever the fluid velocity. If v_d² ≥ 1, or if the local problem is singular, it stops when this happens in particles above freeze-out and only warns for colder ones. With the linear closure and one charge, v_d² = κ̂/(C χ̂), where the hats are the values given in the options.
 - With `eos = 2`, ∂(μ_B/T)/∂n_B grows quickly at low temperature and large μ_B/T. A constant `kappa_bb` that is safe in the plasma can be acausal near freeze-out. The kinetic κ_BB with `kappa_b_coeff = tauvt_b` gives v_d² = 1/3 at small μ_B/T, but in the table `HRG_Holo_CP1000` it passes 1 at μ_B/T ≈ 3 (≈ 4–5 below 0.1 GeV/fm³).
 - With `vd2_max > 0`, τ_X of the diffusing charges is multiplied, in each particle, by max(1, v_d²/`vd2_max`). κ does not change. The larger τ_X is used everywhere, including in δ_VV and in the field terms.
-- The floor acts only on v_d² > 0. It does not help where the table gives ∂(μ_B/T)/∂n_B ≤ 0, which happens in the regions filled outside its physical domain (μ_B = 0 with n_B ≠ 0, or μ_B capped). Particles that reach these regions, or cold acausal ones, can spoil their neighbours and make the run diverge. Check `diffusion.dat` and the `[DIFFUSION WARNING]` messages.
+- Where ∂(μ_X/T)/∂n_X ≤ 0, κ_XY and κ_YX are set to zero for every Y, and the whole matrix is set to zero if κ·∂(μ/T)/∂n still has a negative eigenvalue. This happens in the regions of a table filled outside its physical domain (μ_B = 0 with n_B ≠ 0, or μ_B capped). `diffusion.dat` counts these particles. Particles that reach these regions, or cold acausal ones, can still spoil their neighbours.
 - Keep `time_step` below half of the smallest τ_X.
 - **Change of behavior:** `sigmab` used to be read and ignored, with default 1. It is now active, with default 0. Configurations that set it explicitly, such as `configs/ampt_em.cfg`, will use it when the electric diffusion is on.
 
@@ -207,7 +209,7 @@ With `save_evolution = 1`, PRAIA writes to `data_path`:
 
 - `<step>.dat`: fluid, charge and field values for each SPH particle
 - `evolution.dat`: global quantities as a function of time
-- `diffusion.dat`: only when κ is on, one line per step with the state of the diffusion. The header describes the columns: number of particles, fraction with the causal floor active, largest τ_X factor and largest v_d² before and after the floor, separately above and below freeze-out, and the largest |V_X|/|n_X| above freeze-out
+- `diffusion.dat`: only when κ is on, one line per step with the state of the diffusion. The header describes the columns: number of particles, fraction with the causal floor active, largest τ_X factor, largest v_d² before and after the floor, and number of particles with κ set to zero, separately above and below freeze-out, and the largest |V_X|/|n_X| above freeze-out
 
 The first columns of `<step>.dat`, counting from 0, are:
 
@@ -222,15 +224,51 @@ The first columns of `<step>.dat`, counting from 0, are:
 | 16 | Electric charge density |
 | 20–25 | Shear-stress components |
 
-The complete list is in `Simulation::exportData`, in `src/simulation.cpp`. The switching hypersurface is written to `surface_path`.
+The complete list is in `Simulation::exportData`, in `src/simulation.cpp`. The switching hypersurface is written to `surface_path`, inside `data_path`.
+
+### Freeze-out surface
+
+One line per SPH particle that crosses the surface, with every quantity interpolated to the crossing. Columns are counted from 1. Vector and tensor components are in Milne coordinates, 0 = τ, 1 = x, 2 = y, 3 = η, with signature (+,−,−,−). Upper indices are contravariant and lower indices covariant.
+
+| Column | Quantity | Unit |
+|---|---|---|
+| 1–4 | τ, x, y, η | fm, fm, fm, 1 |
+| 5–7 | u^x, u^y, u^η | 1, 1, fm⁻¹ |
+| 8–11 | dΣ_1, dΣ_2, dΣ_3, dΣ_0 (note the order) | fm³ |
+| 12, 13, 14 | e, P, T | GeV/fm³, GeV/fm³, GeV |
+| 15 | Entropy density | fm⁻³ |
+| 16 | Bulk pressure | GeV/fm³ |
+| 17–22 | π^11, π^21, π^22, π^31, π^32, π^33 | GeV/fm³ |
+| 23–28 | B: μ, n, V^0, V^1, V^2, V^3 | GeV, fm⁻³ |
+| 29–34 | Q: the same | |
+| 35–40 | S: the same, always zero | |
+| 41–46 | Axial charge: the same | |
+| 47–50 | E^0, E^1, E^2, E^3, with the spectator field | fm⁻² |
+| 51–54 | B^0, B^1, B^2, B^3, with the spectator field | fm⁻² |
+| 55–60 | Thermal vorticity ϖ_01, ϖ_02, ϖ_03, ϖ_12, ϖ_13, ϖ_23 | 1 |
+| 61–66 | Kinematic vorticity ω_01, ω_02, ω_03, ω_12, ω_13, ω_23 | fm⁻¹ |
+| 67–70 | Vorticity vector ω^0, ω^1, ω^2, ω^3 | fm⁻¹ |
+| 71–73 | κ_BB, κ_BQ, κ_QQ | fm⁻² |
+| 74, 75 | τ_V of B and of Q, with the causal floor | fm |
+
+- The units are those of components without an η index. Each lower index 3 adds a factor of fm and each upper index 3 a factor of fm⁻¹, because x³ = η is dimensionless and g_33 = −τ². For example, ϖ_13/τ is dimensionless.
+- ϖ_μν = −½(∂_μ β_ν − ∂_ν β_μ), with β_μ = u_μ/T.
+- ω_μν = ½(∇_μ u_ν − ∇_ν u_μ), with ∇_μ = ∂_μ − u_μ u^α∂_α (covariant derivatives), so ω_μν u^ν = 0. Note that ϖ has the opposite overall sign: without acceleration and temperature gradients, ϖ_μν = −ω_μν/T.
+- ω^μ = ½ ε^{μναβ} u_ν ω_αβ, with ε^{0123} = −1/τ.
+- μ_Q is written only with the linear closure (`charge_eos_mode = 1`), as n_Q/(χ_Q T²), and is zero otherwise. The same expression gives μ_B when it comes from the closure. The axial chemical potential is always written as zero.
+- κ and τ_V are zero for a charge without diffusion.
+- Gradients at the edge of the initial grid are not reliable, and neither are the vorticities there.
+
+`surface_format = 0` writes only columns 1–54, for programs that read the old format.
 
 ## Current limitations
 
-- Strangeness is not evolved with `system_dynamics_mode = 1`, so it has no diffusion.
-- The gradient (κ) term is not available for the axial charge, nor together with `axial_density_mode`.
-- `system_dynamics_mode = 2` and `3` are experimental implementations and do not support charge diffusion.
+- Strangeness is not evolved, and `system_dynamics_mode = 2` and `3`, which are experimental, do not support charge diffusion.
+- AMPT events at 11.5 GeV with a tabulated equation of state do not reach the end yet. The evolution becomes unstable at about 12 fm without diffusion, and at about 5 fm with the kinetic κ_BB and `vd2_max = 0.9`. The instability without diffusion is older than the diffusion implementation.
+- In unphysical regions of the table, where ∂(μ/T)/∂n ≤ 0, κ is set to zero.
+- The axial charge has no κ term, and κ cannot be used together with `axial_density_mode`.
 - The linear closure (`charge_eos_mode = 1`) does not add the corresponding correction to the pressure or to the other equation-of-state quantities.
-- The particlization output does not include diffusion (δf) corrections.
+- PRAIA does not compute the diffusion correction δf to the particle distributions. The freeze-out surface provides the data needed for it.
 - `configs/landau.cfg` and `configs/holo3d.cfg` use option names from an earlier version and need to be updated.
 
 ## Citation
