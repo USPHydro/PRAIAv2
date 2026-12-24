@@ -478,7 +478,7 @@ void ParticleSystem::loadBaryonChargeDynamics(int i){
 
             F_charge_diffusion[0][mu][i] = - charge_diffusion[0][mu][i]/tau_charge_diffusion[0][i]
                           - delta_charge_diffusion[0][i]/tau_charge_diffusion[0][i]*charge_diffusion[0][mu][i]*F_theta[i]
-                          + delta_charge_diffusion[1][i]/tau_charge_diffusion[1][i]*(E[mu][i]+Es[mu][i])
+                          + electric_conductivity[0][i]/tau_charge_diffusion[0][i]*(E[mu][i]+Es[mu][i])
             ;
         }
 
