@@ -557,7 +557,10 @@ void ParticleSystem::checkChargeDiffusion(double x0){
     #pragma omp parallel for reduction(+:n_hot,n_cold,n_superluminal,n_stiff) \
                              reduction(max:vd2_hot,vd2_cold,vd2_all) reduction(min:tau_min)
     for(int i = 0; i < sph_particle_number; i++){
-        const bool cold = globals->switching >= 1 && vecParticle[i]->sw != 0;
+        // sw só é atualizado depois desta checagem, por isso o estado atual também conta
+        const bool cold = (globals->switching >= 1 && vecParticle[i]->sw != 0) ||
+                          (globals->switching == 1 && t[i] <= globals->tsw) ||
+                          (globals->switching == 2 && e[i] <= globals->esw);
 
         // Com mais de uma carga, det R > 0 também ocorre quando dois autovalores são negativos;
         // a margem 1 - v^2 vd2 cobre esse caso.
