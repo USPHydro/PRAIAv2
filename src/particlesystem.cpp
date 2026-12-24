@@ -204,10 +204,13 @@ void ParticleSystem::allocateMemory(){
     for(int a = 0; a < 4; a++){
         chemical_potential[a] = new double[sph_particle_number];
         delchemical_potential_de[a] = new double[sph_particle_number];
+        chemical_potential_t[a] = new double[sph_particle_number];
+        delchemical_potential_t_de[a] = new double[sph_particle_number];
         delp_dcharge_density[a] = new double[sph_particle_number];
         delt_dcharge_density[a] = new double[sph_particle_number];
         for(int b = 0; b < 4; b++){
             delchemical_potential_dcharge_density[a][b] = new double[sph_particle_number];
+            delchemical_potential_t_dcharge_density[a][b] = new double[sph_particle_number];
         }
     }
 
@@ -398,10 +401,13 @@ void ParticleSystem::cleanCache(int i, int rk){
     for(int a = 0; a < 4; a++){
         chemical_potential[a][i] = 0.0;
         delchemical_potential_de[a][i] = 0.0;
+        chemical_potential_t[a][i] = 0.0;
+        delchemical_potential_t_de[a][i] = 0.0;
         delp_dcharge_density[a][i] = 0.0;
         delt_dcharge_density[a][i] = 0.0;
         for(int b = 0; b < 4; b++){
             delchemical_potential_dcharge_density[a][b][i] = 0.0;
+            delchemical_potential_t_dcharge_density[a][b][i] = 0.0;
         }
     }
 

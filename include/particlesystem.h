@@ -95,6 +95,11 @@ class ParticleSystem{
            *delchemical_potential_de[4],   // partial derivative of chemical potentials over energy density
            *delchemical_potential_dcharge_density[4][4]; // partial derivatives over charge densities
 
+    // alpha_X = mu_X/T and its thermodynamic derivatives (B, Q, S, 5)
+    double *chemical_potential_t[4],
+           *delchemical_potential_t_de[4],
+           *delchemical_potential_t_dcharge_density[4][4]; // [X][Z] = d alpha_X/d n_Z
+
     // transport coefficients
     double *zeta_bulk,             // Bulk
             *tau_bulk;             // Bulk Relaxation Time
@@ -233,6 +238,11 @@ class ParticleSystem{
     void inversion3x3(double (*M)[3], double (*Minv)[3]);
     void inversion4x4(double (*M)[4], double (*Minv)[4]);
     double delta_ij(int i, int j);
+
+    bool chargeDensityIsOn(int a) const;
+    bool chargeDiffusionIsOn(int a) const;
+    void loadChemicalPotentialOverT(int);
+    void loadChargeTransportCoefficients(int);
 };
 
 #endif // PARTSYS_

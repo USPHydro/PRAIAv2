@@ -3,6 +3,85 @@
 #include <iostream>
 #include <algorithm> 
 
+bool ParticleSystem::chargeDensityIsOn(int a) const {
+    return (a == 0 && globals->baryon_density_mode >= 1) ||
+           (a == 1 && globals->electric_density_mode >= 1) ||
+           (a == 2 && globals->strangeness_density_mode >= 1) ||
+           (a == 3 && globals->axial_density_mode >= 1);
+}
+
+bool ParticleSystem::chargeDiffusionIsOn(int a) const {
+    return (a == 0 && globals->baryon_diffusion_mode >= 1) ||
+           (a == 1 && globals->electric_diffusion_mode >= 1) ||
+           (a == 2 && globals->strangeness_diffusion_mode >= 1) ||
+           (a == 3 && globals->axial_diffusion_mode >= 1);
+}
+
+// alpha_X = mu_X/T e suas derivadas em relação a e e às densidades de carga.
+// Precisa de t, delt_* e do mu_B da EoS já carregados.
+void ParticleSystem::loadChemicalPotentialOverT(int i){
+    const double T = t[i] + 1e-16;
+
+    // mu_B da EoS (nulo para eos = 0 e 1)
+    chemical_potential_t[0][i] = chemical_potential[0][i]/T;
+    delchemical_potential_t_de[0][i] = delchemical_potential_de[0][i]/T
+                                     - chemical_potential[0][i]/T/T*delt_de[i];
+    for(int b = 0; b < 4; b++)
+        delchemical_potential_t_dcharge_density[0][b][i] = delchemical_potential_dcharge_density[0][b][i]/T
+                                     - chemical_potential[0][i]/T/T*delt_dcharge_density[b][i];
+
+    if(globals->charge_eos_mode != 1) return;
+
+    // Fechamento linear, alpha_X = n_X/(chi_X T^3), para as cargas sem mu na EoS.
+    // Com o setor axial ligado, mu_Q vem da equação cúbica e não do fechamento.
+    const double chi[2] = {globals->chi_b, globals->chi_q};
+    const bool closure[2] = {
+        chargeDensityIsOn(0) && globals->eos != 2,
+        chargeDensityIsOn(1) && globals->axial_density_mode < 1
+    };
+
+    for(int a = 0; a < 2; a++){
+        if(!closure[a]) continue;
+
+        const double dalpha_dn = 1./(chi[a]*T*T*T),
+                     alpha_a = charge_density[a][i]*dalpha_dn;
+
+        chemical_potential_t[a][i] = alpha_a;
+        chemical_potential[a][i] = alpha_a*t[i];
+        delchemical_potential_t_de[a][i] = - 3.*alpha_a/T*delt_de[i];
+        for(int b = 0; b < 4; b++)
+            delchemical_potential_t_dcharge_density[a][b][i] = delta_ij(a,b)*dalpha_dn
+                                     - 3.*alpha_a/T*delt_dcharge_density[b][i];
+    }
+}
+
+// Coeficientes da difusão de cargas. tau é o tempo de relaxação (não o tempo de Milne), delta é o
+// acoplamento com theta, e as condutividades multiplicam os campos elétrico e magnético.
+void ParticleSystem::loadChargeTransportCoefficients(int i){
+    const double T = t[i];
+    const double tauvT[4] = {globals->tauvT_b, globals->tauvT_q, globals->tauvT, globals->tauvT_5},
+                 sigmaE[2] = {globals->sigmaT_b, globals->sigmaT},
+                 sigmaB[2] = {globals->sigmaB_b, globals->sigmaB},
+                 kappa_hat[2][2] = {{globals->kappa_bb, globals->kappa_bq},
+                                    {globals->kappa_bq, globals->kappa_qq}};
+
+    for(int a = 0; a < 4; a++){
+        if(!chargeDiffusionIsOn(a)) continue;
+
+        tau_charge_diffusion[a][i] = tauvT[a]/(T + 1e-16);
+        delta_charge_diffusion[a][i] = tau_charge_diffusion[a][i];
+
+        // kappa e as condutividades só existem para B e Q; no setor axial ficam em zero.
+        if(a > 1) continue;
+
+        for(int b = 0; b < 2; b++) kappa[a][b][i] = kappa_hat[a][b]*T*T;
+
+        electric_conductivity[a][i] = (globals->conductivity_mode == 1) ? kappa[a][1][i]/(T + 1e-16)
+                                                                        : sigmaE[a]*T;
+        magnetic_conductivity[a][i] = sigmaB[a]*T;
+    }
+}
+
 void ParticleSystem::loadRungeKuttaState(int i, int rk, double x0){
     x[0][i] = x0;
 
@@ -203,6 +282,8 @@ void ParticleSystem::loadRungeKuttaState(int i, int rk, double x0){
     cs2[i] = cs2_aux;
     xi[i] = xi_aux;
 
+    loadChemicalPotentialOverT(i);
+
     for (int nu = 0; nu <= 3; ++nu) {
         for (int mu = 0; mu <= 3; ++mu) {
             TT[mu][nu][i] = 
@@ -242,19 +323,7 @@ void ParticleSystem::loadRungeKuttaState(int i, int rk, double x0){
         }
     }
 
-    // Difusão de cargas: tau é o tempo de relaxação, delta é o acoplamento com theta,
-    // e electric_conductivity é a condutividade que multiplica o campo elétrico.
-    for(int a = 0; a < 4; a++){
-        if((a == 0 && globals->baryon_diffusion_mode >= 1) ||
-           (a == 1 && globals->electric_diffusion_mode >= 1) ||
-           (a == 2 && globals->strangeness_diffusion_mode >= 1) ||
-           (a == 3 && globals->axial_diffusion_mode >= 1)){
-            tau_charge_diffusion[a][i] = globals->tauvT/(t[i] + 1e-16);
-            delta_charge_diffusion[a][i] = tau_charge_diffusion[a][i];
-            electric_conductivity[a][i] = globals->sigmaT*t[i];
-        }
-    }
-
+    loadChargeTransportCoefficients(i);
 }
 
 void ParticleSystem::computeSpectatorField(int i){
