@@ -66,8 +66,8 @@ PRAIA solves the equations of relativistic viscous hydrodynamics coupled to Maxw
 - Relativistic viscous hydrodynamics with shear and bulk viscosity
 - Electromagnetic fields evolved together with the fluid, with optional backreaction
 - External fields from spectator nucleons
-- Electric charge density with diffusion driven by the electric field
-- Baryon and axial densities, with diffusion modes under development
+- Baryon and electric charge densities with coupled relaxation-type diffusion, driven by gradients of μ/T (matrix κ_BB, κ_BQ, κ_QQ) and by the electric and magnetic fields
+- Axial charge density, with a diffusion mode under development
 - Ideal-gas and tabulated equations of state, including tables at finite baryon density
 - Event-by-event initial conditions from [AMPTGenesis](https://github.com/USPHydro/AMPTGenesis)
 - Switching hypersurface at constant temperature or constant energy density
@@ -149,12 +149,39 @@ Command-line options override the values in the configuration file. For the full
 | `hydrodynamic_mode` | `0` hydrodynamic tests, `1` AMPTGenesis initial conditions |
 | `shear_viscosity_mode`, `bulk_viscosity_mode` | `0` off, `1` on, `2` on with initial values set to zero |
 | `baryon_density_mode`, `electric_density_mode`, `strangeness_density_mode`, `axial_density_mode` | `0` off, `1` on, `2` on with initial values set to zero |
-| `electric_diffusion_mode` | `0` off, `1` on |
+| `electric_diffusion_mode`, `baryon_diffusion_mode` | `0` off, `1` on. See [Charge diffusion](#charge-diffusion) |
 | `electromagnetic_field_mode` | `0` off, `1` on, `2` on with external field |
 | `backreaction` | `0` off, `1` on |
 | `eos` | `0` ideal gas, `1` one-dimensional table, `2` two-dimensional table at finite baryon density |
 | `integrator` | `1` second-order Runge-Kutta, `2` fourth-order Runge-Kutta |
 | `switching` | `0` off, `1` constant temperature (`tsw`), `2` constant energy density (`esw`) |
+
+### Charge diffusion
+
+With `system_dynamics_mode = 0` or `1`, the diffusion currents of B and Q relax towards
+
+κ_XY ∇^μ(μ_Y/T) + σ^E_X E^μ + σ^B_X B^μ
+
+with relaxation time τ_X = C_X/T. All coefficients are dimensionless:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `kappa_bb`, `kappa_bq`, `kappa_qq` | 0 | κ_XY/T², symmetric and positive semidefinite |
+| `tauvt` | 1 | Default for the three options below |
+| `tauvt_b`, `tauvt_q`, `tauvt_5` | `tauvt` | C_X in τ_X = C_X/T, for B, Q and the axial charge |
+| `conductivity_mode` | 0 | `0` free σ^E, `1` σ^E_X = κ_XQ/T, as required by equilibrium |
+| `sigmat`, `sigmat_b` | 1, 0 | σ^E/T for Q and B, used with `conductivity_mode = 0` |
+| `sigmab`, `sigmab_b` | 0, 0 | σ^B/T for Q and B |
+| `charge_eos_mode` | 0 | `0` μ only from the equation of state, `1` linear closure for the charges without μ |
+| `chi_b`, `chi_q` | 1/3, 2/3 | χ_X/T² of the linear closure, μ_X/T = n_X/(χ_X T) |
+
+- Only `eos = 2` provides μ_B, and no equation of state provides μ_Q. `kappa_qq` and `kappa_bq` therefore need `charge_eos_mode = 1`, and so does `kappa_bb` with `eos = 0` or `1`.
+- With the linear closure and one charge, the diffusion signal speed is v_d² = κ̂/(C χ̂), where the hats are the values given in the options. It must be below 1. PRAIA stops with an error when the local problem becomes acausal in particles above freeze-out, and only warns for colder ones.
+- With `eos = 2`, v_d² = (κ_BB/τ_B) ∂(μ_B/T)/∂n_B grows quickly at low temperature, where the baryon susceptibility is small. A constant `kappa_bb` that is safe in the plasma can be acausal near freeze-out. Particles below freeze-out are still evolved, so an acausal cold region can also spoil its neighbours. Check the `[DIFFUSION WARNING]` messages.
+- Keep `time_step` below half of the smallest τ_X.
+- **Change of behavior:** `sigmab` used to be read and ignored, with default 1. It is now active, with default 0. Configurations that set it explicitly, such as `configs/ampt_em.cfg`, will use it when the electric diffusion is on.
+
+`configs/diffusion_test.cfg` is a commented example, and `tests/README.md` describes the tests.
 
 ### Example configurations
 
@@ -162,6 +189,7 @@ Command-line options override the values in the configuration file. For the full
 |---|---|
 | `configs/gubser.cfg` | Gubser flow with electric charge and electromagnetic fields |
 | `configs/bjorken.cfg` | Bjorken flow with electric charge and electromagnetic fields |
+| `configs/diffusion_test.cfg` | Diffusion of an electric charge mode in a fluid at rest |
 | `configs/ampt.cfg` | AMPTGenesis event with a tabulated equation of state |
 | `configs/ampt_em.cfg` | As above, with the charge, diffusion and field options listed |
 
@@ -191,9 +219,11 @@ The complete list is in `Simulation::exportData`, in `src/simulation.cpp`. The s
 
 ## Current limitations
 
-- The charge-diffusion equations do not yet include the gradient (κ) term.
-- The baryon, strangeness and axial diffusion modes are under development.
-- `system_dynamics_mode = 2` and `3` are experimental implementations.
+- Strangeness is not evolved with `system_dynamics_mode = 1`, so it has no diffusion.
+- The gradient (κ) term is not available for the axial charge, nor together with `axial_density_mode`.
+- `system_dynamics_mode = 2` and `3` are experimental implementations and do not support charge diffusion.
+- The linear closure (`charge_eos_mode = 1`) does not add the corresponding correction to the pressure or to the other equation-of-state quantities.
+- The particlization output does not include diffusion (δf) corrections.
 - `configs/landau.cfg` and `configs/holo3d.cfg` use option names from an earlier version and need to be updated.
 
 ## Citation
