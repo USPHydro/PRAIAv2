@@ -159,18 +159,6 @@ void ParticleSystem::loadRungeKuttaState(int i, int rk, double x0){
 
     if(globals->axial_density_mode >= 1){
         charge_density[3][i] = vecParticle[i]->charge_density[3] + globals->rk1[rk]*vecParticle[i]->dcharge_density[3][rk];
-        double a = pi*pi*t[i]*t[i],
-               b = 3.*pi*pi*charge_density[3][i]/Nc/Nf,
-               c = 3.*pi*pi*charge_density[1][i]/Nc/Nf,
-               p_u = a,
-               q_u = -(b + c),
-               uu = solveCubic(p_u, q_u),
-               p_v = a,
-               q_v = -(b - c),
-               vv = solveCubic(p_v, q_v);
-
-        chemical_potential[3][i] = (uu + vv) / 2.0;
-        chemical_potential[1][i] = (uu - vv) / 2.0;
     }
     
 
@@ -283,6 +271,22 @@ void ParticleSystem::loadRungeKuttaState(int i, int rk, double x0){
     xi[i] = xi_aux;
 
     loadChemicalPotentialOverT(i);
+
+    // mu_Q e mu_5 do setor axial. Precisa vir depois da EoS, que define t[i].
+    if(globals->axial_density_mode >= 1){
+        double a = pi*pi*t[i]*t[i],
+               b = 3.*pi*pi*charge_density[3][i]/Nc/Nf,
+               c = 3.*pi*pi*charge_density[1][i]/Nc/Nf,
+               p_u = a,
+               q_u = -(b + c),
+               uu = solveCubic(p_u, q_u),
+               p_v = a,
+               q_v = -(b - c),
+               vv = solveCubic(p_v, q_v);
+
+        chemical_potential[3][i] = (uu + vv) / 2.0;
+        chemical_potential[1][i] = (uu - vv) / 2.0;
+    }
 
     for (int nu = 0; nu <= 3; ++nu) {
         for (int mu = 0; mu <= 3; ++mu) {
