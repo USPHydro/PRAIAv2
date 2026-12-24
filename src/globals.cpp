@@ -726,15 +726,82 @@ Globals::Globals(int argc, char** argv){
     )", cxxopts::value<std::string>())
 
         ("sigmat", R"(
-    sigmaT (double)
+    sigma^E_Q/T, electric conductivity of the electric current (conductivity_mode = 0)
+    [DEFAULT = 1]
     )", cxxopts::value<double>())
 
         ("sigmab", R"(
-    sigmaB (double)
+    sigma^B_Q/T, magnetic conductivity of the electric current
+    [DEFAULT = 0]
     )", cxxopts::value<double>())
 
         ("tauvt", R"(
-    tauvT (double)
+    C in tau_V = C/T, default for tauvt_b, tauvt_q and tauvt_5
+    [DEFAULT = 1]
+    )", cxxopts::value<double>())
+
+        ("sigmat_b", R"(
+    sigma^E_B/T, electric conductivity of the baryon current (conductivity_mode = 0)
+    [DEFAULT = 0]
+    )", cxxopts::value<double>())
+
+        ("sigmab_b", R"(
+    sigma^B_B/T, magnetic conductivity of the baryon current
+    [DEFAULT = 0]
+    )", cxxopts::value<double>())
+
+        ("kappa_bb", R"(
+    kappa_BB/T^2, charge diffusion matrix (symmetric)
+    [DEFAULT = 0]
+    )", cxxopts::value<double>())
+
+        ("kappa_bq", R"(
+    kappa_BQ/T^2
+    [DEFAULT = 0]
+    )", cxxopts::value<double>())
+
+        ("kappa_qq", R"(
+    kappa_QQ/T^2
+    [DEFAULT = 0]
+    )", cxxopts::value<double>())
+
+        ("tauvt_b", R"(
+    C_B in tau_V = C_B/T for the baryon diffusion
+    [DEFAULT = tauvt]
+    )", cxxopts::value<double>())
+
+        ("tauvt_q", R"(
+    C_Q in tau_V = C_Q/T for the electric diffusion
+    [DEFAULT = tauvt]
+    )", cxxopts::value<double>())
+
+        ("tauvt_5", R"(
+    C_5 in tau_V = C_5/T for the axial diffusion
+    [DEFAULT = tauvt]
+    )", cxxopts::value<double>())
+
+        ("conductivity_mode", R"(
+    Electric conductivity of the diffusion currents
+    [DEFAULT = 0]
+    0 - Free, from sigmat and sigmat_b
+    1 - Equilibrium consistent, sigma^E_X = kappa_XQ/T
+    )", cxxopts::value<int>())
+
+        ("charge_eos_mode", R"(
+    Chemical potentials of the charges that the EoS does not provide
+    [DEFAULT = 0]
+    0 - Only from the EoS
+    1 - Linear closure, mu_X/T = n_X/(chi_X T^3)
+    )", cxxopts::value<int>())
+
+        ("chi_b", R"(
+    chi_B/T^2 of the linear closure
+    [DEFAULT = 1/3]
+    )", cxxopts::value<double>())
+
+        ("chi_q", R"(
+    chi_Q/T^2 of the linear closure
+    [DEFAULT = 2/3]
     )", cxxopts::value<double>())
 
         ("bulk_zeta_over_s_amplitude", R"(
@@ -972,12 +1039,32 @@ Globals::Globals(int argc, char** argv){
 
     // other doubles
     this->sigmaT = getDbl("sigmat", 1.);
-    this->sigmaB = getDbl("sigmab", 1.);
+    this->sigmaB = getDbl("sigmab", 0.);
     this->bulk_zeta_over_s_amplitude = getDbl("bulk_zeta_over_s_amplitude", 8.*pi/15.);
     this->eta_shear_over_s = getDbl("eta_shear_over_s", 0.08);
     this->K = getDbl("K", 1.);
     this->K_nb = getDbl("K_nb", 1.);
     this->tauvT  = getDbl("tauvt", 1.);
+
+    // charge diffusion
+    this->tauvT_b = getDbl("tauvt_b", this->tauvT);
+    this->tauvT_q = getDbl("tauvt_q", this->tauvT);
+    this->tauvT_5 = getDbl("tauvt_5", this->tauvT);
+    this->sigmaT_b = getDbl("sigmat_b", 0.);
+    this->sigmaB_b = getDbl("sigmab_b", 0.);
+    this->kappa_bb = getDbl("kappa_bb", 0.);
+    this->kappa_bq = getDbl("kappa_bq", 0.);
+    this->kappa_qq = getDbl("kappa_qq", 0.);
+    this->conductivity_mode = getInt("conductivity_mode", 0);
+    this->charge_eos_mode = getInt("charge_eos_mode", 0);
+    this->chi_b = getDbl("chi_b", 1./3.);
+    this->chi_q = getDbl("chi_q", 2./3.);
+
+    validateChargeDiffusion();
+
+    if(this->conductivity_mode == 1 && has_opt("sigmat"))
+        std::cout << "Warning: sigmat is ignored because conductivity_mode = 1 "
+                     "(sigma^E_X = kappa_XQ/T)." << std::endl;
 
     // ------------------------
     // setup integrator (Runge-Kutta) arrays (keeps original logic)
@@ -1059,6 +1146,18 @@ Globals::Globals(int argc, char** argv){
               <<" eta_shear_over_s = " << eta_shear_over_s << " \n"
               <<" K = " << K << " \n"
               <<" K_nb = " << K_nb << " \n"
+              <<" sigmat_b = " << sigmaT_b << " \n"
+              <<" sigmab_b = " << sigmaB_b << " \n"
+              <<" kappa_bb = " << kappa_bb << " \n"
+              <<" kappa_bq = " << kappa_bq << " \n"
+              <<" kappa_qq = " << kappa_qq << " \n"
+              <<" tauvt_b = " << tauvT_b << " \n"
+              <<" tauvt_q = " << tauvT_q << " \n"
+              <<" tauvt_5 = " << tauvT_5 << " \n"
+              <<" conductivity_mode = " << conductivity_mode << " \n"
+              <<" charge_eos_mode = " << charge_eos_mode << " \n"
+              <<" chi_b = " << chi_b << " \n"
+              <<" chi_q = " << chi_q << " \n"
               <<" tauvt = " << tauvT << std::endl;
     std::cout<<"#######################################################################################"<<std::endl;
 
@@ -1109,8 +1208,79 @@ Globals::Globals(int argc, char** argv){
               <<"eta_shear_over_s = " << eta_shear_over_s << " \n"
               <<"K = " << K << " \n"
               <<"K_nb = " << K_nb << " \n"
+              <<"sigmat_b = " << sigmaT_b << " \n"
+              <<"sigmab_b = " << sigmaB_b << " \n"
+              <<"kappa_bb = " << kappa_bb << " \n"
+              <<"kappa_bq = " << kappa_bq << " \n"
+              <<"kappa_qq = " << kappa_qq << " \n"
+              <<"tauvt_b = " << tauvT_b << " \n"
+              <<"tauvt_q = " << tauvT_q << " \n"
+              <<"tauvt_5 = " << tauvT_5 << " \n"
+              <<"conductivity_mode = " << conductivity_mode << " \n"
+              <<"charge_eos_mode = " << charge_eos_mode << " \n"
+              <<"chi_b = " << chi_b << " \n"
+              <<"chi_q = " << chi_q << " \n"
               <<"tauvt = " << tauvT << std::endl;
 
     outfile.close();
 
+}
+
+// Rejects charge-diffusion settings that are inconsistent, acausal by construction or unsupported.
+void Globals::validateChargeDiffusion() const {
+    auto fail = [](const std::string &message){
+        std::cerr << "Error in the charge diffusion parameters: " << message << std::endl;
+        exit(1);
+    };
+
+    const bool B_on = baryon_density_mode >= 1 && baryon_diffusion_mode >= 1,
+               Q_on = electric_density_mode >= 1 && electric_diffusion_mode >= 1,
+               any_kappa = kappa_bb != 0. || kappa_bq != 0. || kappa_qq != 0.;
+
+    if(conductivity_mode != 0 && conductivity_mode != 1)
+        fail("conductivity_mode must be 0 or 1.");
+    if(charge_eos_mode != 0 && charge_eos_mode != 1)
+        fail("charge_eos_mode must be 0 or 1.");
+
+    // The relative slack only absorbs the rounding of the product.
+    if(!(kappa_bb >= 0.) || !(kappa_qq >= 0.) ||
+       !(kappa_bq*kappa_bq <= kappa_bb*kappa_qq*(1. + 1e-12)))
+        fail("the kappa matrix must be positive semidefinite "
+             "(kappa_bb >= 0, kappa_qq >= 0, kappa_bq^2 <= kappa_bb*kappa_qq).");
+
+    if(kappa_bb != 0. && !B_on)
+        fail("kappa_bb needs baryon_density_mode and baryon_diffusion_mode turned on.");
+    if(kappa_qq != 0. && !Q_on)
+        fail("kappa_qq needs electric_density_mode and electric_diffusion_mode turned on.");
+    if(kappa_bq != 0. && !(B_on && Q_on))
+        fail("kappa_bq needs the density and diffusion modes of both B and Q turned on.");
+
+    if(baryon_diffusion_mode >= 1 && !(tauvT_b > 0.))
+        fail("tauvt_b must be positive when baryon_diffusion_mode is on.");
+    if(electric_diffusion_mode >= 1 && !(tauvT_q > 0.))
+        fail("tauvt_q must be positive when electric_diffusion_mode is on.");
+    if(axial_diffusion_mode >= 1 && !(tauvT_5 > 0.))
+        fail("tauvt_5 must be positive when axial_diffusion_mode is on.");
+
+    if(charge_eos_mode == 1){
+        if(baryon_density_mode >= 1 && eos != 2 && !(chi_b > 0.))
+            fail("chi_b must be positive when the linear closure is used for B.");
+        if(electric_density_mode >= 1 && !(chi_q > 0.))
+            fail("chi_q must be positive when the linear closure is used for Q.");
+    } else {
+        if(kappa_qq != 0. || kappa_bq != 0.)
+            fail("kappa_qq and kappa_bq need charge_eos_mode = 1, because no EoS provides mu_Q.");
+        if(kappa_bb != 0. && eos != 2)
+            fail("kappa_bb with eos = 0 or 1 needs charge_eos_mode = 1, because these EoS do not provide mu_B.");
+    }
+
+    if(any_kappa && axial_density_mode >= 1)
+        fail("kappa cannot be used with axial_density_mode, because mu_Q then comes from the "
+             "axial cubic equation and not from the linear closure.");
+
+    if((system_dynamics_mode == 2 || system_dynamics_mode == 3) &&
+       (baryon_diffusion_mode >= 1 || electric_diffusion_mode >= 1 ||
+        strangeness_diffusion_mode >= 1 || axial_diffusion_mode >= 1))
+        fail("charge diffusion is not supported by system_dynamics_mode = 2 or 3 "
+             "(the local matrix is singular). Use system_dynamics_mode = 1.");
 }

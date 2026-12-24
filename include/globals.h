@@ -73,7 +73,27 @@ class Globals{
     double sigmaT = 0.2,
            tauvT = 0.2; 
 
-    double sigmaB = 0.2;
+    double sigmaB = 0.;            // sigma^B_Q/T
+
+    // Charge diffusion (B, Q). Dimensionless coefficients.
+    int conductivity_mode = 0,     // 0: free sigma^E, 1: sigma^E_X = kappa_XQ/T
+        charge_eos_mode = 0;       // 0: mu only from the EoS, 1: linear closure
+
+    double kappa_bb = 0.,          // kappa_XY/T^2, symmetric matrix
+           kappa_bq = 0.,
+           kappa_qq = 0.;
+
+    double tauvT_b = 0.2,          // tau_V = tauvT_X/T
+           tauvT_q = 0.2,
+           tauvT_5 = 0.2;
+
+    double sigmaT_b = 0.,          // sigma^E_B/T
+           sigmaB_b = 0.;          // sigma^B_B/T
+
+    double chi_b = 1./3.,          // chi_X/T^2 used by the linear closure
+           chi_q = 2./3.;
+
+    void validateChargeDiffusion() const;
 
     double bulk_zeta_over_s_amplitude = 8.*pi/15.,
            eta_shear_over_s = 0.08;
