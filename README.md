@@ -167,8 +167,11 @@ with relaxation time τ_X = C_X/T. All coefficients are dimensionless:
 | Option | Default | Meaning |
 |---|---|---|
 | `kappa_bb`, `kappa_bq`, `kappa_qq` | 0 | κ_XY/T², symmetric and positive semidefinite |
+| `kappa_b_mode` | 0 | `0` κ_BB from `kappa_bb`, `1` kinetic κ_BB, see below |
+| `kappa_b_coeff` | `tauvt_b` | C_B of the kinetic κ_BB |
 | `tauvt` | 1 | Default for the three options below |
 | `tauvt_b`, `tauvt_q`, `tauvt_5` | `tauvt` | C_X in τ_X = C_X/T, for B, Q and the axial charge |
+| `vd2_max` | 0 | Causal floor of τ_X: `0` off, or the largest v_d² allowed, between 0 and 1 (exclusive) |
 | `conductivity_mode` | 0 | `0` free σ^E, `1` σ^E_X = κ_XQ/T, as required by equilibrium |
 | `sigmat`, `sigmat_b` | 1, 0 | σ^E/T for Q and B, used with `conductivity_mode = 0` |
 | `sigmab`, `sigmab_b` | 0, 0 | σ^B/T for Q and B |
@@ -176,8 +179,11 @@ with relaxation time τ_X = C_X/T. All coefficients are dimensionless:
 | `chi_b`, `chi_q` | 1/3, 2/3 | χ_X/T² of the linear closure, μ_X/T = n_X/(χ_X T) |
 
 - Only `eos = 2` provides μ_B, and no equation of state provides μ_Q. `kappa_qq` and `kappa_bq` therefore need `charge_eos_mode = 1`, and so does `kappa_bb` with `eos = 0` or `1`.
-- With the linear closure and one charge, the diffusion signal speed is v_d² = κ̂/(C χ̂), where the hats are the values given in the options. It must be below 1. PRAIA stops with an error when the local problem becomes acausal in particles above freeze-out, and only warns for colder ones.
-- With `eos = 2`, v_d² = (κ_BB/τ_B) ∂(μ_B/T)/∂n_B grows quickly at low temperature, where the baryon susceptibility is small. A constant `kappa_bb` that is safe in the plasma can be acausal near freeze-out. Particles below freeze-out are still evolved, so an acausal cold region can also spoil its neighbours. Check the `[DIFFUSION WARNING]` messages.
+- With `kappa_b_mode = 1`, κ_BB = (C_B/T) |n_B| max(0, coth(|μ_B|/T)/3 − |n_B|T/(e+P)). For |μ_B|/T < 0.01 the finite limit (C_B/T)/(3 ∂(μ_B/T)/∂n_B) is used. It needs μ_B, `kappa_bb = kappa_bq = kappa_qq = 0` and no axial charge. With `conductivity_mode = 1` it gives σ^E_B = 0.
+- **Causality:** the diffusion signal speed v_d² is the largest eigenvalue of (κ/τ)·∂(μ/T)/∂n. PRAIA requires v_d² < 1 whatever the fluid velocity. If v_d² ≥ 1, or if the local problem is singular, it stops when this happens in particles above freeze-out and only warns for colder ones. With the linear closure and one charge, v_d² = κ̂/(C χ̂), where the hats are the values given in the options.
+- With `eos = 2`, ∂(μ_B/T)/∂n_B grows quickly at low temperature and large μ_B/T. A constant `kappa_bb` that is safe in the plasma can be acausal near freeze-out. The kinetic κ_BB with `kappa_b_coeff = tauvt_b` gives v_d² = 1/3 at small μ_B/T, but in the table `HRG_Holo_CP1000` it passes 1 at μ_B/T ≈ 3 (≈ 4–5 below 0.1 GeV/fm³).
+- With `vd2_max > 0`, τ_X of the diffusing charges is multiplied, in each particle, by max(1, v_d²/`vd2_max`). κ does not change. The larger τ_X is used everywhere, including in δ_VV and in the field terms.
+- The floor acts only on v_d² > 0. It does not help where the table gives ∂(μ_B/T)/∂n_B ≤ 0, which happens in the regions filled outside its physical domain (μ_B = 0 with n_B ≠ 0, or μ_B capped). Particles that reach these regions, or cold acausal ones, can spoil their neighbours and make the run diverge. Check `diffusion.dat` and the `[DIFFUSION WARNING]` messages.
 - Keep `time_step` below half of the smallest τ_X.
 - **Change of behavior:** `sigmab` used to be read and ignored, with default 1. It is now active, with default 0. Configurations that set it explicitly, such as `configs/ampt_em.cfg`, will use it when the electric diffusion is on.
 
@@ -201,6 +207,7 @@ With `save_evolution = 1`, PRAIA writes to `data_path`:
 
 - `<step>.dat`: fluid, charge and field values for each SPH particle
 - `evolution.dat`: global quantities as a function of time
+- `diffusion.dat`: only when κ is on, one line per step with the state of the diffusion. The header describes the columns: number of particles, fraction with the causal floor active, largest τ_X factor and largest v_d² before and after the floor, separately above and below freeze-out, and the largest |V_X|/|n_X| above freeze-out
 
 The first columns of `<step>.dat`, counting from 0, are:
 
