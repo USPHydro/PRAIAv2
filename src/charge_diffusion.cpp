@@ -147,8 +147,8 @@ void solveChargeDiffusion(const ChargeDiffusionInput &in, ChargeDiffusionOutput 
         }
     }
 
-    out.vd2_max = has_kappa ? largestRealEigenvalue(N, KA) : 0.;
-    out.causal_margin = 1. - v2*out.vd2_max;
+    out.vd2 = has_kappa ? largestRealEigenvalue(N, KA) : 0.;
+    out.causal_margin = 1. - v2*out.vd2;
     out.det_R = solveLinearSystem(N, R, rhs, out.singular);
 
     for(int X = 0; X < N; X++){

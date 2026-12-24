@@ -7,6 +7,7 @@
 #include "particle.h"
 #include "grid2.h"
 #include "globals.h"
+#include <fstream>
 #include <vector>
 
 
@@ -119,10 +120,14 @@ class ParticleSystem{
     // causality diagnostics of the charge diffusion
     double *diffusion_det_R,           // determinant of the local matrix R
            *diffusion_vd2,             // largest eigenvalue of (kappa/tau_V).dalpha/dn
+           *diffusion_vd2_bare,        // the same, before the causal floor of tau_V
+           *diffusion_tau_factor,      // factor applied to tau_V by the causal floor
            *diffusion_causal_margin;   // 1 - v^2 vd2, must be positive
     bool warned_diffusion_stiff = false,
          warned_diffusion_superluminal = false,
-         warned_diffusion_cold = false;
+         warned_diffusion_cold = false,
+         warned_diffusion_undefined = false;
+    std::ofstream diffusion_file;      // <data_path>/diffusion.dat
     
     // gradients
     double *deltdx[4],             // gradient of temperature
@@ -214,7 +219,11 @@ class ParticleSystem{
     void loadBulkDynamics(int);
     void loadElectromagneticDynamics(int);
     void loadChargeDynamics(int);
-    void checkChargeDiffusion(double);
+    void checkChargeDiffusion(double, int);
+    void applyCausalFloor(int);
+    bool isFrozenOut(int) const;
+    bool kineticKappaIsUndefined(int) const;
+    void exportDiffusionDiagnostics(double);
     void loadAxialChargeDynamics(int);
     void computeDynamicsDerivatives(int);
     void computeDerivatives(int, double);

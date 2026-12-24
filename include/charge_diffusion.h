@@ -44,8 +44,8 @@ struct ChargeDiffusionOutput {
     double M_V[MAX_CHARGES][4][4], F_V[MAX_CHARGES][4];
 
     double det_R;                    // <= 0: difusão acausal
-    double vd2_max;                  // maior autovalor de K.dalpha/dn
-    double causal_margin;            // 1 - v^2 vd2_max; <= 0: difusão acausal
+    double vd2;                      // maior autovalor de K.dalpha/dn
+    double causal_margin;            // 1 - v^2 vd2; <= 0: difusão acausal
     bool singular;                   // R não pôde ser fatorada
 };
 

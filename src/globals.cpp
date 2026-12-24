@@ -777,6 +777,12 @@ Globals::Globals(int argc, char** argv){
     [DEFAULT = tauvt_b]
     )", cxxopts::value<double>())
 
+        ("vd2_max", R"(
+    Causal floor of tau_V: tau_V is multiplied by max(1, v_d^2/vd2_max), 0 < vd2_max < 1
+    [DEFAULT = 0]
+    0 - Off
+    )", cxxopts::value<double>())
+
         ("tauvt_b", R"(
     C_B in tau_V = C_B/T for the baryon diffusion
     [DEFAULT = tauvt]
@@ -1069,6 +1075,7 @@ Globals::Globals(int argc, char** argv){
     this->kappa_qq = getDbl("kappa_qq", 0.);
     this->kappa_b_mode = getInt("kappa_b_mode", 0);
     this->kappa_b_coeff = getDbl("kappa_b_coeff", this->tauvT_b);
+    this->vd2_max = getDbl("vd2_max", 0.);
     this->conductivity_mode = getInt("conductivity_mode", 0);
     this->charge_eos_mode = getInt("charge_eos_mode", 0);
     this->chi_b = getDbl("chi_b", 1./3.);
@@ -1167,6 +1174,7 @@ Globals::Globals(int argc, char** argv){
               <<" kappa_qq = " << kappa_qq << " \n"
               <<" kappa_b_mode = " << kappa_b_mode << " \n"
               <<" kappa_b_coeff = " << kappa_b_coeff << " \n"
+              <<" vd2_max = " << vd2_max << " \n"
               <<" tauvt_b = " << tauvT_b << " \n"
               <<" tauvt_q = " << tauvT_q << " \n"
               <<" tauvt_5 = " << tauvT_5 << " \n"
@@ -1231,6 +1239,7 @@ Globals::Globals(int argc, char** argv){
               <<"kappa_qq = " << kappa_qq << " \n"
               <<"kappa_b_mode = " << kappa_b_mode << " \n"
               <<"kappa_b_coeff = " << kappa_b_coeff << " \n"
+              <<"vd2_max = " << vd2_max << " \n"
               <<"tauvt_b = " << tauvT_b << " \n"
               <<"tauvt_q = " << tauvT_q << " \n"
               <<"tauvt_5 = " << tauvT_5 << " \n"
@@ -1272,6 +1281,9 @@ void Globals::validateChargeDiffusion() const {
         if(eos != 2 && charge_eos_mode != 1)
             fail("kappa_b_mode = 1 with eos = 0 or 1 needs charge_eos_mode = 1, because these EoS do not provide mu_B.");
     }
+
+    if(!(vd2_max >= 0. && vd2_max < 1.))
+        fail("vd2_max must be 0 (off) or between 0 and 1, exclusive.");
 
     // The relative slack only absorbs the rounding of the product.
     if(!(kappa_bb >= 0.) || !(kappa_qq >= 0.) ||
