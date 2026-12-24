@@ -822,6 +822,7 @@ void ParticleSystem::update(double x0, int rk){
                 vecParticle[i]->deltdx[nu] = deltdx[nu][i];
                 vecParticle[i]->deledx[nu] = deledx[nu][i];
             }
+            if(globals->switching >= 1 && globals->surface_format == 1) loadSurfaceFields(i);
         }
 
         if(globals->switching >= 1)
@@ -905,6 +906,14 @@ void ParticleSystem::evolve(double x0){
         vecParticle[i]->_d = vecParticle[i]->d;
         vecParticle[i]->_e = vecParticle[i]->e;
         vecParticle[i]->_nu = vecParticle[i]->nu;
+
+        for(int k = 0; k < 6; k++){
+            vecParticle[i]->_thermal_vorticity[k] = vecParticle[i]->thermal_vorticity[k];
+            vecParticle[i]->_kinematic_vorticity[k] = vecParticle[i]->kinematic_vorticity[k];
+        }
+        for(int mu = 0; mu <= 3; mu++) vecParticle[i]->_vorticity_vector[mu] = vecParticle[i]->vorticity_vector[mu];
+        for(int k = 0; k < 3; k++) vecParticle[i]->_kappa[k] = vecParticle[i]->kappa[k];
+        for(int a = 0; a < 2; a++) vecParticle[i]->_tau_charge_diffusion[a] = vecParticle[i]->tau_charge_diffusion[a];
 
         if(globals->bulk_viscosity_mode >= 1)
             vecParticle[i]->_bulk = vecParticle[i]->bulk;

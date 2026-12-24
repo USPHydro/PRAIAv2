@@ -777,6 +777,13 @@ Globals::Globals(int argc, char** argv){
     [DEFAULT = tauvt_b]
     )", cxxopts::value<double>())
 
+        ("surface_format", R"(
+    Columns of the switching hypersurface file
+    [DEFAULT = 1]
+    0 - The 54 original columns
+    1 - 75 columns, with vorticity, kappa and tau_V at the end
+    )", cxxopts::value<int>())
+
         ("vd2_max", R"(
     Causal floor of tau_V: tau_V is multiplied by max(1, v_d^2/vd2_max), 0 < vd2_max < 1
     [DEFAULT = 0]
@@ -1076,12 +1083,18 @@ Globals::Globals(int argc, char** argv){
     this->kappa_b_mode = getInt("kappa_b_mode", 0);
     this->kappa_b_coeff = getDbl("kappa_b_coeff", this->tauvT_b);
     this->vd2_max = getDbl("vd2_max", 0.);
+    this->surface_format = getInt("surface_format", 1);
     this->conductivity_mode = getInt("conductivity_mode", 0);
     this->charge_eos_mode = getInt("charge_eos_mode", 0);
     this->chi_b = getDbl("chi_b", 1./3.);
     this->chi_q = getDbl("chi_q", 2./3.);
 
     validateChargeDiffusion();
+
+    if(surface_format != 0 && surface_format != 1){
+        std::cerr << "Error: surface_format must be 0 (54 columns) or 1 (75 columns)." << std::endl;
+        exit(1);
+    }
 
     if(this->conductivity_mode == 1 && has_opt("sigmat"))
         std::cout << "Warning: sigmat is ignored because conductivity_mode = 1 "
@@ -1175,6 +1188,7 @@ Globals::Globals(int argc, char** argv){
               <<" kappa_b_mode = " << kappa_b_mode << " \n"
               <<" kappa_b_coeff = " << kappa_b_coeff << " \n"
               <<" vd2_max = " << vd2_max << " \n"
+              <<" surface_format = " << surface_format << " \n"
               <<" tauvt_b = " << tauvT_b << " \n"
               <<" tauvt_q = " << tauvT_q << " \n"
               <<" tauvt_5 = " << tauvT_5 << " \n"
@@ -1240,6 +1254,7 @@ Globals::Globals(int argc, char** argv){
               <<"kappa_b_mode = " << kappa_b_mode << " \n"
               <<"kappa_b_coeff = " << kappa_b_coeff << " \n"
               <<"vd2_max = " << vd2_max << " \n"
+              <<"surface_format = " << surface_format << " \n"
               <<"tauvt_b = " << tauvT_b << " \n"
               <<"tauvt_q = " << tauvT_q << " \n"
               <<"tauvt_5 = " << tauvT_5 << " \n"

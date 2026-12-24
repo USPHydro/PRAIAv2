@@ -219,6 +219,13 @@ void Switching::getPoint(Particle *part){
     }
 
 
+    if(globals->axial_density_mode >= 1)
+        sw_charge_density[3] = SWITCHING(charge_density[3]);
+
+    if(globals->axial_diffusion_mode >= 1){
+        for(int ii = 0; ii < 4; ii++) sw_charge_diffusion[3][ii] = SWITCHING(charge_diffusion[3][ii]);
+    }
+
     if(globals->electromagnetic_field_mode >= 1){  
         for(int ii = 0; ii < 4; ii++){
             sw_E[ii] = SWITCHING(E[ii]);
@@ -239,6 +246,16 @@ void Switching::getPoint(Particle *part){
                     &delt_de_aux, &delt_dnb_aux,
                     &delmu_b_de_aux, &delmu_b_dnb_aux,
                     &cs2_aux, nullptr);
+
+    // Fechamento linear, mu_X = n_X/(chi_X T^2), para as mesmas cargas de loadChemicalPotentialOverT
+    double mu_q_aux = 0.;
+    if(globals->charge_eos_mode == 1){
+        const double T = t_aux + 1e-16;
+        if(globals->baryon_density_mode >= 1 && globals->eos != 2)
+            mu_b_aux = sw_charge_density[0]/(globals->chi_b*T*T);
+        if(globals->electric_density_mode >= 1 && globals->axial_density_mode < 1)
+            mu_q_aux = sw_charge_density[1]/(globals->chi_q*T*T);
+    }
 
     x0.push_back(sw_x[0]);
     x1.push_back(sw_x[1]);
@@ -269,7 +286,7 @@ void Switching::getPoint(Particle *part){
     p.push_back(p_aux);
     e.push_back(sw_e);
     chemical_potential[0].push_back(mu_b_aux);
-    chemical_potential[1].push_back(0);
+    chemical_potential[1].push_back(mu_q_aux);
     chemical_potential[2].push_back(0);
     chemical_potential[3].push_back(0);
     cs2.push_back(cs2_aux);
@@ -292,7 +309,16 @@ void Switching::getPoint(Particle *part){
     B1.push_back(sw_B[1]+sw_Bs[1]);
     B2.push_back(sw_B[2]+sw_Bs[2]);
     B3.push_back(sw_B[3]+sw_Bs[3]);
-    
+
+    if(globals->surface_format == 1){
+        for(int k = 0; k < 6; k++){
+            thermal_vorticity[k].push_back(SWITCHING(thermal_vorticity[k]));
+            kinematic_vorticity[k].push_back(SWITCHING(kinematic_vorticity[k]));
+        }
+        for(int mu = 0; mu < 4; mu++) vorticity_vector[mu].push_back(SWITCHING(vorticity_vector[mu]));
+        for(int k = 0; k < 3; k++) kappa[k].push_back(SWITCHING(kappa[k]));
+        for(int a = 0; a < 2; a++) tau_charge_diffusion[a].push_back(SWITCHING(tau_charge_diffusion[a]));
+    }
 }	
 
 int Switching::SwitchingExport(){
@@ -344,7 +370,16 @@ int Switching::SwitchingExport(){
                 <<(B0[i])<<" " //51
                 <<(B1[i])<<" " //51
                 <<(B2[i])<<" " //53
-                <<(B3[i])<<std::endl; //54
+                <<(B3[i]); //54
+
+        if(globals->surface_format == 1){
+            for(int k = 0; k < 6; k++) outfile<<" "<<thermal_vorticity[k][i];      //55-60
+            for(int k = 0; k < 6; k++) outfile<<" "<<kinematic_vorticity[k][i];    //61-66
+            for(int mu = 0; mu < 4; mu++) outfile<<" "<<vorticity_vector[mu][i];   //67-70
+            for(int k = 0; k < 3; k++) outfile<<" "<<kappa[k][i];                  //71-73
+            for(int a = 0; a < 2; a++) outfile<<" "<<tau_charge_diffusion[a][i];   //74-75
+        }
+        outfile<<std::endl;
     }
     outfile.close();
 

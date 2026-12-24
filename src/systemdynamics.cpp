@@ -1158,3 +1158,47 @@ void ParticleSystem::loadVorticityVector(int i){
 
     for(int mu = 0; mu <= 3; mu++) vorticity_vector[mu][i] = w_vector[mu];
 }
+
+// Campos que só vão para a superfície de freeze-out. Precisa de Du e de deltdx[0] já calculados.
+void ParticleSystem::loadSurfaceFields(int i){
+    Particle *part = vecParticle[i];
+
+    // Os modos 2 e 3 não calculam a vorticidade: a mesma expressão do modo 1, com d_iuj e Du.
+    if(globals->system_dynamics_mode == 2 || globals->system_dynamics_mode == 3){
+        for(int ii = 1; ii <= 3; ii++)
+            for(int jj = 1; jj <= 3; jj++)
+                vorticity[ii][jj][i] = (d_iuj[ii][jj][i]*g[ii][ii] - d_iuj[jj][ii][i]*g[jj][jj]
+                                      - u[ii][i]*ddu[jj][i] + u[jj][i]*ddu[ii][i])/2.;
+        for(int ii = 1; ii <= 3; ii++){
+            vorticity[0][ii][i] = - (vorticity[1][ii][i]*u_[1][i] + vorticity[2][ii][i]*u_[2][i] + vorticity[3][ii][i]*u_[3][i])/u_[0][i];
+            vorticity[ii][0][i] = -vorticity[0][ii][i];
+        }
+        loadVorticityVector(i);
+    }
+
+    const double u_cov[4] = {u_[0][i], u_[1][i], u_[2][i], u_[3][i]},
+                 dT[4] = {deltdx[0][i], deltdx[1][i], deltdx[2][i], deltdx[3][i]};
+    double du_cov[4][4], varpi[4][4]; // du_cov[mu][nu] = d_mu u_nu
+
+    for(int nu = 0; nu <= 3; nu++){
+        double d0u = ddu[nu][i]; // d_0 u^nu = (Du^nu - u^i d_i u^nu)/u^0
+        for(int ii = 1; ii <= 3; ii++){
+            d0u -= u[ii][i]*d_iuj[ii][nu][i];
+            du_cov[ii][nu] = g_[nu][nu]*d_iuj[ii][nu][i];
+        }
+        du_cov[0][nu] = g_[nu][nu]*d0u/u[0][i];
+    }
+    thermalVorticity(t[i] + 1e-16, u_cov, dT, du_cov, varpi);
+
+    for(int k = 0; k < 6; k++){
+        const int mu = VORTICITY_PAIRS[k][0], nu = VORTICITY_PAIRS[k][1];
+        part->thermal_vorticity[k] = varpi[mu][nu];
+        part->kinematic_vorticity[k] = g_[mu][mu]*g_[nu][nu]*vorticity[mu][nu][i];
+    }
+    for(int mu = 0; mu <= 3; mu++) part->vorticity_vector[mu] = vorticity_vector[mu][i];
+
+    part->kappa[0] = kappa[0][0][i];
+    part->kappa[1] = kappa[0][1][i];
+    part->kappa[2] = kappa[1][1][i];
+    for(int a = 0; a < 2; a++) part->tau_charge_diffusion[a] = tau_charge_diffusion[a][i];
+}

@@ -14,3 +14,11 @@ void vorticityVector(double x0, const double (&u_cov)[4], const double (&w_cov)[
         w_vector[odd[ii][0]]  += 0.5*u_cov[odd[ii][1]]*w_cov[odd[ii][2]][odd[ii][3]]/x0;
     }
 }
+
+void thermalVorticity(double T, const double (&u_cov)[4], const double (&dT)[4], const double (&du_cov)[4][4],
+                      double (&varpi)[4][4]){
+    for(int mu = 0; mu < 4; mu++)
+        for(int nu = 0; nu < 4; nu++)
+            varpi[mu][nu] = - (du_cov[mu][nu] - du_cov[nu][mu])/(2.*T)
+                            + (u_cov[nu]*dT[mu] - u_cov[mu]*dT[nu])/(2.*T*T);
+}

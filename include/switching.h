@@ -31,6 +31,11 @@ class Switching{
     std::vector<double> charge_density[4],
                         charge_diffusion[4][4],
                         chemical_potential[4];
+    std::vector<double> thermal_vorticity[6],
+                        kinematic_vorticity[6],
+                        vorticity_vector[4],
+                        kappa[3],
+                        tau_charge_diffusion[2];
     Globals* globals;
     Switching(Globals*, EOS*, std::vector<Particle*>);
     void SwitchingCheck();

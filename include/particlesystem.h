@@ -228,6 +228,7 @@ class ParticleSystem{
     void loadAxialChargeDynamics(int);
     void computeDynamicsDerivatives(int);
     void loadVorticityVector(int);
+    void loadSurfaceFields(int);
     void computeDerivatives(int, double);
 
     void computeFields(int, double);

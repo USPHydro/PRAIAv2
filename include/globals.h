@@ -86,6 +86,8 @@ class Globals{
     int kappa_b_mode = 0;          // 0: kappa_BB = kappa_bb T^2, 1: kinetic
     double kappa_b_coeff = 0.2;    // C_B of the kinetic kappa_BB
 
+    int surface_format = 1;        // 0: 54 columns, 1: 75 columns (vorticity, kappa and tau_V)
+
     double vd2_max = 0.;           // causal floor of tau_V, 0 turns it off
 
     double tauvT_b = 0.2,          // tau_V = tauvT_X/T
