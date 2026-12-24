@@ -54,6 +54,13 @@ if(PRAIA_BUILD_TESTS)
     )
     target_include_directories(eos_vd2_table PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
     add_test(NAME charge_diffusion_algebra COMMAND test_charge_diffusion)
+    add_executable(test_vorticity
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_vorticity.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/vorticity.cpp"
+    )
+    target_include_directories(test_vorticity PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    target_compile_options(test_vorticity PRIVATE -Wall -Wextra)
+    add_test(NAME vorticity_algebra COMMAND test_vorticity)
 endif()
 
 install(TARGETS PRAIA

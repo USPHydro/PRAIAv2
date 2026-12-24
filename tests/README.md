@@ -1,6 +1,6 @@
 # Tests
 
-Local algebra of the coupled charge/diffusion elimination (no input files):
+Local algebra of the coupled charge/diffusion elimination and of the vorticity (no input files):
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPRAIA_BUILD_TESTS=ON
