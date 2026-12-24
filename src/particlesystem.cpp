@@ -194,6 +194,10 @@ void ParticleSystem::allocateMemory(){
     }
     }
 
+    diffusion_det_R = new double[sph_particle_number];
+    diffusion_vd2 = new double[sph_particle_number];
+    diffusion_causal_margin = new double[sph_particle_number];
+
     p   = new double[sph_particle_number];
     cs2 = new double[sph_particle_number];
     xi  = new double[sph_particle_number];
@@ -390,6 +394,10 @@ void ParticleSystem::cleanCache(int i, int rk){
         kappa[a][b][i] = 0.0;
     }
     }
+
+    diffusion_det_R[i] = 1.0;
+    diffusion_vd2[i] = 0.0;
+    diffusion_causal_margin[i] = 1.0;
 
     p[i] = 0.0;
     cs2[i] = 0.0;
@@ -721,6 +729,8 @@ void ParticleSystem::update(double x0, int rk){
         if(globals->electromagnetic_field_mode >= 1) 
             loadElectromagneticDynamics(i);
     }
+
+    checkChargeDiffusion(x0);
 
     if(rk == 0){
         // KNUDSEN AND REYNOLDS NUMBERS

@@ -1,5 +1,6 @@
 #include "particlesystem.h"
 #include "kernel.h"
+#include "charge_diffusion.h"
 #include <iostream>
 #include <algorithm> 
 
@@ -474,97 +475,129 @@ void ParticleSystem::loadPressureDynamics(int i){
     }
 }
 
-void ParticleSystem::loadBaryonChargeDynamics(int i){
-    double x0 = x[0][i];
-    if(globals->baryon_diffusion_mode >= 1){
+// Densidade e difusão das cargas {B, Q}, acopladas pelo termo kappa_XY d^mu(mu_Y/T).
+// Precisa de M_theta, F_theta, M_e e F_e já calculados.
+void ParticleSystem::loadChargeDynamics(int i){
+    const double x0 = x[0][i]; // tempo de Milne, não confundir com tau_charge_diffusion
+    const int charges[] = {0, 1};
 
+    ChargeDiffusionInput in;
+    int index[MAX_CHARGES];
 
-        for (int mu = 1; mu <= 3; mu++){
-            for (int alpha = 0; alpha <= 3; alpha++){
-                M_charge_diffusion[0][mu][alpha][i] = -(u[mu][i]*charge_diffusion_cov[0][alpha][i] + delta_charge_diffusion[0][i]/tau_charge_diffusion[0][i]*charge_diffusion[0][mu][i]*M_theta[alpha][i]);
-            }
+    for(int a : charges)
+        if(chargeDensityIsOn(a) || chargeDiffusionIsOn(a)) index[in.n_charges++] = a;
+    if(in.n_charges == 0) return;
 
-            F_charge_diffusion[0][mu][i] = - charge_diffusion[0][mu][i]/tau_charge_diffusion[0][i]
-                          - delta_charge_diffusion[0][i]/tau_charge_diffusion[0][i]*charge_diffusion[0][mu][i]*F_theta[i]
-                          + electric_conductivity[0][i]/tau_charge_diffusion[0][i]*(E[mu][i]+Es[mu][i])
-            ;
+    for(int mu = 0; mu <= 3; mu++){
+        in.u[mu] = u[mu][i];
+        in.u_cov[mu] = u_[mu][i];
+        in.g_inv[mu] = g[mu][mu];
+        in.M_theta[mu] = M_theta[mu][i];
+        in.M_e[mu] = M_e[mu][i];
+    }
+    in.F_theta = F_theta[i];
+    in.F_e = F_e[i];
+
+    for(int X = 0; X < in.n_charges; X++){
+        const int a = index[X];
+        in.density_on[X] = chargeDensityIsOn(a);
+        in.diffusion_on[X] = chargeDiffusionIsOn(a);
+        in.n[X] = charge_density[a][i];
+        in.tau[X] = tau_charge_diffusion[a][i];
+        in.delta[X] = delta_charge_diffusion[a][i];
+
+        in.DJ0[X] = u[0][i]*(dd[i]/d[i] - 1./x0)*charge_current[a][0][i]
+                  + u[0][i]*(d[i]/x0)*_N_charge[a][i]
+                  + u[3][i]*(x0)*charge_current[a][3][i];
+
+        // Efeito magnético quiral, só na corrente elétrica
+        const double cme = (a == 1) ? chemical_potential[3][i]/2./pi/pi : 0.;
+        for(int mu = 0; mu <= 3; mu++){
+            in.V[X][mu] = charge_diffusion[a][mu][i];
+            in.V_cov[X][mu] = charge_diffusion_cov[a][mu][i];
+            in.field[X][mu] = electric_conductivity[a][i]*(E[mu][i] + Es[mu][i])
+                            + (magnetic_conductivity[a][i] + cme)*(B[mu][i] + Bs[mu][i]);
+            in.grad_alpha[X][mu] = delchemical_potential_t_dx[a][mu][i]; // só i = 1,2,3 são usados
         }
 
-        for (int alpha = 0; alpha <= 3; alpha++){
-            M_charge_diffusion[0][0][alpha][i] = - charge_diffusion_cov[0][alpha][i]/u_[0][i]; 
-            for(int ii = 1; ii <= 3; ii++){
-                M_charge_diffusion[0][0][alpha][i] += - u_[ii][i]*M_charge_diffusion[0][ii][alpha][i]/u_[0][i];
-            }
-        }
-
-        for(int ii = 1; ii <= 3; ii++){
-            F_charge_diffusion[0][0][i] += - u_[ii][i]*F_charge_diffusion[0][ii][i]/u_[0][i];
-
+        in.dalpha_de[X] = delchemical_potential_t_de[a][i];
+        for(int Y = 0; Y < in.n_charges; Y++){
+            in.kappa[X][Y] = kappa[a][index[Y]][i];
+            in.dalpha_dn[X][Y] = delchemical_potential_t_dcharge_density[a][index[Y]][i];
         }
     }
 
-    if(globals->baryon_density_mode >= 1){
-        for (int mu = 0; mu <= 3; mu++){
-            M_charge_density[0][mu][i] = - (charge_density[0][i]*delta_ij(0,mu) + M_charge_diffusion[0][0][mu][i])/u[0][i];
-        }
+    ChargeDiffusionOutput out;
+    solveChargeDiffusion(in, out);
 
-        F_charge_density[0][i] = ( u[0][i]*(dd[i]/d[i] - 1./x0)*charge_current[0][0][i] + 
-                    u[0][i]*(d[i]/x0)*_N_charge[0][i] +
-                    u[3][i]*(x0)*charge_current[0][3][i] 
-                )/u[0][i] 
-                    - F_charge_diffusion[0][0][i]/u[0][i]
-              ;
+    diffusion_det_R[i] = out.det_R;
+    diffusion_vd2[i] = out.vd2_max;
+    diffusion_causal_margin[i] = out.singular ? 0. : out.causal_margin;
+
+    for(int X = 0; X < in.n_charges; X++){
+        const int a = index[X];
+        F_charge_density[a][i] = out.F_n[X];
+        for(int mu = 0; mu <= 3; mu++){
+            M_charge_density[a][mu][i] = out.M_n[X][mu];
+            F_charge_diffusion[a][mu][i] = out.F_V[X][mu];
+            for(int alpha = 0; alpha <= 3; alpha++)
+                M_charge_diffusion[a][mu][alpha][i] = out.M_V[X][mu][alpha];
+        }
     }
 }
 
-void ParticleSystem::loadElectricChargeDynamics(int i){
-    double x0 = x[0][i];
+// Avisa sobre difusão acausal ou passo de tempo grande demais, e aborta se houver partículas
+// acima do freeze-out em que a matriz R deixa de ser positiva. Não há piso numérico.
+void ParticleSystem::checkChargeDiffusion(double x0){
+    if(!chargeDiffusionIsOn(0) && !chargeDiffusionIsOn(1) && !chargeDiffusionIsOn(3)) return;
 
-    if(globals->electric_diffusion_mode >= 1){
+    int n_hot = 0, n_cold = 0, n_superluminal = 0, n_stiff = 0;
+    double vd2_hot = 0., vd2_cold = 0., vd2_all = 0., tau_min = 1e300;
 
-        for (int mu = 1; mu <= 3; mu++){
-            for (int alpha = 0; alpha <= 3; alpha++){
-                M_charge_diffusion[1][mu][alpha][i] = -(u[mu][i]*charge_diffusion_cov[1][alpha][i] + delta_charge_diffusion[1][i]/tau_charge_diffusion[1][i]*charge_diffusion[1][mu][i]*M_theta[alpha][i]);
+    #pragma omp parallel for reduction(+:n_hot,n_cold,n_superluminal,n_stiff) \
+                             reduction(max:vd2_hot,vd2_cold,vd2_all) reduction(min:tau_min)
+    for(int i = 0; i < sph_particle_number; i++){
+        const bool cold = globals->switching >= 1 && vecParticle[i]->sw != 0;
+
+        // Com mais de uma carga, det R > 0 também ocorre quando dois autovalores são negativos;
+        // a margem 1 - v^2 vd2 cobre esse caso.
+        if(chargeDiffusionIsOn(0) || chargeDiffusionIsOn(1)){
+            if(!(diffusion_det_R[i] > 0.) || !(diffusion_causal_margin[i] > 0.)){
+                if(cold){ n_cold++; vd2_cold = std::max(vd2_cold, diffusion_vd2[i]); }
+                else    { n_hot++;  vd2_hot  = std::max(vd2_hot,  diffusion_vd2[i]); }
             }
-
-            //double sigmab = globals->sigmaB*t[i];
-            //double ecdotb = (E[0][i]+Es[0][i])*(B[0][i]+Bs[0][i]) - (E[1][i]+Es[1][i])*(B[1][i]+Bs[1][i]) - (E[2][i]+Es[2][i])*(B[2][i]+Bs[2][i]) - x[0][i]*x[0][i]*(E[3][i]+Es[3][i])*(B[3][i]+Bs[3][i]);
-            //if(ecdotb != 0) ecdotb /= fabs(ecdotb);
-
-            F_charge_diffusion[1][mu][i] =  - charge_diffusion[1][mu][i]/tau_charge_diffusion[1][i]
-                           - delta_charge_diffusion[1][i]/tau_charge_diffusion[1][i]*charge_diffusion[1][mu][i]*F_theta[i]
-                           + electric_conductivity[1][i]/tau_charge_diffusion[1][i]*(E[mu][i]+Es[mu][i])
-                           //+ sigmab/tau_charge_diffusion[1][i]*(B[mu][i]+Bs[mu][i])*ecdotb
-                           + chemical_potential[3][i]*(B[mu][i] + Bs[mu][i])/2./pi/pi/tau_charge_diffusion[1][i]
-                           //+ Nc*vecParticipant.size()/(2.*pi*pi)*chemical_potential[3][i]*(1. - chemical_potential[3][i]*charge_density[3][i]/(e[i]+p[i]))*(B[mu][i] + Bs[mu][i])/tau_charge_diffusion[1][i]
-            ;
+            if(!cold && diffusion_vd2[i] >= 1.) n_superluminal++;
+            if(!cold) vd2_all = std::max(vd2_all, diffusion_vd2[i]);
         }
 
-        for (int alpha = 0; alpha <= 3; alpha++){
-            M_charge_diffusion[1][0][alpha][i] = - charge_diffusion_cov[1][alpha][i]/u_[0][i]; 
-            for(int ii = 1; ii <= 3; ii++){
-                M_charge_diffusion[1][0][alpha][i] += - u_[ii][i]*M_charge_diffusion[1][ii][alpha][i]/u_[0][i];
-            }
+        for(int a : {0, 1, 3}){
+            if(cold || !chargeDiffusionIsOn(a)) continue;
+            tau_min = std::min(tau_min, tau_charge_diffusion[a][i]);
+            if(tau_charge_diffusion[a][i] < 2.*globals->time_step){ n_stiff++; break; }
         }
-
-        for(int ii = 1; ii <= 3; ii++){
-            F_charge_diffusion[1][0][i] += - u_[ii][i]*F_charge_diffusion[1][ii][i]/u_[0][i];
-
-        }
-
     }
 
-    if(globals->electric_density_mode >= 1){
-        for (int mu = 0; mu <= 3; mu++){
-            M_charge_density[1][mu][i] = - (charge_density[1][i]*delta_ij(0,mu) + M_charge_diffusion[1][0][mu][i])/u[0][i];
-        }
-
-        F_charge_density[1][i] = ( u[0][i]*(dd[i]/d[i] - 1./x0)*charge_current[1][0][i] + 
-                    u[0][i]*(d[i]/x0)*_N_charge[1][i] +
-                    u[3][i]*(x0)*charge_current[1][3][i] 
-                )/u[0][i] 
-                    - F_charge_diffusion[1][0][i]/u[0][i]
-                ;
+    if(n_stiff > 0 && !warned_diffusion_stiff){
+        warned_diffusion_stiff = true;
+        std::cout << "[DIFFUSION WARNING] relaxation time below 2*time_step in " << n_stiff
+                  << " particles at x0 = " << x0 << " fm (minimum = " << tau_min
+                  << " fm). Reduce time_step. Reported once." << std::endl;
+    }
+    if(n_superluminal > 0 && !warned_diffusion_superluminal){
+        warned_diffusion_superluminal = true;
+        std::cout << "[DIFFUSION WARNING] v_d^2 >= 1 in " << n_superluminal << " particles at x0 = " << x0
+                  << " fm (maximum = " << vd2_all << "): acausal diffusion. Reported once." << std::endl;
+    }
+    if(n_cold > 0 && !warned_diffusion_cold){
+        warned_diffusion_cold = true;
+        std::cout << "[DIFFUSION WARNING] det R <= 0 in " << n_cold << " frozen-out particles at x0 = " << x0
+                  << " fm (maximum v_d^2 = " << vd2_cold << "). Reported once." << std::endl;
+    }
+    if(n_hot > 0){
+        std::cout << "[DIFFUSION ERROR] acausal diffusion, det R <= 0 in " << n_hot
+                  << " particles above freeze-out at x0 = " << x0 << " fm (maximum v_d^2 = " << vd2_hot
+                  << "). Reduce kappa or increase tauvt." << std::endl;
+        exit(1);
     }
 }
 
@@ -798,9 +831,7 @@ void ParticleSystem::computeDynamicsDerivatives(int i){
     // A difusão usa M_e e F_e, e a pressão usa M e F das densidades de carga.
     loadEnergyDensityDynamics(i);
 
-    loadBaryonChargeDynamics(i);
-
-    loadElectricChargeDynamics(i);
+    loadChargeDynamics(i);
 
     loadAxialChargeDynamics(i);
 

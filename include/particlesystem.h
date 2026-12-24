@@ -115,6 +115,14 @@ class ParticleSystem{
     double *electric_conductivity[4],   // Electric conductivities for charges (B, Q, S, 5)
            *magnetic_conductivity[4],   // Magnetic conductivities for charges (B, Q, S, 5)
            *vortical_conductivity[4];   // Vortical conductivities for charges (B, Q, S, 5)
+
+    // causality diagnostics of the charge diffusion
+    double *diffusion_det_R,           // determinant of the local matrix R
+           *diffusion_vd2,             // largest eigenvalue of (kappa/tau_V).dalpha/dn
+           *diffusion_causal_margin;   // 1 - v^2 vd2, must be positive
+    bool warned_diffusion_stiff = false,
+         warned_diffusion_superluminal = false,
+         warned_diffusion_cold = false;
     
     // gradients
     double *deltdx[4],             // gradient of temperature
@@ -205,8 +213,8 @@ class ParticleSystem{
     void loadPressureDynamics(int);
     void loadBulkDynamics(int);
     void loadElectromagneticDynamics(int);
-    void loadElectricChargeDynamics(int);
-    void loadBaryonChargeDynamics(int);
+    void loadChargeDynamics(int);
+    void checkChargeDiffusion(double);
     void loadAxialChargeDynamics(int);
     void computeDynamicsDerivatives(int);
     void computeDerivatives(int, double);
