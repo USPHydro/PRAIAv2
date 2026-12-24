@@ -194,11 +194,10 @@ void ParticleSystem::allocateMemory(){
     }
     }
 
-    diffusion_det_R = new double[sph_particle_number];
+    diffusion_singular = new bool[sph_particle_number];
     diffusion_vd2 = new double[sph_particle_number];
     diffusion_vd2_bare = new double[sph_particle_number];
     diffusion_tau_factor = new double[sph_particle_number];
-    diffusion_causal_margin = new double[sph_particle_number];
 
     p   = new double[sph_particle_number];
     cs2 = new double[sph_particle_number];
@@ -397,11 +396,10 @@ void ParticleSystem::cleanCache(int i, int rk){
     }
     }
 
-    diffusion_det_R[i] = 1.0;
+    diffusion_singular[i] = false;
     diffusion_vd2[i] = 0.0;
     diffusion_vd2_bare[i] = 0.0;
     diffusion_tau_factor[i] = 1.0;
-    diffusion_causal_margin[i] = 1.0;
 
     p[i] = 0.0;
     cs2[i] = 0.0;

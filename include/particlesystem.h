@@ -118,13 +118,11 @@ class ParticleSystem{
            *vortical_conductivity[4];   // Vortical conductivities for charges (B, Q, S, 5)
 
     // causality diagnostics of the charge diffusion
-    double *diffusion_det_R,           // determinant of the local matrix R
-           *diffusion_vd2,             // largest eigenvalue of (kappa/tau_V).dalpha/dn
+    double *diffusion_vd2,             // largest eigenvalue of (kappa/tau_V).dalpha/dn
            *diffusion_vd2_bare,        // the same, before the causal floor of tau_V
-           *diffusion_tau_factor,      // factor applied to tau_V by the causal floor
-           *diffusion_causal_margin;   // 1 - v^2 vd2, must be positive
+           *diffusion_tau_factor;      // factor applied to tau_V by the causal floor
+    bool *diffusion_singular;          // R could not be factorized
     bool warned_diffusion_stiff = false,
-         warned_diffusion_superluminal = false,
          warned_diffusion_cold = false,
          warned_diffusion_undefined = false;
     std::ofstream diffusion_file;      // <data_path>/diffusion.dat

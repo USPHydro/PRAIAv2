@@ -562,9 +562,8 @@ void ParticleSystem::loadChargeDynamics(int i){
     ChargeDiffusionOutput out;
     solveChargeDiffusion(in, out);
 
-    diffusion_det_R[i] = out.det_R;
     diffusion_vd2[i] = out.vd2;
-    diffusion_causal_margin[i] = out.singular ? 0. : out.causal_margin;
+    diffusion_singular[i] = out.singular;
 
     for(int X = 0; X < in.n_charges; X++){
         const int a = index[X];
@@ -630,33 +629,26 @@ bool ParticleSystem::kineticKappaIsUndefined(int i) const {
            !(delchemical_potential_t_dcharge_density[0][0][i] > 0.);
 }
 
-// Avisa sobre difusão acausal ou passo de tempo grande demais, e aborta se houver partículas
-// acima do freeze-out em que a matriz R deixa de ser positiva. Não há piso numérico.
+// Avisa sobre difusão acausal ou passo de tempo grande demais. O critério é v_d^2 >= 1 no referencial do
+// fluido, qualquer que seja a velocidade, ou matriz R singular. Aborta se isso ocorrer acima do freeze-out.
 void ParticleSystem::checkChargeDiffusion(double x0, int rk){
     if(!chargeDiffusionIsOn(0) && !chargeDiffusionIsOn(1) && !chargeDiffusionIsOn(3)) return;
 
     if(rk == 0 && (globals->kappa_bb != 0. || globals->kappa_qq != 0. || globals->kappa_b_mode == 1))
         exportDiffusionDiagnostics(x0);
 
-    int n_hot = 0, n_cold = 0, n_superluminal = 0, n_stiff = 0, n_undefined = 0;
-    double vd2_hot = 0., vd2_cold = 0., vd2_all = 0., tau_min = 1e300;
+    int n_hot = 0, n_cold = 0, n_stiff = 0, n_undefined = 0;
+    double vd2_hot = 0., vd2_cold = 0., tau_min = 1e300;
 
-    #pragma omp parallel for reduction(+:n_hot,n_cold,n_superluminal,n_stiff,n_undefined) \
-                             reduction(max:vd2_hot,vd2_cold,vd2_all) reduction(min:tau_min)
+    #pragma omp parallel for reduction(+:n_hot,n_cold,n_stiff,n_undefined) \
+                             reduction(max:vd2_hot,vd2_cold) reduction(min:tau_min)
     for(int i = 0; i < sph_particle_number; i++){
         const bool cold = isFrozenOut(i);
 
-        // Com mais de uma carga, det R > 0 também ocorre quando dois autovalores são negativos;
-        // a margem 1 - v^2 vd2 cobre esse caso.
-        if(chargeDiffusionIsOn(0) || chargeDiffusionIsOn(1)){
-            if(!(diffusion_det_R[i] > 0.) || !(diffusion_causal_margin[i] > 0.)){
-                if(cold){ n_cold++; vd2_cold = std::max(vd2_cold, diffusion_vd2[i]); }
-                else    { n_hot++;  vd2_hot  = std::max(vd2_hot,  diffusion_vd2[i]); }
-            }
-            if(!cold && diffusion_vd2[i] >= 1.) n_superluminal++;
-            if(!cold) vd2_all = std::max(vd2_all, diffusion_vd2[i]);
+        if(diffusion_singular[i] || !(diffusion_vd2[i] < 1.)){
+            if(cold){ n_cold++; vd2_cold = std::max(vd2_cold, diffusion_vd2[i]); }
+            else    { n_hot++;  vd2_hot  = std::max(vd2_hot,  diffusion_vd2[i]); }
         }
-
         if(!cold && kineticKappaIsUndefined(i)) n_undefined++;
 
         for(int a : {0, 1, 3}){
@@ -677,20 +669,15 @@ void ParticleSystem::checkChargeDiffusion(double x0, int rk){
         std::cout << "[DIFFUSION WARNING] kinetic kappa_BB undefined, set to 0, in " << n_undefined << " particles above freeze-out at x0 = "
                   << x0 << " fm: the EoS gives mu_B = 0 with n_B != 0. Reported once, see diffusion.dat." << std::endl;
     }
-    if(n_superluminal > 0 && !warned_diffusion_superluminal){
-        warned_diffusion_superluminal = true;
-        std::cout << "[DIFFUSION WARNING] v_d^2 >= 1 in " << n_superluminal << " particles at x0 = " << x0
-                  << " fm (maximum = " << vd2_all << "): acausal diffusion. Reported once." << std::endl;
-    }
     if(n_cold > 0 && !warned_diffusion_cold){
         warned_diffusion_cold = true;
-        std::cout << "[DIFFUSION WARNING] det R <= 0 in " << n_cold << " frozen-out particles at x0 = " << x0
+        std::cout << "[DIFFUSION WARNING] acausal diffusion, v_d^2 >= 1, in " << n_cold << " frozen-out particles at x0 = " << x0
                   << " fm (maximum v_d^2 = " << vd2_cold << "). Reported once." << std::endl;
     }
     if(n_hot > 0){
-        std::cout << "[DIFFUSION ERROR] acausal diffusion, det R <= 0 in " << n_hot
+        std::cout << "[DIFFUSION ERROR] acausal diffusion, v_d^2 >= 1 or singular R, in " << n_hot
                   << " particles above freeze-out at x0 = " << x0 << " fm (maximum v_d^2 = " << vd2_hot
-                  << "). Reduce kappa or increase tauvt." << std::endl;
+                  << "). Reduce kappa, increase tauvt or set vd2_max." << std::endl;
         exit(1);
     }
 }
