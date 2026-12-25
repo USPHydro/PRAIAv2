@@ -2,6 +2,7 @@
 #include "kernel.h"
 #include "charge_diffusion.h"
 #include "vorticity.h"
+#include "proton_field.h"
 #include <iostream>
 #include <algorithm> 
 
@@ -412,19 +413,21 @@ void ParticleSystem::computeSpectatorField(int i){
 
     double Ex = 0, Ey = 0, Eeta = 0, Bx = 0, By = 0; 
     double x0 = x[0][i];
+    const bool gaussian_proton = globals->participant_field_mode == 1;
 
     for(int j = 0; j < vecSpectatorNucleon.size(); j++){
         double X    = x[1][i] - vecSpectatorNucleon[j]->x,
                Y    = x[2][i] - vecSpectatorNucleon[j]->y,
                ETA  = x[3][i] - vecSpectatorNucleon[j]->y_b,
                Z    = x0*sinh(ETA),
-               r    = sqrt(X*X + Y*Y + Z*Z);
+               r    = sqrt(X*X + Y*Y + Z*Z), // in the proton rest frame
+               g_r  = gaussian_proton ? protonFieldFactor(r, globals->proton_sigma) : 1./(r * r * r);
 
-        Ex   += alpha*cosh(ETA)*X/(r * r * r);
-        Ey   += alpha*cosh(ETA)*Y/(r * r * r);
-        Eeta += alpha*Z/x0/(r * r * r);
-        Bx   += alpha*sinh(ETA)*Y/(r * r * r)/x0;
-        By   += -alpha*sinh(ETA)*X/(r * r * r)/x0;
+        Ex   += alpha*cosh(ETA)*X*g_r;
+        Ey   += alpha*cosh(ETA)*Y*g_r;
+        Eeta += alpha*Z/x0*g_r;
+        Bx   += alpha*sinh(ETA)*Y*g_r/x0;
+        By   += -alpha*sinh(ETA)*X*g_r/x0;
     }
 
     FFs[1][0][i] = Ex;
