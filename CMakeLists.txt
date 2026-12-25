@@ -61,6 +61,10 @@ if(PRAIA_BUILD_TESTS)
     target_include_directories(test_vorticity PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
     target_compile_options(test_vorticity PRIVATE -Wall -Wextra)
     add_test(NAME vorticity_algebra COMMAND test_vorticity)
+    add_executable(test_proton_field "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_proton_field.cpp")
+    target_include_directories(test_proton_field PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    target_compile_options(test_proton_field PRIVATE -Wall -Wextra)
+    add_test(NAME proton_field COMMAND test_proton_field)
 endif()
 
 install(TARGETS PRAIA
