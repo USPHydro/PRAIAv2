@@ -1787,7 +1787,7 @@ void ParticleSystem::initializeElectromagnetism(){
     #pragma omp parallel for 
     for(int i = 0; i < sph_particle_number; i++){
 
-        computeSpectatorField(0);
+        computeSpectatorField(i);
 
         vecParticle[i]->charge_density[3] = - g1*g1/16./pi/pi*globals->initial_time*(
             (E[0][i] + Es[0][i])*(B[0][i] + Bs[0][i]) -
