@@ -191,6 +191,24 @@ with relaxation time τ_X = C_X/T. All coefficients are dimensionless:
 
 `configs/diffusion_test.cfg` is a commented example, and `tests/README.md` describes the tests.
 
+### Initial electromagnetic field
+
+With `hydrodynamic_mode = 1` and `electromagnetic_field_mode >= 1`, the initial field and electric current come from the participant protons, integrated over their rapidity. Widths are in fm, except `field_smearing_eta`, and must be positive.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `participant_field_mode` | 1 | `0` point proton, with the field smoothed over the SPH particles, `1` Gaussian proton |
+| `proton_sigma` | 0.485 | Width of the Gaussian proton per axis, in its rest frame: 0.84/√3, from the charge radius. Mode 1 |
+| `field_smearing_t` | 0.8 | h of the smoothing spline in x and y. Mode 0 |
+| `field_smearing_eta` | 0.8 | h of the smoothing spline in η, dimensionless. Mode 0 |
+
+- In mode 1 the field and the current are those of the same charge distribution, so Gauss's law holds up to the resolution of the particles. J^η ≠ 0 is expected: it is the current of a proton of finite size seen in Milne coordinates.
+- In mode 0 Gauss's law fails by about 10%, because a nearly singular field is sampled at few particles.
+- Mode 1 also uses the Gaussian proton for the spectators (`nucleon_field_mode = 1`). The spectator field only changes within about 4 `proton_sigma` of a spectator, measured in its rest frame.
+- With `electric_diffusion_mode = 0`, n_Q = J^0/u^0, so that the total charge does not depend on the initial velocity. With diffusion, n_Q = u_μ J^μ and the rest of the current goes to V^μ.
+- The code prints the initial electric charge in the fluid next to the number of participant protons. They differ, because part of the charge is outside the fluid.
+- **Change of behavior:** earlier versions smoothed the field with a truncated kernel of fixed width 0.8. `participant_field_mode = 0` uses the complete kernel and does not reproduce them exactly.
+
 ### Example configurations
 
 | File | Description |
