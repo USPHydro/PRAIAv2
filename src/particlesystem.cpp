@@ -2,6 +2,7 @@
 #include "systemdynamics_2.h"
 #include "systemdynamics_3.h"
 #include "kernel.h"
+#include "proton_field.h"
 #include <iostream>
 #include <string>
 #include <fstream>
@@ -1537,10 +1538,17 @@ void ParticleSystem::initializeElectromagnetism(){
         cleanCache(i,0);
     }
 
-    double scaling = 0.8;//00.;
+    const bool gaussian_proton = globals->participant_field_mode == 1;
+    const bool diffusion = globals->electric_diffusion_mode >= 1;
+    const double sigma = globals->proton_sigma,
+                 h_t = globals->field_smearing_t,
+                 h_eta = globals->field_smearing_eta;
+
+    // Beam rapidity, as in IC::initializeNucleons
+    const double beam_energy = globals->energy/2., m_p = 0.938;
 
     int n = 200;
-    double y0 = fabs(vecSpectatorNucleon[0]->y_b),
+    double y0 = fabs(atanh(sqrt(beam_energy*beam_energy - m_p*m_p)/beam_energy)),
            yi = -y0,
            yf = y0,
            dy = (yf - yi)/double(n-1),
@@ -1568,14 +1576,13 @@ void ParticleSystem::initializeElectromagnetism(){
     for(int i = 0; i < sph_particle_number; i++){
         double Ex = 0, Ey = 0, Eeta = 0;
         double Bx = 0, By = 0;
-        double J0 = 0.;
-       
+        double J0 = 0., J3 = 0.;
 
         for(int i_part = 0; i_part < vecParticipant.size(); i_part++){
             double X = x[1][i] - vecParticipant[i_part]->x,
                    Y = x[2][i] - vecParticipant[i_part]->y;
 
-            double J0factor = kernelb(X,scaling)*kernelb(Y, scaling)/globals->initial_time;
+            double J0factor = gaussian_proton ? 0. : kernelb(X, h_t)*kernelb(Y, h_t)/x0;
 
             for(int i_int = 0; i_int < n; i_int++){
                 double p = 1.;
@@ -1589,12 +1596,22 @@ void ParticleSystem::initializeElectromagnetism(){
 
                 double f_dist = a*exp(a*y_b*vecParticipant[i_part]->y_b)/(2.*sinh(a*y0));
 
-                Ex   += alpha*cosh(ETA)*X/(r * r * r)*f_dist*p*dy;
-                Ey   += alpha*cosh(ETA)*Y/(r * r * r)*f_dist*p*dy;
-                Eeta += alpha*Z/x0/(r * r * r)*f_dist*p*dy;
-                Bx   += alpha*sinh(ETA)*Y/(r * r * r)/x0*f_dist*p*dy;
-                By   +=-alpha*sinh(ETA)*X/(r * r * r)/x0*f_dist*p*dy;
-                J0   += J0factor*kernelb(ETA, scaling)*f_dist*p*dy;
+                double w = f_dist*p*dy;
+                double g_r = gaussian_proton ? protonFieldFactor(r, sigma) : 1./(r * r * r);
+
+                Ex   += alpha*cosh(ETA)*X*g_r*w;
+                Ey   += alpha*cosh(ETA)*Y*g_r*w;
+                Eeta += alpha*Z/x0*g_r*w;
+                Bx   += alpha*sinh(ETA)*Y*g_r/x0*w;
+                By   +=-alpha*sinh(ETA)*X*g_r/x0*w;
+
+                if(gaussian_proton){
+                    // The proton moves with rapidity y_b, so J^eta != 0 away from its center
+                    double rho = protonChargeDensity(r*r, sigma);
+                    J0 += rho*cosh(ETA)*w;
+                    J3 += -rho*sinh(ETA)/x0*w;
+                }
+                else J0 += J0factor*kernelb(ETA, h_eta)*w;
             }
         }
 
@@ -1605,77 +1622,85 @@ void ParticleSystem::initializeElectromagnetism(){
         vecParticle[i]->By = By;
 
         charge_current[1][0][i] = J0;
+        charge_current[1][3][i] = J3;
 
-        vecParticle[i]->charge_density[1] = charge_current[1][0][i]*u[0][i] - charge_current[1][1][i]*u[1][i] - charge_current[1][2][i]*u[2][i] - charge_current[1][3][i]*u[3][i]*x[0][i]*x[0][i];
-
-        if(globals->electric_diffusion_mode < 1) continue;
-        for(int ii = 0; ii < 4; ii++) vecParticle[i]->charge_diffusion[1][ii] = charge_current[1][ii][i] - vecParticle[i]->charge_density[1]*u[ii][i];
+        const double u_i[4] = {u[0][i], u[1][i], u[2][i], u[3][i]};
+        projectCurrent(J0, J3, u_i, x0, diffusion,
+                       vecParticle[i]->charge_density[1], vecParticle[i]->charge_diffusion[1]);
     }
 
-    #pragma omp parallel for 
-    for(int i = 0; i < sph_particle_number; i++){
-        double sum1 = 0;
+    // Electric charge in the fluid, with the volumes nu/d of setNu()
+    double total_electric_charge = 0.;
+    for(int i = 0; i < sph_particle_number; i++)
+        total_electric_charge += vecParticle[i]->nu/vecParticle[i]->d*x0*charge_current[1][0][i];
 
-        for(int l = grid->grid[i][0] - 1; l <= grid->grid[i][0] + 1; l++){
-        for(int m = grid->grid[i][1] - 1; m <= grid->grid[i][1] + 1; m++){
-        for(int n = grid->grid[i][2] - 1; n <= grid->grid[i][2] + 1; n++){
+    std::cout << "Initial electric charge in the fluid = " << total_electric_charge
+              << " | Participant protons = " << vecParticipant.size() << std::endl;
+
+    // Mode 0: smoothing of the point-proton field. The kernel reaches 2h, which may be more than one cell.
+    const int reach_t = int(ceil(2.*h_t/(2.*globals->hx))),
+              reach_eta = int(ceil(2.*h_eta/(2.*globals->hx)));
+
+    auto forSmoothingNeighbors = [&](int i, auto &&visit){
+        const int *cell = grid->grid[i];
+        const int l_min = std::max(cell[0] - reach_t, 0), l_max = std::min(cell[0] + reach_t, grid->ngrid[0] - 1),
+                  m_min = std::max(cell[1] - reach_t, 0), m_max = std::min(cell[1] + reach_t, grid->ngrid[1] - 1),
+                  n_min = std::max(cell[2] - reach_eta, 0), n_max = std::min(cell[2] + reach_eta, grid->ngrid[2] - 1);
+
+        for(int l = l_min; l <= l_max; l++){
+        for(int m = m_min; m <= m_max; m++){
+        for(int n = n_min; n <= n_max; n++){
 
             int i_grid = l + m*grid->ngrid[0] + n*grid->ngrid[0]*grid->ngrid[1];
 
             if(grid->grid_start_at_particle[i_grid] == -1) continue;
-            
-            for(int jj = grid->grid_start_at_particle[i_grid]; 
-                    jj <= grid->grid_end_at_particle[i_grid]; 
+
+            for(int jj = grid->grid_start_at_particle[i_grid];
+                    jj <= grid->grid_end_at_particle[i_grid];
                     jj++){
 
-                Particle* part_j = vecParticle[grid->particle_position_at_grid[jj]];
-                double  r1 = vecParticle[i]->x[1] - part_j->x[1],
-                        r2 = vecParticle[i]->x[2] - part_j->x[2],
-                        r3 = vecParticle[i]->x[3] - part_j->x[3];
-                sum1 += kernelb(r1,scaling)*kernelb(r2,scaling)*kernelb(r3,scaling);
-            }	
+                int j = grid->particle_position_at_grid[jj];
+                double k = kernelb(x[1][i] - x[1][j], h_t)
+                          *kernelb(x[2][i] - x[2][j], h_t)
+                          *kernelb(x[3][i] - x[3][j], h_eta);
+                visit(j, k);
+            }
         }
-        } 
         }
-        nu[i] = 1./sum1;
-        d[i] = 1.;
-    }
+        }
+    };
 
+    if(!gaussian_proton){
+        #pragma omp parallel for
+        for(int i = 0; i < sph_particle_number; i++){
+            double sum1 = 0.;
+            forSmoothingNeighbors(i, [&](int, double k){ sum1 += k; });
+            nu[i] = 1./sum1;
+            d[i] = 1.;
+        }
+    }
 
     #pragma omp parallel for 
     for(int i = 0; i < sph_particle_number; i++){
 
         double Ex = 0., Ey = 0., Eeta = 0.;
-        double Bx = 0., By = 0., Beta = 0.;
+        double Bx = 0., By = 0.;
 
-        for(int l = grid->grid[i][0] - 1; l <= grid->grid[i][0] + 1; l++){
-        for(int m = grid->grid[i][1] - 1; m <= grid->grid[i][1] + 1; m++){
-        for(int n = grid->grid[i][2] - 1; n <= grid->grid[i][2] + 1; n++){
-
-            int i_grid = l + m*grid->ngrid[0] + n*grid->ngrid[0]*grid->ngrid[1]; 
-
-            if(grid->grid_start_at_particle[i_grid] == -1) continue;
-            
-            for(int jj = grid->grid_start_at_particle[i_grid]; 
-                    jj <= grid->grid_end_at_particle[i_grid]; 
-                    jj++){
-
-                int j = grid->particle_position_at_grid[jj];
-                double r1 = x[1][i] - x[1][j],
-                       r2 = x[2][i] - x[2][j],
-                       r3 = x[3][i] - x[3][j],
-                       k = kernelb(r1,scaling)*kernelb(r2,scaling)*kernelb(r3,scaling);
-
-                Ex   += nu[j]/d[j]*vecParticle[j]->Ex*k;
-                Ey   += nu[j]/d[j]*vecParticle[j]->Ey*k;
-                Eeta += nu[j]/d[j]*vecParticle[j]->Eeta*k;
-
-                Bx   += nu[j]/d[j]*vecParticle[j]->Bx*k;
-                By   += nu[j]/d[j]*vecParticle[j]->By*k;
-            }	
+        if(gaussian_proton){
+            Ex   = vecParticle[i]->Ex;
+            Ey   = vecParticle[i]->Ey;
+            Eeta = vecParticle[i]->Eeta;
+            Bx   = vecParticle[i]->Bx;
+            By   = vecParticle[i]->By;
         }
-        } 
-        }
+        else forSmoothingNeighbors(i, [&](int j, double k){
+            const double weight = nu[j]/d[j]*k;
+            Ex   += weight*vecParticle[j]->Ex;
+            Ey   += weight*vecParticle[j]->Ey;
+            Eeta += weight*vecParticle[j]->Eeta;
+            Bx   += weight*vecParticle[j]->Bx;
+            By   += weight*vecParticle[j]->By;
+        });
 
         FF[1][0][i] = Ex;
         FF[2][0][i] = Ey;
@@ -1713,14 +1738,6 @@ void ParticleSystem::initializeElectromagnetism(){
         }
         }
     }
-
-    double Ne_from_Je = 0.0;
-    for(int i = 0; i < sph_particle_number; i++){
-        double vol = nu[i]/d[i] * x0;
-        Ne_from_Je += vol * charge_current[1][0][i];
-    }
-
-    std::cout << "Integral Je0 = " << Ne_from_Je << std::endl;
 
     //exit(0);
 
