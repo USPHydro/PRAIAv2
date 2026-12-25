@@ -90,6 +90,12 @@ class Globals{
 
     double vd2_max = 0.;           // causal floor of tau_V, 0 turns it off
 
+    // Initial field of the participant protons
+    int participant_field_mode = 1;   // 0: point proton + smoothing, 1: Gaussian proton
+    double proton_sigma = 0.485,      // width per axis in the proton rest frame (fm), 0.84/sqrt(3)
+           field_smearing_t = 0.8,    // spline h in x and y (fm), mode 0
+           field_smearing_eta = 0.8;  // spline h in eta, mode 0
+
     double tauvT_b = 0.2,          // tau_V = tauvT_X/T
            tauvT_q = 0.2,
            tauvT_5 = 0.2;

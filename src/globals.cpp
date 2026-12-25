@@ -790,6 +790,28 @@ Globals::Globals(int argc, char** argv){
     0 - Off
     )", cxxopts::value<double>())
 
+        ("participant_field_mode", R"(
+    Initial electromagnetic field and current of the participant protons
+    [DEFAULT = 1]
+    0 - Point proton, smoothed with a spline (field_smearing_t, field_smearing_eta)
+    1 - Gaussian proton of width proton_sigma, also used for the spectators
+    )", cxxopts::value<int>())
+
+        ("proton_sigma", R"(
+    Width of the Gaussian proton per axis, in its rest frame (fm), participant_field_mode = 1
+    [DEFAULT = 0.485]
+    )", cxxopts::value<double>())
+
+        ("field_smearing_t", R"(
+    h of the smoothing spline in x and y (fm), participant_field_mode = 0
+    [DEFAULT = 0.8]
+    )", cxxopts::value<double>())
+
+        ("field_smearing_eta", R"(
+    h of the smoothing spline in eta, participant_field_mode = 0
+    [DEFAULT = 0.8]
+    )", cxxopts::value<double>())
+
         ("tauvt_b", R"(
     C_B in tau_V = C_B/T for the baryon diffusion
     [DEFAULT = tauvt]
@@ -1084,6 +1106,10 @@ Globals::Globals(int argc, char** argv){
     this->kappa_b_coeff = getDbl("kappa_b_coeff", this->tauvT_b);
     this->vd2_max = getDbl("vd2_max", 0.);
     this->surface_format = getInt("surface_format", 1);
+    this->participant_field_mode = getInt("participant_field_mode", 1);
+    this->proton_sigma = getDbl("proton_sigma", 0.485);
+    this->field_smearing_t = getDbl("field_smearing_t", 0.8);
+    this->field_smearing_eta = getDbl("field_smearing_eta", 0.8);
     this->conductivity_mode = getInt("conductivity_mode", 0);
     this->charge_eos_mode = getInt("charge_eos_mode", 0);
     this->chi_b = getDbl("chi_b", 1./3.);
@@ -1093,6 +1119,15 @@ Globals::Globals(int argc, char** argv){
 
     if(surface_format != 0 && surface_format != 1){
         std::cerr << "Error: surface_format must be 0 (54 columns) or 1 (75 columns)." << std::endl;
+        exit(1);
+    }
+
+    if(participant_field_mode != 0 && participant_field_mode != 1){
+        std::cerr << "Error: participant_field_mode must be 0 (point proton) or 1 (Gaussian proton)." << std::endl;
+        exit(1);
+    }
+    if(!(proton_sigma > 0.) || !(field_smearing_t > 0.) || !(field_smearing_eta > 0.)){
+        std::cerr << "Error: proton_sigma, field_smearing_t and field_smearing_eta must be positive." << std::endl;
         exit(1);
     }
 
@@ -1189,6 +1224,10 @@ Globals::Globals(int argc, char** argv){
               <<" kappa_b_coeff = " << kappa_b_coeff << " \n"
               <<" vd2_max = " << vd2_max << " \n"
               <<" surface_format = " << surface_format << " \n"
+              <<" participant_field_mode = " << participant_field_mode << " \n"
+              <<" proton_sigma = " << proton_sigma << " \n"
+              <<" field_smearing_t = " << field_smearing_t << " \n"
+              <<" field_smearing_eta = " << field_smearing_eta << " \n"
               <<" tauvt_b = " << tauvT_b << " \n"
               <<" tauvt_q = " << tauvT_q << " \n"
               <<" tauvt_5 = " << tauvT_5 << " \n"
@@ -1255,6 +1294,10 @@ Globals::Globals(int argc, char** argv){
               <<"kappa_b_coeff = " << kappa_b_coeff << " \n"
               <<"vd2_max = " << vd2_max << " \n"
               <<"surface_format = " << surface_format << " \n"
+              <<"participant_field_mode = " << participant_field_mode << " \n"
+              <<"proton_sigma = " << proton_sigma << " \n"
+              <<"field_smearing_t = " << field_smearing_t << " \n"
+              <<"field_smearing_eta = " << field_smearing_eta << " \n"
               <<"tauvt_b = " << tauvT_b << " \n"
               <<"tauvt_q = " << tauvT_q << " \n"
               <<"tauvt_5 = " << tauvT_5 << " \n"
