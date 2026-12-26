@@ -610,10 +610,12 @@ void ParticleSystem::computeGradients(int i, double x0){
                             (FF[0][ii][j]*v[ij][j] - FF[ij][ii][j])/d[j]/d[j] 
                         )*gk[ij];
 
+                        // Forma antissimétrica (diferença), adjunta da forma simétrica usada em _F_.
+                        // Com a mesma forma nas duas equações o campo cresce exponencialmente na borda do fluido.
                         _G_[ii][i] += nu[j]*x0*(
-                            (GG[0][ii][i]*v[ij][i] - GG[ij][ii][i])/d[i]/d[i] +
-                            (GG[0][ii][j]*v[ij][j] - GG[ij][ii][j])/d[j]/d[j] 
-                        )*gk[ij];
+                            (GG[0][ii][j]*v[ij][j] - GG[ij][ii][j]) -
+                            (GG[0][ii][i]*v[ij][i] - GG[ij][ii][i])
+                        )/d[i]/d[i]*gk[ij];
                     }
                 }
             }
