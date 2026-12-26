@@ -50,11 +50,11 @@
 #######################################################################################
 ```
 ```
-          *P*raia is a viscous 
-          *R*esisitive 
-         m*A*gneto
-hydrodynam*I*c
-     simul*A*tor
+                                          *P*raia is a viscous
+                                          *R*esistive
+                                         m*A*gneto
+                                hydrodynam*I*c
+                                     simul*A*tor
 ```
 
 PRAIA solves the equations of relativistic viscous hydrodynamics coupled to Maxwell's equations in (3+1) dimensions, using the Smoothed Particle Hydrodynamics (SPH) method in Milne coordinates. It is written in C++17 and parallelized with OpenMP, and it is designed for simulations of relativistic heavy-ion collisions.
