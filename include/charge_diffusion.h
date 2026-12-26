@@ -57,6 +57,16 @@ void solveChargeDiffusion(const ChargeDiffusionInput &in, ChargeDiffusionOutput 
 const double KINETIC_KAPPA_SMALL_ALPHA = 1e-2;
 double kineticKappa(double coeff, double T, double n, double alpha, double dalpha_dn, double enthalpy);
 
+// Potenciais químicos do setor axial, para Nf quarks sem massa com mu_{R,L} = q_f mu_Q +- mu_5:
+//     n_5 = Nc Nf (mu_5 T^2/3 + mu_5^3/(3 pi^2))
+//     n_Q = Nc [sum q_f^2 (T^2/3 + mu_5^2/pi^2) mu_Q + sum q_f^4 mu_Q^3/(3 pi^2)]
+// Em n_5 é desprezado o termo cruzado mu_5 mu_Q^2.
+void axialChemicalPotentials(double T, double n_q, double n_5, double &mu_q, double &mu_5);
+
+// Coeficientes do CME (V_Q = cme B) e do CSE (V_5 = cse B) no referencial de Landau, com C = Nc sum q_f^2/(2 pi^2):
+//     cme = C mu_5 [1 - mu_Q n_Q/(e+P)],   cse = C mu_Q [1 - mu_5 n_5/(e+P)]
+void anomalousConductivities(double mu_q, double mu_5, double n_q, double n_5, double enthalpy, double &cme, double &cse);
+
 // Maior autovalor real de uma matriz n x n com espectro real (n <= MAX_CHARGES).
 double largestRealEigenvalue(int n, const double (&A)[MAX_CHARGES][MAX_CHARGES]);
 

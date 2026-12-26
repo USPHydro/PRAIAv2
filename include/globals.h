@@ -22,6 +22,9 @@ const double	g1 = 2.*(3.*3.-1) + 7.*3.*2.5/2.;
 //const double g1 = (16. + 10.5 * 5. / 2.);
 const double Nf = 3.;
 const double Nc = 3.;
+const double sum_q2 = 2./3.,   // u, d, s: soma de q_f^2
+             sum_q4 = 2./9.;   // u, d, s: soma de q_f^4
+const double C_anomaly = Nc*sum_q2/(2.*pi*pi); // d_mu J_5^mu = C E.B
 
 
 
@@ -39,6 +42,7 @@ class Globals{
         strangeness_diffusion_mode = 0,
         axial_density_mode = 0,
         axial_diffusion_mode = 0,
+        anomalous_current_mode = 0, // CME, CSE e fonte E.B
         electromagnetic_field_mode = 0,
         nucleon_field_mode = 0,
         reset_velocity = 0,
@@ -98,7 +102,8 @@ class Globals{
 
     double tauvT_b = 0.2,          // tau_V = tauvT_X/T
            tauvT_q = 0.2,
-           tauvT_5 = 0.2;
+           tauvT_5 = 0.2,
+           n5_over_s = 0.; // densidade axial inicial, n_5 = n5_over_s*s
 
     double sigmaT_b = 0.,          // sigma^E_B/T
            sigmaB_b = 0.;          // sigma^B_B/T

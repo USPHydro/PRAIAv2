@@ -822,6 +822,19 @@ Globals::Globals(int argc, char** argv){
     [DEFAULT = tauvt]
     )", cxxopts::value<double>())
 
+        ("anomalous_current_mode", R"(
+    Anomalous currents: CME, CSE and the axial source C E.B (needs axial_density_mode >= 1)
+    Independent of sigmab and sigmab_b
+    [DEFAULT = 0]
+    0 - Off
+    1 - On
+    )", cxxopts::value<int>())
+
+        ("n5_over_s", R"(
+    Initial axial charge density, n_5 = n5_over_s*s (axial_density_mode >= 1)
+    [DEFAULT = 0]
+    )", cxxopts::value<double>())
+
         ("tauvt_5", R"(
     C_5 in tau_V = C_5/T for the axial diffusion
     [DEFAULT = tauvt]
@@ -1097,6 +1110,8 @@ Globals::Globals(int argc, char** argv){
     this->tauvT_b = getDbl("tauvt_b", this->tauvT);
     this->tauvT_q = getDbl("tauvt_q", this->tauvT);
     this->tauvT_5 = getDbl("tauvt_5", this->tauvT);
+    this->n5_over_s = getDbl("n5_over_s", 0.);
+    this->anomalous_current_mode = getInt("anomalous_current_mode", 0);
     this->sigmaT_b = getDbl("sigmat_b", 0.);
     this->sigmaB_b = getDbl("sigmab_b", 0.);
     this->kappa_bb = getDbl("kappa_bb", 0.);
@@ -1231,6 +1246,8 @@ Globals::Globals(int argc, char** argv){
               <<" tauvt_b = " << tauvT_b << " \n"
               <<" tauvt_q = " << tauvT_q << " \n"
               <<" tauvt_5 = " << tauvT_5 << " \n"
+              <<" n5_over_s = " << n5_over_s << " \n"
+              <<" anomalous_current_mode = " << anomalous_current_mode << " \n"
               <<" conductivity_mode = " << conductivity_mode << " \n"
               <<" charge_eos_mode = " << charge_eos_mode << " \n"
               <<" chi_b = " << chi_b << " \n"
@@ -1301,6 +1318,8 @@ Globals::Globals(int argc, char** argv){
               <<"tauvt_b = " << tauvT_b << " \n"
               <<"tauvt_q = " << tauvT_q << " \n"
               <<"tauvt_5 = " << tauvT_5 << " \n"
+              <<"n5_over_s = " << n5_over_s << " \n"
+              <<"anomalous_current_mode = " << anomalous_current_mode << " \n"
               <<"conductivity_mode = " << conductivity_mode << " \n"
               <<"charge_eos_mode = " << charge_eos_mode << " \n"
               <<"chi_b = " << chi_b << " \n"
@@ -1360,6 +1379,8 @@ void Globals::validateChargeDiffusion() const {
         fail("tauvt_b must be positive when baryon_diffusion_mode is on.");
     if(electric_diffusion_mode >= 1 && !(tauvT_q > 0.))
         fail("tauvt_q must be positive when electric_diffusion_mode is on.");
+    if(anomalous_current_mode >= 1 && axial_density_mode < 1)
+        fail("anomalous_current_mode needs axial_density_mode >= 1.");
     if(axial_diffusion_mode >= 1 && !(tauvT_5 > 0.))
         fail("tauvt_5 must be positive when axial_diffusion_mode is on.");
 

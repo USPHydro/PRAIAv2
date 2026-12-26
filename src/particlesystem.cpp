@@ -670,16 +670,11 @@ void ParticleSystem::computeGradients(int i, double x0){
         }
     }
 
-    if(globals->axial_density_mode >= 1){
-        // NOT VALIDATED: the coefficient g1*g1/16/pi^2 and the factor x0 of this source are under review
-        _N_charge[3][i] += //-3.*Nc/(2.*pi*pi)
-                   -g1*g1/16./pi/pi*x0*(
-                   //-Nc*vecParticipant.size()/(2.*pi*pi)*(
-            (E[0][i] + Es[0][i])*(B[0][i] + Bs[0][i]) -
-            (E[1][i] + Es[1][i])*(B[1][i] + Bs[1][i]) - 
-            (E[2][i] + Es[2][i])*(B[2][i] + Bs[2][i]) - 
-            (E[3][i] + Es[3][i])*(B[3][i] + Bs[3][i])*x0*x0 
-        )*x0/d[i];
+    if(globals->axial_density_mode >= 1 && globals->anomalous_current_mode >= 1){
+        // Anomalia axial: d_mu J_5^mu = C E.B, com o B físico = - B[mu], logo E.B = E^mu B_mu do código
+        double EB = 0.;
+        for(int mu = 0; mu <= 3; mu++) EB += g_[mu][mu]*(E[mu][i] + Es[mu][i])*(B[mu][i] + Bs[mu][i]);
+        _N_charge[3][i] += C_anomaly*EB*x0/d[i];
     }
 };
 
@@ -903,6 +898,8 @@ void ParticleSystem::evolve(double x0){
             vecParticle[i]->_x[nu] = vecParticle[i]->x[nu];
             vecParticle[i]->_deltdx[nu] = vecParticle[i]->deltdx[nu];
             vecParticle[i]->_deledx[nu] = vecParticle[i]->deledx[nu];
+            vecParticle[i]->_Es[nu] = vecParticle[i]->Es[nu];
+            vecParticle[i]->_Bs[nu] = vecParticle[i]->Bs[nu];
         }
 
         vecParticle[i]->_d = vecParticle[i]->d;
@@ -1788,32 +1785,12 @@ void ParticleSystem::initializeElectromagnetism(){
     #pragma omp parallel for 
     for(int i = 0; i < sph_particle_number; i++){
 
-        // Es and Bs stay zero without the spectators
-        if(globals->nucleon_field_mode == 1) computeSpectatorField(i);
-
-        // The participant field is only in vecParticle here: E and B are filled in update().
-        // NOT VALIDATED: the coefficient g1*g1/16/pi^2 is under review (g1 is the QGP degeneracy).
-        const double *Ep = vecParticle[i]->E, *Bp = vecParticle[i]->B;
-        vecParticle[i]->charge_density[3] = - g1*g1/16./pi/pi*globals->initial_time*(
-            (Ep[0] + Es[0][i])*(Bp[0] + Bs[0][i]) -
-            (Ep[1] + Es[1][i])*(Bp[1] + Bs[1][i]) - 
-            (Ep[2] + Es[2][i])*(Bp[2] + Bs[2][i]) - 
-            (Ep[3] + Es[3][i])*(Bp[3] + Bs[3][i])*x0*x0);
-        
-        double aa = pi*pi*t[i]*t[i],
-            b = 3.*pi*pi*vecParticle[i]->charge_density[3]/Nc/Nf,
-            c = 3.*pi*pi*vecParticle[i]->charge_density[1]/Nc/Nf,
-            p_u = aa,
-            q_u = -(b + c),
-            uu = solveCubic(p_u, q_u),
-            p_v = aa,
-            q_v = -(b - c),
-            vv = solveCubic(p_v, q_v);
-
-        chemical_potential[3][i] = (uu + vv) / 2.0;
-        chemical_potential[1][i] = (uu - vv) / 2.0;
-
-        //for(int ii = 0; ii < 4; ii++) vecParticle[i]->charge_diffusion[3][ii] = 0;// 3.*Nc/(2.*pi*pi)*chemical_potential[1][i]*(1.-chemical_potential[1][i]*vecParticle[i]->charge_density[1]/(e[i]+p[i]))*(B[ii][i] + Bs[ii][i]) ;
+        // n_5 = n5_over_s*s. t e s ainda não estão carregados aqui, por isso a EoS é chamada.
+        double p_, s_ = 0., t_, mu_, x_[8];
+        eos->getValues(vecParticle[i]->e, vecParticle[i]->charge_density[0], &p_, &s_, &t_, &mu_,
+                       &x_[0], &x_[1], &x_[2], &x_[3], &x_[4], &x_[5], &x_[6], nullptr);
+        vecParticle[i]->charge_density[3] = globals->n5_over_s*s_;
+        for(int mu = 0; mu <= 3; mu++) vecParticle[i]->charge_diffusion[3][mu] = 0.;
     }
 }
 

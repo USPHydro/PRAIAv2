@@ -1,4 +1,6 @@
 #include "charge_diffusion.h"
+#include "globals.h"
+#include "kernel.h"
 
 #include <algorithm>
 #include <cmath>
@@ -11,6 +13,18 @@ double kineticKappa(double coeff, double T, double n, double alpha, double dalph
     if(abs_alpha < KINETIC_KAPPA_SMALL_ALPHA) return (dalpha_dn > 0.) ? C_over_T/(3.*dalpha_dn) : 0.;
 
     return C_over_T*abs_n*std::max(0., 1./(3.*tanh(abs_alpha)) - abs_n*T/(enthalpy + 1e-16));
+}
+
+void axialChemicalPotentials(double T, double n_q, double n_5, double &mu_q, double &mu_5){
+    const double a = pi*pi*T*T;
+    mu_5 = solveCubic(a, -3.*pi*pi*n_5/(Nc*Nf));
+    mu_q = solveCubic(sum_q2/sum_q4*(a + 3.*mu_5*mu_5), -3.*pi*pi*n_q/(Nc*sum_q4));
+}
+
+void anomalousConductivities(double mu_q, double mu_5, double n_q, double n_5, double enthalpy, double &cme, double &cse){
+    const double w = enthalpy + 1e-16;
+    cme = C_anomaly*mu_5*std::max(0., 1. - mu_q*n_q/w);
+    cse = C_anomaly*mu_q*std::max(0., 1. - mu_5*n_5/w);
 }
 
 double largestRealEigenvalue(int n, const double (&A)[MAX_CHARGES][MAX_CHARGES]){

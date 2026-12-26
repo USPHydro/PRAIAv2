@@ -1,6 +1,7 @@
 #include "switching.h"
 #include "kernel.h"
 #include "globals.h"
+#include "charge_diffusion.h"
 
 
 #include <cmath>
@@ -257,6 +258,10 @@ void Switching::getPoint(Particle *part){
             mu_q_aux = sw_charge_density[1]/(globals->chi_q*T*T);
     }
 
+    double mu_5_aux = 0.;
+    if(globals->axial_density_mode >= 1)
+        axialChemicalPotentials(t_aux, sw_charge_density[1], sw_charge_density[3], mu_q_aux, mu_5_aux);
+
     x0.push_back(sw_x[0]);
     x1.push_back(sw_x[1]);
     x2.push_back(sw_x[2]);
@@ -288,7 +293,7 @@ void Switching::getPoint(Particle *part){
     chemical_potential[0].push_back(mu_b_aux);
     chemical_potential[1].push_back(mu_q_aux);
     chemical_potential[2].push_back(0);
-    chemical_potential[3].push_back(0);
+    chemical_potential[3].push_back(mu_5_aux);
     cs2.push_back(cs2_aux);
     
     bulk.push_back(sw_bulk);

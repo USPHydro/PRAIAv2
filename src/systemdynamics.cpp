@@ -353,18 +353,8 @@ void ParticleSystem::loadRungeKuttaState(int i, int rk, double x0){
 
     // mu_Q e mu_5 do setor axial. Precisa vir depois da EoS, que define t[i].
     if(globals->axial_density_mode >= 1){
-        double a = pi*pi*t[i]*t[i],
-               b = 3.*pi*pi*charge_density[3][i]/Nc/Nf,
-               c = 3.*pi*pi*charge_density[1][i]/Nc/Nf,
-               p_u = a,
-               q_u = -(b + c),
-               uu = solveCubic(p_u, q_u),
-               p_v = a,
-               q_v = -(b - c),
-               vv = solveCubic(p_v, q_v);
-
-        chemical_potential[3][i] = (uu + vv) / 2.0;
-        chemical_potential[1][i] = (uu - vv) / 2.0;
+        axialChemicalPotentials(t[i], charge_density[1][i], charge_density[3][i],
+                                chemical_potential[1][i], chemical_potential[3][i]);
     }
 
     for (int nu = 0; nu <= 3; ++nu) {
@@ -591,13 +581,17 @@ void ParticleSystem::loadChargeDynamics(int i){
                   + u[3][i]*(x0)*charge_current[a][3][i];
 
         // Efeito magnético quiral, só na corrente elétrica
-        // NOT VALIDATED: the CME term is under review
-        const double cme = (a == 1) ? chemical_potential[3][i]/2./pi/pi : 0.;
+        double cme = 0., cse = 0.;
+        if(a == 1 && globals->anomalous_current_mode >= 1)
+            anomalousConductivities(chemical_potential[1][i], chemical_potential[3][i], charge_density[1][i],
+                                    charge_density[3][i], e[i] + p[i], cme, cse);
         for(int mu = 0; mu <= 3; mu++){
             in.V[X][mu] = charge_diffusion[a][mu][i];
             in.V_cov[X][mu] = charge_diffusion_cov[a][mu][i];
             in.field[X][mu] = electric_conductivity[a][i]*(E[mu][i] + Es[mu][i])
-                            + (magnetic_conductivity[a][i] + cme)*(B[mu][i] + Bs[mu][i]);
+                            + magnetic_conductivity[a][i]*(B[mu][i] + Bs[mu][i]);
+            // Corrente anômala, separada do termo sigma_B B. O sinal é porque B[mu] = - B físico
+            if(globals->anomalous_current_mode >= 1) in.field[X][mu] -= cme*(B[mu][i] + Bs[mu][i]);
             in.grad_alpha[X][mu] = delchemical_potential_t_dx[a][mu][i]; // só i = 1,2,3 são usados
         }
 
@@ -873,6 +867,11 @@ void ParticleSystem::loadAxialChargeDynamics(int i){
     if(globals->axial_diffusion_mode >= 1){
 
 
+        // Efeito de separação quiral. O B[mu] do código é - B físico, daí o sinal de menos em F.
+        double cme = 0., cse = 0.;
+        if(globals->anomalous_current_mode >= 1) anomalousConductivities(chemical_potential[1][i], chemical_potential[3][i], charge_density[1][i],
+                                charge_density[3][i], e[i] + p[i], cme, cse);
+
         for (int mu = 1; mu <= 3; mu++){
             for (int nu = 0; nu <= 3; nu++){
                 M_charge_diffusion[3][mu][nu][i] = -(u[mu][i]*charge_diffusion_cov[3][nu][i] + delta_charge_diffusion[3][i]/tau_charge_diffusion[3][i]*charge_diffusion[3][mu][i]*M_theta[nu][i]);
@@ -880,9 +879,7 @@ void ParticleSystem::loadAxialChargeDynamics(int i){
 
             F_charge_diffusion[3][mu][i] = - charge_diffusion[3][mu][i]/tau_charge_diffusion[3][i]
                           - delta_charge_diffusion[3][i]/tau_charge_diffusion[3][i]*charge_diffusion[3][mu][i]*F_theta[i] 
-                          + chemical_potential[1][i]*(B[mu][i] + Bs[mu][i])/2./pi/pi/tau_charge_diffusion[3][i]
-                          //+ Nc*vecParticipant.size()/(2.*pi*pi)*chemical_potential[1][i]*(1. - chemical_potential[1][i]*charge_density[1][i]/(e[i]+p[i]))*(B[mu][i] + Bs[mu][i])/tau_charge_diffusion[3][i]
-                          ;
+                          - cse*(B[mu][i] + Bs[mu][i])/tau_charge_diffusion[3][i];
         }
 
         for (int alpha = 0; alpha <= 3; alpha++){
