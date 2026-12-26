@@ -72,6 +72,7 @@ class Particle{
     
     int index;
     int sw = 0;
+    double sw_aux = 0;      // position of the freeze-out crossing inside the step, from 0 to 1
 
     Particle(Globals*);
 };

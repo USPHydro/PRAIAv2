@@ -123,7 +123,7 @@ void Switching::getPoint(Particle *part){
         } else return;
     }
 
-
+    part->sw_aux = aux;
 
     double sw_nu = 0,
             sw_x[4] = {0, 0, 0, 0}, 

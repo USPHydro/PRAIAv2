@@ -8,6 +8,7 @@
 #include "simulation.h"
 #include "particle.h"
 #include "kernel.h"
+#include "regions.h"
 
 Simulation::Simulation(
     Globals* globals_, EOS *eos_, ParticleSystem* partsys_
@@ -38,6 +39,8 @@ void Simulation::evolve(){
                    "KnV5_min KnV5_max ReInvV5_min ReInvV5_max\n";
     }
 
+    RegionIntegrals regions(globals, partsys);
+
     double f10t = 0., f20t = 0., f30t = 0.,
            f21t = 0., f31t = 0., f32t = 0.,
            f10s = 0., f20s = 0., f30s = 0.,
@@ -62,6 +65,7 @@ void Simulation::evolve(){
         do{
 
             partsys->computeConservedCharges(time);
+            regions.write(time);
 
             if(globals->nucleon_field_mode >= 1 || globals->electromagnetic_field_mode >= 1){
 
@@ -197,6 +201,8 @@ void Simulation::evolve(){
             if(time > globals->final_time) break;
         //}while(sw->nf < partsys->vecParticle.size() && 1. - double(sw->nf)/double(partsys->vecParticle.size()) > 0.005);
         }while(sw->nf < partsys->vecParticle.size());
+        // The loop ends before the state in which the last particles freeze is written
+        if(sw->nf >= int(partsys->vecParticle.size())) regions.write(time);
         sw->SwitchingExport();
         std::cout<<"Switching Particles: "<<sw->nf<<" from "<<partsys->vecParticle.size()<<" at time "<<(time)<<" fm "<<std::endl;
         std::cout<<"################################################################"<<std::endl;
@@ -208,6 +214,8 @@ void Simulation::evolve(){
 
                     exportData(step);
             }
+
+            regions.write(time);
 
             std::cout<<"Step is "<<step<<" and Time-Step is "<<time<<" fm "<<std::endl;
 

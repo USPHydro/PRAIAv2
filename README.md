@@ -227,6 +227,7 @@ With `save_evolution = 1`, PRAIA writes to `data_path`:
 
 - `<step>.dat`: fluid, charge and field values for each SPH particle
 - `evolution.dat`: global quantities as a function of time
+- `evolution_regions.dat`: integrated quantities per step, for `all` particles, the `active` ones (not frozen) and the `emitted` ones (active at the initial time; after freezing, each keeps the values interpolated at its crossing), over all η and for |η| < 0.5 (`_mid`). The header gives column, name and unit. An empty region is `nan`; without switching only `all` is written. The last line is the state in which the last particles froze, one step after the last line of `evolution.dat`
 - `diffusion.dat`: only when κ is on, one line per step with the state of the diffusion. The header describes the columns: number of particles, fraction with the causal floor active, largest τ_X factor, largest v_d² before and after the floor, and number of particles with κ set to zero, separately above and below freeze-out, and the largest |V_X|/|n_X| above freeze-out
 
 The first columns of `<step>.dat`, counting from 0, are:
