@@ -68,7 +68,7 @@ PRAIA solves the equations of relativistic viscous hydrodynamics coupled to Maxw
 - External fields from spectator nucleons
 - Diffusion of baryon and electric charge: relaxation-type currents driven by κ_XY ∇(μ_Y/T) and by the electric and magnetic fields, with coupling between B and Q through κ_BQ
 - Constant or kinetic κ_BB, and an optional causal floor on the relaxation time τ_V
-- Axial charge density (not validated), with a diffusion mode under development
+- Axial charge density (not validated), with a diffusion mode under development and optional anomalous currents (CME, CSE and the E·B source)
 - Ideal-gas and tabulated equations of state, including tables at finite baryon density
 - Event-by-event initial conditions from [AMPTGenesis](https://github.com/USPHydro/AMPTGenesis)
 - Switching hypersurface at constant temperature or constant energy density, with the thermal and kinematic vorticity, the charge currents and the diffusion coefficients at freeze-out
@@ -189,6 +189,23 @@ with relaxation time τ_X = C_X/T. All coefficients are dimensionless:
 - Keep `time_step` below half of the smallest τ_X.
 - **Change of behavior:** `sigmab` used to be read and ignored, with default 1. It is now active, with default 0. Configurations that set it explicitly, such as `configs/ampt_em.cfg`, will use it when the electric diffusion is on.
 
+### Axial charge and anomalous currents
+
+These options need `axial_density_mode` ≥ 1. The axial sector is not validated, see [Current limitations](#current-limitations).
+
+| Option | Default | Meaning |
+|---|---|---|
+| `n5_over_s` | 0 | Initial axial charge density, n_5 = `n5_over_s` · s |
+| `anomalous_current_mode` | 0 | `0` off, `1` CME, CSE and the axial source, independent of `sigmab` and `sigmab_b` |
+
+With C = N_c Σq_f²/(2π²) and massless u, d and s quarks, `anomalous_current_mode = 1` adds:
+
+- **Axial source:** ∂_μ J_5^μ = C E·B.
+- **Chiral magnetic effect (CME):** C μ_5 max(0, 1 − μ_Q n_Q/(e+P)) B^μ in the electric diffusion current, with `electric_diffusion_mode = 1`.
+- **Chiral separation effect (CSE):** C μ_Q max(0, 1 − μ_5 n_5/(e+P)) B^μ in the axial diffusion current, with `axial_diffusion_mode = 1`.
+
+Here B^μ is the physical magnetic field, which has the opposite sign to the B^μ stored in the code. μ_Q and μ_5 come from n_Q, n_5 and T for massless quarks, without the μ_5 μ_Q² term in n_5.
+
 `configs/diffusion_test.cfg` is a commented example, and `tests/README.md` describes the tests.
 
 ### Initial electromagnetic field
@@ -274,7 +291,7 @@ One line per SPH particle that crosses the surface, with every quantity interpol
 - ϖ_μν = −½(∂_μ β_ν − ∂_ν β_μ), with β_μ = u_μ/T.
 - ω_μν = ½(∇_μ u_ν − ∇_ν u_μ), with ∇_μ = ∂_μ − u_μ u^α∂_α (covariant derivatives), so ω_μν u^ν = 0. Note that ϖ has the opposite overall sign: without acceleration and temperature gradients, ϖ_μν = −ω_μν/T.
 - ω^μ = ½ ε^{μναβ} u_ν ω_αβ, with ε^{0123} = −1/τ.
-- μ_Q is written only with the linear closure (`charge_eos_mode = 1`), as n_Q/(χ_Q T²), and is zero otherwise. The same expression gives μ_B when it comes from the closure. The axial chemical potential is always written as zero.
+- Without the axial charge, μ_Q is written only with the linear closure (`charge_eos_mode = 1`), as n_Q/(χ_Q T²), and is zero otherwise. The same expression gives μ_B when it comes from the closure. With `axial_density_mode` ≥ 1, μ_Q and μ_5 are those of massless quarks, see [Axial charge and anomalous currents](#axial-charge-and-anomalous-currents). Without it, μ_5 is zero.
 - κ and τ_V are zero for a charge without diffusion.
 - Gradients at the edge of the initial grid are not reliable, and neither are the vorticities there.
 
@@ -285,7 +302,7 @@ One line per SPH particle that crosses the surface, with every quantity interpol
 - Strangeness is not evolved, and `system_dynamics_mode = 2` and `3`, which are experimental, do not support charge diffusion.
 - AMPT events at 11.5 GeV with a tabulated equation of state do not reach the end yet. The evolution becomes unstable at about 12 fm without diffusion, and at about 5 fm with the kinetic κ_BB and `vd2_max = 0.9`. The instability without diffusion is older than the diffusion implementation.
 - In unphysical regions of the table, where ∂(μ/T)/∂n ≤ 0, κ is set to zero.
-- **The axial charge (`axial_density_mode`) is not validated.** The coefficient of the E·B source, its factor of τ and the chiral magnetic term in the electric current are under review. Do not use its results in physics analyses.
+- **The axial charge (`axial_density_mode`) is not validated.** This includes the E·B source, the CME and the CSE of `anomalous_current_mode`, which the unit tests do not cover. Do not use its results in physics analyses.
 - The axial charge has no κ term, and κ cannot be used together with `axial_density_mode`.
 - The linear closure (`charge_eos_mode = 1`) does not add the corresponding correction to the pressure or to the other equation-of-state quantities.
 - PRAIA does not compute the diffusion correction δf to the particle distributions. The freeze-out surface provides the data needed for it.
