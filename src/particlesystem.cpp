@@ -671,6 +671,7 @@ void ParticleSystem::computeGradients(int i, double x0){
     }
 
     if(globals->axial_density_mode >= 1){
+        // NOT VALIDATED: the coefficient g1*g1/16/pi^2 and the factor x0 of this source are under review
         _N_charge[3][i] += //-3.*Nc/(2.*pi*pi)
                    -g1*g1/16./pi/pi*x0*(
                    //-Nc*vecParticipant.size()/(2.*pi*pi)*(
@@ -1787,13 +1788,17 @@ void ParticleSystem::initializeElectromagnetism(){
     #pragma omp parallel for 
     for(int i = 0; i < sph_particle_number; i++){
 
-        computeSpectatorField(i);
+        // Es and Bs stay zero without the spectators
+        if(globals->nucleon_field_mode == 1) computeSpectatorField(i);
 
+        // The participant field is only in vecParticle here: E and B are filled in update().
+        // NOT VALIDATED: the coefficient g1*g1/16/pi^2 is under review (g1 is the QGP degeneracy).
+        const double *Ep = vecParticle[i]->E, *Bp = vecParticle[i]->B;
         vecParticle[i]->charge_density[3] = - g1*g1/16./pi/pi*globals->initial_time*(
-            (E[0][i] + Es[0][i])*(B[0][i] + Bs[0][i]) -
-            (E[1][i] + Es[1][i])*(B[1][i] + Bs[1][i]) - 
-            (E[2][i] + Es[2][i])*(B[2][i] + Bs[2][i]) - 
-            (E[3][i] + Es[3][i])*(B[3][i] + Bs[3][i])*x0*x0);
+            (Ep[0] + Es[0][i])*(Bp[0] + Bs[0][i]) -
+            (Ep[1] + Es[1][i])*(Bp[1] + Bs[1][i]) - 
+            (Ep[2] + Es[2][i])*(Bp[2] + Bs[2][i]) - 
+            (Ep[3] + Es[3][i])*(Bp[3] + Bs[3][i])*x0*x0);
         
         double aa = pi*pi*t[i]*t[i],
             b = 3.*pi*pi*vecParticle[i]->charge_density[3]/Nc/Nf,

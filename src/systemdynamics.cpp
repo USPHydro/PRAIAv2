@@ -591,6 +591,7 @@ void ParticleSystem::loadChargeDynamics(int i){
                   + u[3][i]*(x0)*charge_current[a][3][i];
 
         // Efeito magnético quiral, só na corrente elétrica
+        // NOT VALIDATED: the CME term is under review
         const double cme = (a == 1) ? chemical_potential[3][i]/2./pi/pi : 0.;
         for(int mu = 0; mu <= 3; mu++){
             in.V[X][mu] = charge_diffusion[a][mu][i];

@@ -68,7 +68,7 @@ PRAIA solves the equations of relativistic viscous hydrodynamics coupled to Maxw
 - External fields from spectator nucleons
 - Diffusion of baryon and electric charge: relaxation-type currents driven by κ_XY ∇(μ_Y/T) and by the electric and magnetic fields, with coupling between B and Q through κ_BQ
 - Constant or kinetic κ_BB, and an optional causal floor on the relaxation time τ_V
-- Axial charge density, with a diffusion mode under development
+- Axial charge density (not validated), with a diffusion mode under development
 - Ideal-gas and tabulated equations of state, including tables at finite baryon density
 - Event-by-event initial conditions from [AMPTGenesis](https://github.com/USPHydro/AMPTGenesis)
 - Switching hypersurface at constant temperature or constant energy density, with the thermal and kinematic vorticity, the charge currents and the diffusion coefficients at freeze-out
@@ -284,6 +284,7 @@ One line per SPH particle that crosses the surface, with every quantity interpol
 - Strangeness is not evolved, and `system_dynamics_mode = 2` and `3`, which are experimental, do not support charge diffusion.
 - AMPT events at 11.5 GeV with a tabulated equation of state do not reach the end yet. The evolution becomes unstable at about 12 fm without diffusion, and at about 5 fm with the kinetic κ_BB and `vd2_max = 0.9`. The instability without diffusion is older than the diffusion implementation.
 - In unphysical regions of the table, where ∂(μ/T)/∂n ≤ 0, κ is set to zero.
+- **The axial charge (`axial_density_mode`) is not validated.** The coefficient of the E·B source, its factor of τ and the chiral magnetic term in the electric current are under review. Do not use its results in physics analyses.
 - The axial charge has no κ term, and κ cannot be used together with `axial_density_mode`.
 - The linear closure (`charge_eos_mode = 1`) does not add the corresponding correction to the pressure or to the other equation-of-state quantities.
 - PRAIA does not compute the diffusion correction δf to the particle distributions. The freeze-out surface provides the data needed for it.
