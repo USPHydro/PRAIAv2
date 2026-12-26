@@ -61,7 +61,7 @@ int main(int argc, char** argv){
     std::cout<<"*##/..######.....*/////././././/,/.//,//%%%#%%%%%%(###(%((*###((######.#((#.(*.#*  #///"<<std::endl;
     std::cout<<".##########///..//./././,//////..///(////%%%#######%#%%%%(%%%%(%**##(####(##(#*.((/(,,("<<std::endl;
     std::cout<<"#######################################################################################"<<std::endl;
-    std::cout<<"                     RELATIVISTIC VISCOUS HYDR0DYNAMICS SIMULATOR                      "<<std::endl;
+    std::cout<<"                    VISCOUS RESISTIVE MAGNETOHYDRODYNAMIC SIMULATOR                    "<<std::endl;
     std::cout<<"#######################################################################################"<<std::endl;
     std::cout<<"    Vinícius Franção, Jonatan Sola, Kevin Pala, Gabriel Denicol & Frédérique Grassi    "<<std::endl;
     std::cout<<"#######################################################################################"<<std::endl;
