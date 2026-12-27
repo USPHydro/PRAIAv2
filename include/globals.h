@@ -100,6 +100,13 @@ class Globals{
            field_smearing_t = 0.8,    // spline h in x and y (fm), mode 0
            field_smearing_eta = 0.8;  // spline h in eta, mode 0
 
+    // Derivatives of the electromagnetic field and vacuum particles around the fluid
+    int field_gradient_mode = 1,       // 0: symmetric form in both equations, 1: energy-conserving form
+        vacuum_field_mode = 0;         // 1: field-only particles around the fluid, hydrodynamic_mode = 1
+    double vacuum_radius = 0.,         // transverse radius of the vacuum (fm), 0: automatic
+           vacuum_absorb_width = 3.,   // width of the outer layer that absorbs the field (fm)
+           vacuum_absorb_rate = 4.;    // absorption rate at the outer boundary (1/fm)
+
     double tauvT_b = 0.2,          // tau_V = tauvT_X/T
            tauvT_q = 0.2,
            tauvT_5 = 0.2,

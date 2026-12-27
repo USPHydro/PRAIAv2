@@ -8,7 +8,9 @@
 #include "particle.h"
 #include "grid2.h"
 #include "globals.h"
+#include "field_sph.h"
 #include <fstream>
+#include <memory>
 #include <vector>
 
 
@@ -24,6 +26,8 @@ class ParticleSystem{
 
     int protons = 0;
     Grid* grid;
+
+    std::unique_ptr<FieldSPH> field_sph; // field_gradient_mode = 1, also holds the vacuum particles
 
     IC* ic;
     EOS* eos;
@@ -235,6 +239,7 @@ class ParticleSystem{
     void computeSpectatorField(int i);
     void computeConservedCharges(double);
     void initializeElectromagnetism();
+    void addFieldRates();
 
 
     void setGrids();

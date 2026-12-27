@@ -225,6 +225,23 @@ With `hydrodynamic_mode = 1` and `electromagnetic_field_mode >= 1`, the initial 
 - The code prints the initial electric charge in the fluid next to the number of participant protons. They differ, because part of the charge is outside the fluid.
 - **Change of behavior:** earlier versions smoothed the field with a truncated kernel of fixed width 0.8. `participant_field_mode = 0` uses the complete kernel and does not reproduce them exactly.
 
+### Electromagnetic field: derivatives and vacuum particles
+
+| Option | Default | Meaning |
+|---|---|---|
+| `field_gradient_mode` | 1 | `0` symmetric SPH form in both Maxwell equations, `1` energy-conserving form |
+| `vacuum_field_mode` | 1 with `hydrodynamic_mode = 1`, `participant_field_mode = 1` and `field_gradient_mode = 1`, otherwise 0 | `1` field-only particles around the fluid |
+| `vacuum_radius` | 0 | Transverse radius of the vacuum in fm. `0`: fluid radius + `final_time` - `initial_time` + 1 fm |
+| `vacuum_absorb_width` | 3 | Width in fm of the outer layer that absorbs the field |
+| `vacuum_absorb_rate` | 4 | Absorption rate at the outer boundary, in 1/fm |
+
+- **Why:** particles at the edge of the fluid have neighbors on one side only. With `field_gradient_mode = 0` the sums behave as if the field dropped to zero there, which creates a false wave that travels inwards and makes the field at the center grow at late times.
+- **Derivatives:** in mode 1 the curl of B is symmetric, the curl of E uses differences, and the velocity term is half of each. The field energy is then conserved by the sums, for any arrangement of the particles.
+- **Vacuum particles** carry the field only: no current, no energy, no pressure. The hydrodynamic equations do not see them, and they are not written to the output. They start on the lattice of the fluid particles (one per site up to 2h from the fluid, one per 2x2x2 sites beyond), and are pushed by the fluid.
+- The vacuum covers the transverse plane, not the two ends in η.
+- `field_gradient_mode = 0` with `vacuum_field_mode = 0` reproduces the earlier versions. The vacuum is not allowed with `field_gradient_mode = 0`, because the field then grows without limit outside the fluid.
+- `hydrodynamic_mode = 0` (Gubser, Bjorken) has no vacuum, since the field outside the initial condition file is not known.
+
 ### Example configurations
 
 | File | Description |

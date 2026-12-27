@@ -1,0 +1,423 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazilian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[skip=6pt]{caption}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\Dt}{\frac{\dd}{\dd x^0}}
+\newcommand{\Ss}{\mathcal{S}}
+\newcommand{\Dd}{\mathcal{D}}
+\newcommand{\GeV}{\,\mathrm{GeV}}
+\newcommand{\fm}{\,\mathrm{fm}}
+\newcommand{\uB}{$10^{-4}\,m_\pi^2$}
+\newcommand{\nl}{ (não lido na íntegra)}
+\numberwithin{equation}{section}
+
+\title{Campo eletromagnético na borda do fluido:\\ origem da subida tardia e correção no PRAIA}
+\author{Notas para o PRAIA}
+\date{26 de dezembro de 2026}
+\hypersetup{pdftitle={Campo eletromagnético na borda do fluido}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Nas rodadas AMPT, o campo magnético do fluido no centro para de cair e volta a crescer a partir de uns $4{,}5\fm$. Estas notas mostram que o crescimento não é gerado pela corrente do fluido. Ele nasce na borda, onde as partículas SPH só têm vizinhas de um lado e a soma simétrica trata o campo como se ele caísse a zero. Isso cria uma onda falsa que anda para dentro perto da velocidade da luz. A correção tem duas partes, e nenhuma basta sozinha: uma forma das derivadas que conserva a energia do campo na soma sobre as partículas, e partículas de vácuo, que só têm campo, em volta do fluido.
+\end{abstract}
+
+\tableofcontents
+
+\section{Convenções}
+
+\begin{itemize}[leftmargin=*]
+\item Métrica $(+,-,-,-)$ e coordenadas de Milne $(x^0,x,y,\eta)$, com $x^0=\tau$. Índices $i,j$ são espaciais, e $v^i=u^i/u^0$.
+\item O campo do fluido é $F^{\mu\nu}$, com dual $G^{\mu\nu}$. As componentes medidas no centro são $E_x=F^{10}$, $E_y=F^{20}$, $B_x=x^0F^{32}$, $B_y=-x^0F^{31}$ e $B^\eta=F^{21}$. O campo dos espectadores é somado à parte e não entra aqui.
+\item O $B^\mu$ guardado no código tem o sinal oposto ao do campo físico. Nestas notas $B$ é o campo físico.
+\item $W_{ab}=W(|\mathbf r_a-\mathbf r_b|,h)$ é o kernel, $\nabla^j_a W_{ab}$ é a derivada em $\mathbf r_a$, $\nu_a$ é a massa SPH e $d_a=\sum_b\nu_bW_{ab}$. Aqui $a,b$ são partículas.
+\item Os campos estão em \uB. O evento é Au--Au a $39\GeV$, 30--40\%, evento 63, com $h=0{,}45\fm$, $x^0_0=0{,}8\fm$ e $\sigma_{el}=0{,}2\,T$.
+\end{itemize}
+
+\section{O problema}
+
+Em todas as rodadas com hidrodinâmica o campo do fluido no centro sobe no fim. No evento 63, $|B|$ cai de $175$ em $0{,}8\fm$ até $3{,}6$ em $4{,}65\fm$ e volta a $9{,}6$ em $6{,}3\fm$. Reduzir o passo de tempo não muda isso, desligar a força do campo sobre o fluido também não, e aumentar $h$ para $0{,}6\fm$ diminui a subida.
+
+A pergunta é se a subida é física, ou seja, se a corrente do fluido gera esse campo.
+
+\section{Diagnóstico}
+
+\subsection{Referência: o campo que a corrente da rodada gera}
+
+A rodada gravou, em 12 instantes de $0{,}8$ a $6{,}3\fm$, a posição, a velocidade e a corrente $J^\mu=n_Qu^\mu+V_Q^\mu$ de cada partícula. Com essa corrente, as equações de Maxwell foram resolvidas fora do PRAIA de duas maneiras independentes:
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Potenciais retardados} em espaço aberto. Cada partícula contribui com
+\begin{equation}
+A^\mu(x)=\frac{\mu_0}{4\pi}\sum_a\left.\frac{(\nu_a/d_a)\,x^0J_a^\mu}{\left|(x-x_a)\cdot\dd x_a/\dd x^0\right|}\right|_{\text{ret}},
+\end{equation}
+somada ao campo que os prótons emitiram antes de $x^0_0$.
+\item \textbf{Malha} em Milne com $|x|,|y|<18\fm$ e $|\eta|<8{,}2$, bem maior que o fluido e com vácuo em volta. O campo inicial é o mesmo do PRAIA.
+\end{enumerate}
+
+\begin{table}[ht]
+\centering
+\caption{$|B|$ do fluido no centro (\uB).}
+\label{tab:centro}
+\begin{tabular}{lcccccc}
+\toprule
+$\tau$ (fm) & 1,3 & 3,0 & 4,0 & 4,8 & 5,6 & 6,25\\
+\midrule
+Potenciais retardados & 75,3 & 13,0 & 5,0 & 2,5 & 1,3 & 1,5\\
+Malha & 74,3 & 12,5 & 4,8 & 2,5 & 1,4 & 1,2\\
+PRAIA & 76,5 & 12,4 & 5,0 & 3,7 & 5,7 & 9,3\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As duas contas concordam entre si durante toda a rodada, e com o PRAIA até uns $4\fm$ (Tabela~\ref{tab:centro}). Depois, a corrente gera um campo que continua caindo. A mesma corrente não pode gerar dois campos, então \textbf{a subida vem do cálculo do campo no PRAIA}. Daqui em diante, a malha é a referência.
+
+A corrente gravada também saiu do PRAIA, e sua parte de condução depende do campo elétrico já errado. Isso não muda a conclusão acima, mas significa que a referência não é o valor final do campo: numa rodada corrigida a corrente também muda.
+
+\subsection{Onde o erro nasce}
+
+A Tabela~\ref{tab:erro} mostra o erro do $B$ do PRAIA em cada faixa de distância do centro. Em $1{,}3\fm$ ele já é maior que o próprio campo para $r>5\fm$ e ainda não existe para $r<4\fm$. Depois anda para dentro, perto de $1\fm$ a cada $1\fm$ de tempo, e chega ao centro por volta de $5\fm$.
+
+\begin{table}[ht]
+\centering
+\caption{Erro de $B$ (raiz da média quadrática, \uB) por faixa de $r$, com $|\eta|<0{,}5$.}
+\label{tab:erro}
+\begin{tabular}{lcccccccc}
+\toprule
+ & \multicolumn{8}{c}{início da faixa de 1 fm em $r$ (fm)}\\
+\cmidrule(l){2-9}
+$\tau$ (fm) & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7\\
+\midrule
+\multicolumn{9}{l}{\emph{PRAIA, rodada original}}\\
+1,3 & 2,7 & 2,1 & 1,7 & 1,9 & 3,8 & 35,5 & 54,1 & 78,5\\
+3,3 & 0,9 & 1,5 & 3,3 & 9,2 & 16,1 & 15,8 & 28,8 & 50,4\\
+5,3 & 4,2 & 6,6 & 8,9 & 9,2 & 9,3 & 7,2 & 6,7 & 15,3\\
+6,3 & 9,3 & 9,3 & 8,1 & 9,4 & 9,6 & 7,3 & 6,7 & 7,4\\
+\midrule
+\multicolumn{9}{l}{\emph{Com as duas correções, sobre o mesmo fluido gravado}}\\
+1,3 & 2,7 & 2,1 & 1,7 & 1,5 & 1,3 & 1,1 & 1,1 & 1,4\\
+3,3 & 1,1 & 1,3 & 1,2 & 1,2 & 1,2 & 1,2 & 3,5 & 8,0\\
+5,3 & 1,0 & 1,0 & 1,1 & 1,1 & 1,1 & 0,9 & 1,1 & 2,3\\
+6,3 & 1,1 & 0,9 & 0,9 & 1,0 & 1,0 & 1,0 & 1,4 & 1,8\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Por que o erro nasce}
+
+No PRAIA as duas equações de Maxwell usam a forma simétrica da derivada,
+\begin{equation}
+\Ss^j[A]_a=d_a\sum_b\nu_b\left(\frac{A_a}{d_a^2}+\frac{A_b}{d_b^2}\right)\nabla^j_aW_{ab}.
+\label{eq:S}
+\end{equation}
+Para um campo uniforme a derivada deveria ser zero, mas a soma dá
+\begin{equation}
+\Ss^j[A]_a=A\,e^j_a,\qquad e^j_a=d_a\sum_b\nu_b\left(\frac{1}{d_a^2}+\frac{1}{d_b^2}\right)\nabla^j_aW_{ab}.
+\label{eq:fecho}
+\end{equation}
+No interior as vizinhas de um lado cancelam as do outro e $e^j_a\simeq0$. Na última camada falta um lado, e $|\mathbf e_a|\simeq 1/h\simeq2{,}2\fm^{-1}$. A soma lê a falta de vizinhas como se o campo caísse a zero logo depois da borda, e o rotacional ganha um termo que não existe.
+
+Isso foi medido em $x^0_0$, onde o campo é conhecido por fórmula: é o campo dos prótons que o próprio PRAIA põe nas partículas. A Tabela~\ref{tab:rot} compara a componente do rotacional que faz $B_y$ mudar, $\partial_xE_z-(1/x^0)\,\partial_\eta E_x$, com $E_z=x^0F^{30}$.
+
+\begin{table}[ht]
+\centering
+\caption{Componente $y$ do rotacional de $E$ em $x^0_0=0{,}8\fm$, em $10^{-4}\,m_\pi^2/$fm. As duas últimas linhas são raízes da média quadrática com $|\eta|<0{,}5$. A beirada é o conjunto com $|\mathbf e_a|>0{,}3\fm^{-1}$.}
+\label{tab:rot}
+\begin{tabular}{lrr}
+\toprule
+ & fórmula & PRAIA\\
+\midrule
+dentro, $x=-3{,}13\fm$ & $-20{,}5$ & $-22{,}6$\\
+última camada, $x=-5{,}56\fm$ & $-59$ & $-377$\\
+\midrule
+todas com $r<3\fm$ & 97,7 & 94,6\\
+beirada & 36,1 & 172,2\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{A prova}
+
+O campo foi refeito sobre o fluido gravado com as derivadas do PRAIA, e a conta reproduz a rodada: em $6\fm$, $B_y=-7{,}8$ no centro, contra $-7{,}6$ do PRAIA. Depois o campo foi trocado pelo da referência \emph{somente} nas partículas com $|\mathbf e_a|>0{,}3\fm^{-1}$, que são 34\% das partículas no início e 16\% no fim, contando as pontas em $\eta$ e as falhas entre os grumos do AMPT. A subida some (Figura~\ref{fig:origem}): em $6{,}3\fm$, $|B|=1{,}4$ no centro, contra $9{,}6$ do PRAIA e $1{,}2$ da referência.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/edge_error_origin.png}
+\caption{Esquerda: $|B|$ no centro. Direita: erro do $B$ do PRAIA contra a distância do centro, em seis tempos. O erro começa fora e anda para o centro.}
+\label{fig:origem}
+\end{figure}
+
+\section{A correção}
+
+\subsection{Derivadas que conservam a energia do campo}
+\label{sec:energia}
+
+As variáveis são $f^i=x^0F^{0i}$ e $g^i=x^0G^{0i}$. As outras componentes saem da dualidade, $F^{12}=-x^0G^{03}$, $F^{31}=-G^{02}/x^0$ e $F^{23}=-G^{01}/x^0$, e trocando $F\leftrightarrow G$ o sinal se inverte. Maxwell fica
+\begin{align}
+\partial_0f^i&=[\mathcal R(g)]^i+\mu_0x^0J^i,&
+\partial_0g^i&=-[\mathcal R(f)]^i,
+\label{eq:max}
+\end{align}
+com o rotacional em Milne
+\begin{equation}
+\mathcal R(b)=\left(-x^0\partial_yb^3+\frac{\partial_\eta b^2}{x^0},\;\;x^0\partial_xb^3-\frac{\partial_\eta b^1}{x^0},\;\;\frac{\partial_yb^1-\partial_xb^2}{x^0}\right).
+\end{equation}
+Seguindo a partícula, com $\dd d/\dd x^0=-d\,\partial_jv^j$, cada componente $Q=f^i$ ou $g^i$ obedece a
+\begin{equation}
+\Dt\left(\frac Qd\right)=\frac1d\left[\partial_0Q+\partial_j(v^jQ)\right].
+\label{eq:lagr}
+\end{equation}
+
+Além da forma simétrica \eqref{eq:S}, existe a forma de diferença,
+\begin{equation}
+\Dd^j[A]_a=\frac1{d_a}\sum_b\nu_b\,(A_b-A_a)\,\nabla^j_aW_{ab},
+\label{eq:D}
+\end{equation}
+que dá zero para um campo uniforme mesmo na borda. As duas são adjuntas com o peso $w_a=\nu_a/d_a$, o volume da partícula: para quaisquer $A$ e $C$ e qualquer arranjo das partículas,
+\begin{equation}
+\sum_aw_a\,A_a\,\Ss^j[C]_a+\sum_aw_a\,C_a\,\Dd^j[A]_a=0 .
+\label{eq:adj}
+\end{equation}
+A demonstração usa só $\nabla_aW_{ab}=-\nabla_bW_{ab}$. Trocando $a\leftrightarrow b$ e tirando a média, o primeiro termo é $\tfrac12\sum_{ab}\nu_a\nu_b(A_a-A_b)(C_a/d_a^2+C_b/d_b^2)\nabla^j_aW_{ab}$ e o segundo é o mesmo com $(A_b-A_a)$.
+
+\paragraph{Rotacionais.} A energia do campo por unidade de $\eta$ é
+\begin{equation}
+U=\frac12\sum_aw_a\left[\frac{(f^1)^2+(f^2)^2+(g^1)^2+(g^2)^2}{x^0}+x^0\big((f^3)^2+(g^3)^2\big)\right]_a .
+\end{equation}
+Usando $\Ss$ no rotacional de $g$ (a equação de $E$) e $\Dd$ no rotacional de $f$ (a equação de $B$), os termos se cancelam aos pares pela \eqref{eq:adj}, como em $f^1\partial_yg^3+g^3\partial_yf^1$. A troca entre $E$ e $B$ não cria nem destrói energia. Com $\Ss$ nas duas equações esse cancelamento não existe, e a energia pode crescer sem limite.
+
+\paragraph{Termo com a velocidade.} O termo $\partial_j(v^jQ)$ da \eqref{eq:lagr} é escrito pela metade em cada forma,
+\begin{equation}
+\partial_j(v^jQ)\;\to\;\tfrac12\,\Ss^j[v^jQ]_a+\tfrac12\,v^j_a\,\Dd^j[Q]_a+\tfrac12\,Q_a\,\Dd^j[v^j]_a .
+\label{eq:vel}
+\end{equation}
+Pela \eqref{eq:adj}, os dois primeiros termos somam zero em $\sum_aw_aQ_a[\dots]$. O último é compensado pela mudança do volume, porque a soma $d_a=\sum_b\nu_bW_{ab}$ dá exatamente $\dd d_a/\dd x^0=-d_a\Dd^j[v^j]_a$:
+\begin{equation}
+\Dt\sum_aw_aQ_a^2=\Dt\sum_a\nu_ad_a\left(\frac{Q_a}{d_a}\right)^2=\sum_aw_aQ_a^2\,\Dd^j[v^j]_a-\sum_aw_aQ_a^2\,\Dd^j[v^j]_a=0 .
+\end{equation}
+
+Na soma da \eqref{eq:vel} os termos com $Q_a$ dos dois primeiros se cancelam, e a taxa de cada partícula fica simples de programar:
+\begin{equation}
+\frac1{d_a}\partial_j(v^jQ)\;\to\;\sum_b\nu_b\left[\frac{Q_b}{2}\left(\frac{v_b^j}{d_b^2}+\frac{v_a^j}{d_a^2}\right)+\frac{Q_a}{2}\,\frac{v_b^j-v_a^j}{d_a^2}\right]\nabla^j_aW_{ab}.
+\end{equation}
+
+A conservação vale para as somas em cada instante. O passo de tempo finito ainda introduz um erro da ordem do integrador, e a corrente continua trocando energia com o fluido, como deve ser.
+
+\subsection{Partículas de vácuo}
+
+A forma acima não deixa a energia crescer, mas na borda livre o campo ainda reflete, porque fora do fluido não há nada que o leve embora. As partículas de vácuo preenchem esse espaço.
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{O que têm:} só $f^i$ e $g^i$. Não têm corrente, energia nem pressão, a hidrodinâmica não as enxerga e elas não vão para a saída. A densidade $d_f=\sum_b\nu_bW_{ab}$ usada nas derivadas do campo soma também o vácuo. A densidade $d$ da hidrodinâmica continua só com o fluido.
+\item \textbf{Onde ficam:} na mesma rede das partículas do fluido em $x^0_0$. Até $2h$ do fluido há uma por sítio, com $\nu=1$, inclusive nas falhas entre os grumos. Mais longe há uma a cada $2\times2\times2$ sítios, com $\nu=8$.
+\item \textbf{Campo inicial:} a mesma fórmula dos prótons participantes usada no fluido.
+\item \textbf{Velocidade:} a média das vizinhas, com peso $\nu_b(2-r_{ab}/h)^3$, refeita a cada estágio. O fluido fixa o valor na borda e a camada externa fica parada, então o vácuo é empurrado e as partículas não se atravessam. Se elas se atravessassem, a \eqref{eq:lagr} deixaria de valer na forma usada, porque ela supõe uma velocidade só em cada ponto.
+\item \textbf{Fronteira externa:} nos últimos $3\fm$ o campo é absorvido, com taxa $\gamma=\gamma_0\,p^2$ e $p$ de 0 a 1 na camada, para não voltar.
+\end{itemize}
+
+\subsection{Nenhuma das duas basta sozinha}
+
+\begin{table}[ht]
+\centering
+\caption{$|B|$ no centro (\uB), com o campo refeito sobre o mesmo fluido gravado.}
+\label{tab:partes}
+\begin{tabular}{lcccccc}
+\toprule
+$\tau$ (fm) & 2,8 & 3,8 & 4,8 & 5,3 & 5,8 & 6,3\\
+\midrule
+PRAIA, rodada original & 14,9 & 6,0 & 3,7 & 4,6 & 6,7 & 9,6\\
+Só o vácuo & 14,7 & 6,0 & 2,5 & 2,0 & 1,5 & 1,1\\
+Só as derivadas novas & 14,7 & 5,9 & 2,9 & 2,7 & 3,3 & 5,1\\
+As duas & 14,7 & 5,8 & 2,5 & 2,0 & 1,7 & 1,3\\
+\midrule
+Referência & 14,8 & 6,0 & 2,5 & 1,7 & 1,3 & 1,2\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{Só o vácuo}, com $\Ss$ nas duas equações: o centro fica certo, mas o campo explode em $r>6\fm$. O erro em $8<r<9\fm$ passa de $10^2$ em $2{,}8\fm$ para $10^6$ em $5{,}3\fm$. Por isso o código não aceita essa combinação.
+\item \textbf{Só as derivadas novas:} a subida diminui e continua.
+\end{itemize}
+
+Com as duas, a média de $|B|$ no fluido com $e>0{,}25\GeV/\mathrm{fm}^3$ e $|\eta|<0{,}5$ fica a até 6\% da referência em toda a rodada (Figura~\ref{fig:vacuo} e Tabela~\ref{tab:media}).
+
+\begin{table}[ht]
+\centering
+\caption{Média de $|B|$ (\uB) no fluido com $e>0{,}25\GeV/\mathrm{fm}^3$ e $|\eta|<0{,}5$.}
+\label{tab:media}
+\begin{tabular}{lcccccc}
+\toprule
+$\tau$ (fm) & 1,3 & 2,3 & 3,3 & 4,3 & 5,3 & 6,3\\
+\midrule
+PRAIA, rodada original & 40,7 & 19,9 & 15,0 & 11,8 & 9,4 & 9,9\\
+Com as duas correções & 41,0 & 16,3 & 9,5 & 6,3 & 3,4 & 1,9\\
+Referência & 39,9 & 15,9 & 9,3 & 6,2 & 3,3 & 1,8\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/vacuum_test.png}
+\caption{$|B|$ no centro (esquerda) e médio no fluido com $e>0{,}25\GeV/\mathrm{fm}^3$ (direita), sobre o fluido gravado.}
+\label{fig:vacuo}
+\end{figure}
+
+\subsection{Sobre a mudança anterior}
+
+O commit \texttt{3aef286}, já revertido em \texttt{d6071de}, usava $\Dd$ em toda a equação de $G$, inclusive no termo com a velocidade. O rotacional estava certo, mas o termo $\partial_j(v^jQ)$ só com $\Dd$ não conserva a energia. A conta que o justificava era para o fluido parado, onde esse termo não aparece. Nas rodadas AMPT o fluido se move, e elas quebraram. Essa é a explicação mais provável, mas não foi testada isoladamente. A \eqref{eq:vel} trata esse termo.
+
+\section{Implementação no PRAIA}
+
+O código novo está em \texttt{include/field\_sph.h} e \texttt{src/field\_sph.cpp}, na classe \texttt{FieldSPH}. Os pontos de contato com o que já existia são poucos:
+
+\begin{itemize}[leftmargin=*]
+\item \texttt{computeGradients} deixa de somar \texttt{\_F\_} e \texttt{\_G\_} quando \texttt{field\_gradient\_mode = 1}. Depois dele, \texttt{update} chama \texttt{FieldSPH::computeRates}, que soma as taxas novas em \texttt{\_F\_} e \texttt{\_G\_}.
+\item \texttt{loadElectromagneticDynamics} usa $\dot d_f/d_f$ no lugar de $\dot d/d$. O resto, incluindo o acoplamento com $Du^\mu$, não muda.
+\item \texttt{initializeElectromagnetism} cria o vácuo e dá a ele o campo dos prótons.
+\item \texttt{evolve} guarda e soma os estágios de Runge--Kutta do vácuo junto com os do fluido.
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{Opções novas no arquivo de configuração.}
+\begin{tabular}{ll>{\raggedright\arraybackslash}p{8.6cm}}
+\toprule
+Opção & Padrão & Significado\\
+\midrule
+\texttt{field\_gradient\_mode} & 1 & 0: forma simétrica nas duas equações (PRAIA atual). 1: forma da Seção~\ref{sec:energia}\\
+\texttt{vacuum\_field\_mode} & 1 ou 0 & 1: partículas de vácuo. O padrão é 1 com \texttt{hydrodynamic\_mode = 1}, \texttt{participant\_field\_mode = 1} e \texttt{field\_gradient\_mode = 1}, e 0 nos outros casos\\
+\texttt{vacuum\_radius} & 0 & Raio do vácuo em fm. 0: raio do fluido $+$ \texttt{final\_time} $-$ \texttt{initial\_time} $+$ 1\\
+\texttt{vacuum\_absorb\_width} & 3 & Largura em fm da camada que absorve o campo\\
+\texttt{vacuum\_absorb\_rate} & 4 & $\gamma_0$, em fm$^{-1}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Um arquivo de configuração antigo, sem essas opções, passa a usar a correção. Para repetir uma rodada antiga, use \texttt{field\_gradient\_mode = 0}. Em \texttt{hydrodynamic\_mode = 0} (Gubser e Bjorken de arquivo) não há vácuo, porque o campo fora do arquivo não é conhecido.
+
+\section{Testes}
+
+As Tabelas~\ref{tab:erro}, \ref{tab:partes} e \ref{tab:media} vêm de um programa separado, que refaz só o campo sobre o fluido gravado. Os testes abaixo foram feitos com o próprio PRAIA modificado.
+
+\paragraph{Chave desligada.} Com \texttt{field\_gradient\_mode = 0}, os arquivos de saída são idênticos, byte a byte, aos do commit \texttt{d6071de} (evento 63 com $|\eta|<0{,}75$, quatro passos). Com o campo desligado, \texttt{evolution.dat} também é idêntico.
+
+\paragraph{Evento 63, resolução original.} Condição inicial tirada do primeiro instante gravado, com $|\eta|<2{,}5$ e equação de estado ideal, porque a tabela usada nas rodadas não estava disponível para o teste. A rodada foi parada em $1{,}35\fm$. A Tabela~\ref{tab:praia} mostra o erro contra a malha: na borda ele cai de dezenas para menos de 2.
+
+\begin{table}[ht]
+\centering
+\caption{Erro de $B$ (\uB) em $\tau=1{,}3\fm$ por faixa de $r$, com $|\eta|<0{,}5$.}
+\label{tab:praia}
+\begin{tabular}{lcccccccc}
+\toprule
+início da faixa (fm) & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7\\
+\midrule
+PRAIA, rodada original & 2,7 & 2,1 & 1,7 & 1,9 & 3,8 & 35,5 & 54,1 & 78,5\\
+PRAIA corrigido & 2,6 & 2,2 & 1,7 & 1,5 & 1,3 & 1,2 & 1,3 & 1,7\\
+Campo de referência & 72,5 & 65,3 & 54,5 & 44,6 & 37,8 & 32,6 & 26,8 & 24,5\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Evento 63, resolução menor.} Uma partícula a cada $2\times2\times2$, $h=0{,}9\fm$, rodada completa até o freeze-out em $5{,}15\fm$. Terminou normalmente. No centro, em $4{,}8\fm$, $|B|=2{,}6$ com a correção e $4{,}9$ sem ela, contra $2{,}7$ da referência. Para $8<r<10\fm$ o erro cai de $19{,}7$ para $6{,}5$. Nessa resolução o próprio $h$ já dá um erro de 3 a 5 no interior.
+
+\paragraph{Gubser.} Campo contra a solução exata em $\tau=1{,}5\fm$ (Tabela~\ref{tab:gubser}). Os dois erros caem do mesmo jeito quando a resolução aumenta. O da forma nova é um pouco maior em $E$ e cerca de 1,6 vez maior em $B^\eta$.
+
+\begin{table}[ht]
+\centering
+\caption{Gubser: erro relativo (raiz da média quadrática) para $r<3\fm$ em $\tau=1{,}5\fm$.}
+\label{tab:gubser}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{$E^x$} & \multicolumn{2}{c}{$B^\eta$}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+ & $h=0{,}18$ & $h=0{,}12$ & $h=0{,}18$ & $h=0{,}12$\\
+\midrule
+forma simétrica & 1,4\% & 0,7\% & 1,6\% & 0,9\%\\
+forma nova & 1,5\% & 0,8\% & 2,5\% & 1,5\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Bjorken com os prótons.} Numa cópia de teste, com a velocidade travada em $u=(1,0,0,0)$ e a carga andando com as coordenadas, $B_y$ no centro fica a 1,2\% da fórmula em $3{,}1\fm$, igual à forma simétrica. A rodada foi parada aí.
+
+\paragraph{Evento 63 completo.} Rodada feita no servidor, com a equação de estado e a configuração originais, 190\,110 partículas de vácuo e raio de $17{,}6\fm$. Terminou normalmente em $6{,}55\fm$, no mesmo tempo da antiga e sem energia negativa, em $372\,$s (a antiga levou $402\,$s). A carga total é a mesma, de $57{,}61$ a $57{,}64$. O campo no centro não volta a subir (Figura~\ref{fig:final}). A Tabela~\ref{tab:final} compara a média no fluido quente com a referência, refeita com a corrente \emph{desta} rodada: a diferença é de até 4\%.
+
+\begin{table}[ht]
+\centering
+\caption{Evento 63 completo: $|B|$ no centro e médio no fluido com $e>0{,}25\GeV/\mathrm{fm}^3$ e $|\eta|<0{,}5$ (\uB).}
+\label{tab:final}
+\begin{tabular}{lcccccc}
+\toprule
+$\tau$ (fm) & 1,3 & 2,8 & 3,8 & 4,8 & 5,8 & 6,3\\
+\midrule
+Centro, PRAIA antigo & 76,5 & 14,9 & 6,0 & 3,7 & 6,7 & 9,6\\
+Centro, PRAIA corrigido & 76,4 & 14,8 & 5,7 & 2,3 & 1,7 & 1,2\\
+Centro, referência & 74,3 & 14,8 & 6,0 & 2,5 & 1,4 & 1,5\\
+\midrule
+Média, PRAIA antigo & 40,7 & 16,8 & 13,3 & 10,3 & 8,9 & 9,9\\
+Média, PRAIA corrigido & 41,1 & 12,2 & 7,9 & 4,9 & 2,6 & 1,9\\
+Média, referência & 39,9 & 11,8 & 7,6 & 4,8 & 2,6 & 1,9\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/event63_corrected.png}
+\caption{Evento 63 completo: $|B|$ no centro (esquerda) e médio no fluido com $e>0{,}25\GeV/\mathrm{fm}^3$ (direita).}
+\label{fig:final}
+\end{figure}
+
+A hidrodinâmica quase não muda: em $6{,}3\fm$ a maior diferença entre as duas rodadas é de $10^{-4}$ do máximo em $e$ e $5\times10^{-4}$ em $u$. A corrente de condução muda. A carga levada por $V_Q^0$ (coluna 4 do \texttt{evolution.dat}) vai de $3{,}0$ para $6{,}1$ em $6{,}3\fm$, quase toda no fluido com $e<0{,}25\GeV/\mathrm{fm}^3$. Isso é o esperado: usando o $E$ da referência, $\sigma_{el}E^0$ dá $6{,}4$, e $V_Q$ segue esse valor com atraso de $\tau_V$. A rodada antiga era a que estava errada, porque o $E$ da borda também estava.
+
+\paragraph{O que falta testar.} Outras energias e centralidades, em especial $200\GeV$ e 0--5\%, e o teste de Bjorken de \texttt{hydrodynamic\_mode = 0} do repositório.
+
+\section{Relação com a literatura}
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{Par conjugado.} Que a forma de diferença é exata para um campo constante e a simétrica não, e que as duas formam um par conjugado, está na revisão de Price~\cite{price2012} (Seções 4.4 e 4.5).
+\item \textbf{Instabilidade na borda livre.} O caso mais próximo do nosso é o de Tricco e Price~\cite{tricco2012}. Eles tratam da limpeza de $\nabla\cdot B$ em magneto-hidrodinâmica SPH, que também é um par de equações de onda, e mostram que a energia só se conserva com um operador de cada tipo (Seção 4.2). No teste deles com um círculo de fluido e nada em volta (Seção 5.3), a mesma forma nas duas equações fica instável na borda, e o par conjugado fica estável. Lá a forma repetida era a de diferença; aqui era a simétrica.
+\item \textbf{Termo com a velocidade.} Metade divergência e metade advecção é a forma antissimétrica usada em dinâmica de fluidos para conservar a energia cinética, por exemplo em Morinishi e colaboradores~\cite{morinishi1998}\nl.
+\item \textbf{Falta de vizinhas na borda.} É um problema conhecido do SPH, discutido por exemplo por Randles e Libersky~\cite{randles1996}\nl.
+\item \textbf{Velocidade média das vizinhas.} A ideia de suavizar a velocidade para as partículas não se atravessarem é a do XSPH, de Monaghan~\cite{monaghan1989}\nl.
+\item \textbf{Camada que absorve.} Segue a ideia das camadas de amortecimento de Israeli e Orszag~\cite{israeli1981}\nl.
+\item \textbf{Malha da referência.} É a malha alternada de Yee~\cite{yee1966}\nl, escrita em coordenadas de Milne.
+\end{itemize}
+
+O conjunto usado aqui, com partículas de vácuo só para o campo em torno de um fluido relativístico em expansão, foi montado para este problema. Não encontrei um artigo com exatamente esse esquema, mas a busca foi curta. Os artigos marcados como não lidos na íntegra foram citados pelo método que introduzem ou descrevem, e devem ser lidos antes de entrar no artigo.
+
+\section{O que ainda não está resolvido}
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{Borda fria.} Para $r>7\fm$ sobra um erro de até uns 10 em $B$, maior que o próprio campo ali, e de até uns 30 em $E$, onde o campo é de 25 a 100. Essas partículas já estão frias, abaixo da densidade de energia de freeze-out. Somas sobre o fluido todo, como a coluna 4, ainda carregam esse erro.
+\item \textbf{Pontas em $\eta$.} O vácuo cobre só o plano transversal. Uma perturbação que sai da ponta $\eta_{\max}$ chega a $|\eta|=\eta_{\max}-\ln(x^0/x^0_0)$. A $39\GeV$, com $\eta_{\max}\simeq4{,}8$, isso é $|\eta|\simeq2{,}7$ em $6{,}3\fm$. A $200\GeV$, com $x^0_0=0{,}4\fm$, é $|\eta|\simeq1{,}6$ em $10\fm$.
+\item \textbf{Rodadas completas.} Os números de campo e de deriva do artigo precisam ser refeitos, porque a corrente de condução também muda quando o campo muda.
+\end{itemize}
+
+\begin{thebibliography}{9}
+\bibitem{price2012} D. J. Price, \emph{Smoothed particle hydrodynamics and magnetohydrodynamics}, J. Comput. Phys. \textbf{231}, 759 (2012). \href{https://doi.org/10.1016/j.jcp.2010.12.011}{doi:10.1016/j.jcp.2010.12.011}, \href{https://arxiv.org/abs/1012.1885}{arXiv:1012.1885}.
+\bibitem{tricco2012} T. S. Tricco e D. J. Price, \emph{Constrained hyperbolic divergence cleaning for smoothed particle magnetohydrodynamics}, J. Comput. Phys. \textbf{231}, 7214 (2012). \href{https://doi.org/10.1016/j.jcp.2012.06.039}{doi:10.1016/j.jcp.2012.06.039}, \href{https://arxiv.org/abs/1206.6159}{arXiv:1206.6159}.
+\bibitem{morinishi1998} Y. Morinishi, T. S. Lund, O. V. Vasilyev e P. Moin, \emph{Fully conservative higher order finite difference schemes for incompressible flow}, J. Comput. Phys. \textbf{143}, 90 (1998). \href{https://doi.org/10.1006/jcph.1998.5962}{doi:10.1006/jcph.1998.5962}.
+\bibitem{randles1996} P. W. Randles e L. D. Libersky, \emph{Smoothed particle hydrodynamics: Some recent improvements and applications}, Comput. Methods Appl. Mech. Eng. \textbf{139}, 375 (1996). \href{https://doi.org/10.1016/S0045-7825(96)01090-0}{doi:10.1016/S0045-7825(96)01090-0}.
+\bibitem{monaghan1989} J. J. Monaghan, \emph{On the problem of penetration in particle methods}, J. Comput. Phys. \textbf{82}, 1 (1989). \href{https://doi.org/10.1016/0021-9991(89)90032-6}{doi:10.1016/0021-9991(89)90032-6}.
+\bibitem{israeli1981} M. Israeli e S. A. Orszag, \emph{Approximation of radiation boundary conditions}, J. Comput. Phys. \textbf{41}, 115 (1981). \href{https://doi.org/10.1016/0021-9991(81)90082-6}{doi:10.1016/0021-9991(81)90082-6}.
+\bibitem{yee1966} K. S. Yee, \emph{Numerical solution of initial boundary value problems involving Maxwell's equations in isotropic media}, IEEE Trans. Antennas Propag. \textbf{14}, 302 (1966). \href{https://doi.org/10.1109/TAP.1966.1138693}{doi:10.1109/TAP.1966.1138693}.
+\end{thebibliography}
+
+\end{document}

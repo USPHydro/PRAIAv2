@@ -38,6 +38,11 @@ target_compile_options(gubser_ico PRIVATE
     -Wextra
 )
 
+# Allows the vectorization of sqrt and of the kernel branches in the neighbor loops
+set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/src/field_sph.cpp" PROPERTIES
+    COMPILE_OPTIONS "-fno-math-errno;-fno-trapping-math"
+)
+
 option(PRAIA_BUILD_TESTS "Build the PRAIA tests" OFF)
 if(PRAIA_BUILD_TESTS)
     enable_testing()

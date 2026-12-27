@@ -35,6 +35,9 @@ ParticleSystem::ParticleSystem(
     allocateMemory();
     setNu();
 
+    if(globals->electromagnetic_field_mode >= 1 && globals->field_gradient_mode == 1)
+        field_sph.reset(new FieldSPH(globals, sph_particle_number));
+
     if(globals->hydrodynamic_mode >= 1 && globals->electromagnetic_field_mode >= 1 )
         initializeElectromagnetism();
 
@@ -79,6 +82,9 @@ ParticleSystem::ParticleSystem(
 
     allocateMemory(); // Creates Arrays 
     setNu(); // Compute SPH mass
+
+    if(globals->electromagnetic_field_mode >= 1 && globals->field_gradient_mode == 1)
+        field_sph.reset(new FieldSPH(globals, sph_particle_number));
 
     if(globals->hydrodynamic_mode >= 1 && globals->electromagnetic_field_mode >= 1)
         initializeElectromagnetism(); // Initialize the Electromagnetic Field
@@ -602,7 +608,7 @@ void ParticleSystem::computeGradients(int i, double x0){
                 }
             }
 */
-            if(globals->electromagnetic_field_mode >= 1){
+            if(globals->electromagnetic_field_mode >= 1 && !field_sph){
                 for(int ii = 1; ii <= 3; ii++){ 
                     for(int ij = 1; ij <= 3; ij++){
                         _F_[ii][i] += nu[j]*x0*(
@@ -678,6 +684,18 @@ void ParticleSystem::computeGradients(int i, double x0){
     }
 };
 
+// Field derivatives of field_gradient_mode = 1. The factor 1/d is there because loadElectromagneticDynamics
+// multiplies _F_ and _G_ by d, the SPH density without the vacuum particles.
+void ParticleSystem::addFieldRates(){
+    #pragma omp parallel for
+    for(int i = 0; i < sph_particle_number; i++){
+        for(int ii = 1; ii <= 3; ii++){
+            _F_[ii][i] += field_sph->rate_F[ii - 1][i]/d[i];
+            _G_[ii][i] += field_sph->rate_G[ii - 1][i]/d[i];
+        }
+    }
+}
+
 // Compute Gradients and Derivatives
 void ParticleSystem::update(double x0, int rk){
     g[3][3] = -1./x0/x0;
@@ -715,6 +733,11 @@ void ParticleSystem::update(double x0, int rk){
     for(int i = 0; i < sph_particle_number; i++){
         computeGradients(i, x0);
         
+    }
+
+    if(field_sph){
+        field_sph->computeRates(this, x0, rk);
+        addFieldRates();
     }
 
     #pragma omp parallel for 
@@ -832,6 +855,7 @@ void ParticleSystem::evolve(double x0){
     //COMPUTE QUANTITIES IN RUNGE KUTTA STEPS
     for(int rk = 0; rk < globals->rkn ; rk++){
         if(rk != 0) update(x0 + globals->rk1[rk]*globals->time_step, rk);
+        if(field_sph) field_sph->storeIncrements(rk);
 
         #pragma omp parallel for 
         for(int i = 0; i < sph_particle_number; i++){
@@ -959,6 +983,8 @@ void ParticleSystem::evolve(double x0){
             }
         }
     }
+
+    if(field_sph) field_sph->advance();
 
     // ATUALIZE THE NEXT STEP
     #pragma omp parallel for 
@@ -1735,6 +1761,30 @@ void ParticleSystem::initializeElectromagnetism(){
             vecParticle[i]->B[mu] += GG[mu][nu][i]*u_[nu][i];
         }
         }
+    }
+
+    // Vacuum particles: the same field of the participant protons, outside the fluid
+    if(field_sph && globals->vacuum_field_mode >= 1){
+        field_sph->buildVacuum(this, [&](double x1, double x2, double x3, double (&field)[5]){
+            for(double &component : field) component = 0.;
+            for(size_t i_part = 0; i_part < vecParticipant.size(); i_part++){
+                const double X = x1 - vecParticipant[i_part]->x,
+                             Y = x2 - vecParticipant[i_part]->y;
+                for(int i_int = 0; i_int < n; i_int++){
+                    const double y_b = yi + dy*double(i_int),
+                                 ETA = x3 - y_b,
+                                 Z = x0*sinh(ETA),
+                                 p = (i_int == 0 || i_int == n-1) ? 1./2. : 1.,
+                                 w = alpha*protonFieldFactor(sqrt(X*X + Y*Y + Z*Z), sigma)*p*dy
+                                     *a*exp(a*y_b*vecParticipant[i_part]->y_b)/(2.*sinh(a*y0));
+                    field[0] += cosh(ETA)*X*w;         // F10
+                    field[1] += cosh(ETA)*Y*w;         // F20
+                    field[2] += Z/x0*w;                // F30
+                    field[3] += sinh(ETA)*X/x0*w;      // F31 = -By
+                    field[4] += sinh(ETA)*Y/x0*w;      // F32 = Bx
+                }
+            }
+        });
     }
 
     //exit(0);

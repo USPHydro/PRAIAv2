@@ -800,15 +800,18 @@ void ParticleSystem::loadElectromagneticDynamics(int i){
 
     inversion4x4(M_B, M_B_inv);
 
+    // (1/d) dd/dx0 of the density used in the field sums
+    const double dlnd = field_sph ? field_sph->expansion[i] : dd[i]/d[i];
+
     double aG[4] = {0,0,0,0}, aF[4] = {0,0,0,0}, ddE[4] = {0,0,0,0}, ddB[4] = {0,0,0,0};
 
     for(int ii = 1; ii <= 3; ii++){
 
-        aG[ii] =   u[0][i]*(dd[i]/d[i] - 1./x0)*GG[0][ii][i] 
+        aG[ii] =   u[0][i]*(dlnd - 1./x0)*GG[0][ii][i] 
                  + u[0][i]*d[i]/x0*_G_[ii][i]
                  + u[3][i]*(x0)*GG[3][ii][i];
 
-        aF[ii] =   u[0][i]*(dd[i]/d[i] - 1./x0)*FF[0][ii][i] 
+        aF[ii] =   u[0][i]*(dlnd - 1./x0)*FF[0][ii][i] 
                  + u[0][i]*d[i]/x0*_F_[ii][i]
                  + u[3][i]*(x0)*FF[3][ii][i];
 

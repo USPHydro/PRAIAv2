@@ -812,6 +812,35 @@ Globals::Globals(int argc, char** argv){
     [DEFAULT = 0.8]
     )", cxxopts::value<double>())
 
+        ("field_gradient_mode", R"(
+    SPH derivatives of the electromagnetic field
+    [DEFAULT = 1]
+    0 - Symmetric form in both Maxwell equations
+    1 - Energy-conserving form
+    )", cxxopts::value<int>())
+
+        ("vacuum_field_mode", R"(
+    Field-only particles around the fluid, for hydrodynamic_mode = 1 and field_gradient_mode = 1
+    [DEFAULT = 1]
+    0 - Off
+    1 - On
+    )", cxxopts::value<int>())
+
+        ("vacuum_radius", R"(
+    Transverse radius of the vacuum (fm)
+    [DEFAULT = 0: fluid radius + final_time - initial_time + 1 fm]
+    )", cxxopts::value<double>())
+
+        ("vacuum_absorb_width", R"(
+    Width of the outer layer that absorbs the field (fm)
+    [DEFAULT = 3]
+    )", cxxopts::value<double>())
+
+        ("vacuum_absorb_rate", R"(
+    Absorption rate at the outer boundary (1/fm)
+    [DEFAULT = 4]
+    )", cxxopts::value<double>())
+
         ("tauvt_b", R"(
     C_B in tau_V = C_B/T for the baryon diffusion
     [DEFAULT = tauvt]
@@ -1125,6 +1154,12 @@ Globals::Globals(int argc, char** argv){
     this->proton_sigma = getDbl("proton_sigma", 0.485);
     this->field_smearing_t = getDbl("field_smearing_t", 0.8);
     this->field_smearing_eta = getDbl("field_smearing_eta", 0.8);
+    this->field_gradient_mode = getInt("field_gradient_mode", 1);
+    this->vacuum_field_mode = getInt("vacuum_field_mode",
+        hydrodynamic_mode == 1 && electromagnetic_field_mode >= 1 && field_gradient_mode == 1 && participant_field_mode == 1);
+    this->vacuum_radius = getDbl("vacuum_radius", 0.);
+    this->vacuum_absorb_width = getDbl("vacuum_absorb_width", 3.);
+    this->vacuum_absorb_rate = getDbl("vacuum_absorb_rate", 4.);
     this->conductivity_mode = getInt("conductivity_mode", 0);
     this->charge_eos_mode = getInt("charge_eos_mode", 0);
     this->chi_b = getDbl("chi_b", 1./3.);
@@ -1143,6 +1178,17 @@ Globals::Globals(int argc, char** argv){
     }
     if(!(proton_sigma > 0.) || !(field_smearing_t > 0.) || !(field_smearing_eta > 0.)){
         std::cerr << "Error: proton_sigma, field_smearing_t and field_smearing_eta must be positive." << std::endl;
+        exit(1);
+    }
+
+    if(field_gradient_mode != 0 && field_gradient_mode != 1){
+        std::cerr << "Error: field_gradient_mode must be 0 (symmetric) or 1 (energy-conserving)." << std::endl;
+        exit(1);
+    }
+    if(vacuum_field_mode >= 1 && electromagnetic_field_mode >= 1
+       && (hydrodynamic_mode != 1 || field_gradient_mode != 1 || participant_field_mode != 1)){
+        std::cerr << "Error: vacuum_field_mode = 1 needs hydrodynamic_mode = 1, field_gradient_mode = 1 "
+                     "and participant_field_mode = 1." << std::endl;
         exit(1);
     }
 
@@ -1241,6 +1287,11 @@ Globals::Globals(int argc, char** argv){
               <<" surface_format = " << surface_format << " \n"
               <<" participant_field_mode = " << participant_field_mode << " \n"
               <<" proton_sigma = " << proton_sigma << " \n"
+              <<" field_gradient_mode = " << field_gradient_mode << " \n"
+              <<" vacuum_field_mode = " << vacuum_field_mode << " \n"
+              <<" vacuum_radius = " << vacuum_radius << " \n"
+              <<" vacuum_absorb_width = " << vacuum_absorb_width << " \n"
+              <<" vacuum_absorb_rate = " << vacuum_absorb_rate << " \n"
               <<" field_smearing_t = " << field_smearing_t << " \n"
               <<" field_smearing_eta = " << field_smearing_eta << " \n"
               <<" tauvt_b = " << tauvT_b << " \n"
@@ -1313,6 +1364,11 @@ Globals::Globals(int argc, char** argv){
               <<"surface_format = " << surface_format << " \n"
               <<"participant_field_mode = " << participant_field_mode << " \n"
               <<"proton_sigma = " << proton_sigma << " \n"
+              <<"field_gradient_mode = " << field_gradient_mode << " \n"
+              <<"vacuum_field_mode = " << vacuum_field_mode << " \n"
+              <<"vacuum_radius = " << vacuum_radius << " \n"
+              <<"vacuum_absorb_width = " << vacuum_absorb_width << " \n"
+              <<"vacuum_absorb_rate = " << vacuum_absorb_rate << " \n"
               <<"field_smearing_t = " << field_smearing_t << " \n"
               <<"field_smearing_eta = " << field_smearing_eta << " \n"
               <<"tauvt_b = " << tauvT_b << " \n"
