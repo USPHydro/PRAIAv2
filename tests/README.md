@@ -1,6 +1,6 @@
 # Tests
 
-Local algebra of the coupled charge/diffusion elimination, of the vorticity and of the Gaussian proton, and the equation of state with all charges (no input files):
+Local algebra of the coupled charge/diffusion elimination, of the vorticity and of the Gaussian proton, the equation of state with all charges, and the random field of the initial axial charge (no input files, about 20 s):
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPRAIA_BUILD_TESTS=ON
@@ -21,6 +21,7 @@ The Python scripts need NumPy, and `compare_reference.py` also needs SciPy.
 | `charges.py fields` | Ideal Gubser flow with the electromagnetic fields of [arXiv:2612.07631](https://arxiv.org/abs/2612.07631), with n_Q in the equation of state, without and with the Lorentz force |
 | `charges.py sound` | Speed of a sound wave with n_B, n_Q and n_5, sensitive to ∂p/∂n_B, ∂p/∂n_Q and ∂p/∂n_5. `eos = 3` |
 | `test_eos_charges` (C++, built with the tests) | T, μ and derivatives of `eos = 4`, and of a table for `eos = 3` if given |
+| `test_axial_glasma` (C++, built with the tests) | `axial_initial_mode = 3`: Q_s, variance, correlation and net charge of the random field, against [arXiv:1708.08625](https://arxiv.org/abs/1708.08625) |
 | `check_initial_em.py` | Initial field and current of the participants: J^μ, Gauss's law and total charge on a synthetic event, for each `participant_field_mode` |
 | `compare_reference.py` | Maximum error of a Gubser or Bjorken run against the reference solution |
 | `compare_runs.py` | Step-by-step comparison of two runs, to the printed precision |

@@ -872,10 +872,12 @@ Globals::Globals(int argc, char** argv){
     0 - n_5 = n5_over_s*s
     1 - One flux tube of gluon fields per nucleon-nucleon collision, with a random sign. The fields last 1/Q_s
     2 - The same, with the fields constant for axial_tube_time (arXiv:1711.02496, Eq. 23)
+    3 - Fluctuations of the glasma, with random signs over distances of 1/Q_s and Q_s from the energy density
+        of the fluid (arXiv:1708.08625, Eq. 5.3)
     )", cxxopts::value<int>())
 
         ("axial_seed", R"(
-    Seed of the signs of the flux tubes
+    Seed of the signs of the flux tubes, or of the random field of axial_initial_mode = 3
     [DEFAULT = 1]
     )", cxxopts::value<int>())
 
@@ -890,8 +892,13 @@ Globals::Globals(int argc, char** argv){
     )", cxxopts::value<double>())
 
         ("axial_qs2", R"(
-    Saturation scale Q_s^2 (GeV^2)
+    Saturation scale Q_s^2 (GeV^2), axial_initial_mode = 1 and 2
     [DEFAULT = 0: 1.25 (energy/200)^0.3]
+    )", cxxopts::value<double>())
+
+        ("axial_alpha_s", R"(
+    Strong coupling of the glasma, axial_initial_mode = 3
+    [DEFAULT = 0.3]
     )", cxxopts::value<double>())
 
         ("sigma_nn", R"(
@@ -1180,6 +1187,7 @@ Globals::Globals(int argc, char** argv){
     this->axial_tube_radius = getDbl("axial_tube_radius", 1.);
     this->axial_tube_time = getDbl("axial_tube_time", 0.6);
     this->axial_qs2 = getDbl("axial_qs2", 0.);
+    this->axial_alpha_s = getDbl("axial_alpha_s", 0.3);
     this->sigma_nn = getDbl("sigma_nn", 0.);
     this->anomalous_current_mode = getInt("anomalous_current_mode", 0);
     this->sigmaT_b = getDbl("sigmat_b", 0.);
@@ -1349,6 +1357,7 @@ Globals::Globals(int argc, char** argv){
               <<" axial_tube_radius = " << axial_tube_radius << " \n"
               <<" axial_tube_time = " << axial_tube_time << " \n"
               <<" axial_qs2 = " << axial_qs2 << " \n"
+              <<" axial_alpha_s = " << axial_alpha_s << " \n"
               <<" sigma_nn = " << sigma_nn << " \n"
               <<" anomalous_current_mode = " << anomalous_current_mode << " \n"
               <<" conductivity_mode = " << conductivity_mode << " \n"
@@ -1432,6 +1441,7 @@ Globals::Globals(int argc, char** argv){
               <<"axial_tube_radius = " << axial_tube_radius << " \n"
               <<"axial_tube_time = " << axial_tube_time << " \n"
               <<"axial_qs2 = " << axial_qs2 << " \n"
+              <<"axial_alpha_s = " << axial_alpha_s << " \n"
               <<"sigma_nn = " << sigma_nn << " \n"
               <<"anomalous_current_mode = " << anomalous_current_mode << " \n"
               <<"conductivity_mode = " << conductivity_mode << " \n"
@@ -1531,14 +1541,15 @@ void Globals::validateAxialCharge() const {
         exit(1);
     };
 
-    if(axial_initial_mode < 0 || axial_initial_mode > 2)
-        fail("axial_initial_mode must be 0, 1 or 2.");
+    if(axial_initial_mode < 0 || axial_initial_mode > 3)
+        fail("axial_initial_mode must be 0, 1, 2 or 3.");
     if(axial_initial_mode == 0) return;
 
     if(axial_density_mode < 1 || hydrodynamic_mode != 1)
-        fail("axial_initial_mode = 1 and 2 need axial_density_mode >= 1 and hydrodynamic_mode = 1.");
+        fail("axial_initial_mode = 1, 2 and 3 need axial_density_mode >= 1 and hydrodynamic_mode = 1.");
     if(n5_over_s != 0.)
-        fail("n5_over_s must be zero with axial_initial_mode = 1 or 2.");
+        fail("n5_over_s must be zero with axial_initial_mode = 1, 2 or 3.");
     if(!(axial_tube_radius > 0.) || !(axial_tube_time > 0.) || !(axial_qs2 >= 0.) || !(sigma_nn >= 0.))
         fail("axial_tube_radius and axial_tube_time must be positive, axial_qs2 and sigma_nn cannot be negative.");
+    if(!(axial_alpha_s > 0.)) fail("axial_alpha_s must be positive.");
 }

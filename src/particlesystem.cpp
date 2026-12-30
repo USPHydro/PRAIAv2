@@ -3,6 +3,7 @@
 #include "systemdynamics_3.h"
 #include "kernel.h"
 #include "proton_field.h"
+#include "axial_glasma.h"
 #include "axial_tubes.h"
 #include <iostream>
 #include <string>
@@ -1865,15 +1866,18 @@ void ParticleSystem::initializeCharges(){
     if(eos->hasAllCharges() && globals->switching == 1) sw->findInitialSwitching(vecParticle);
 }
 
-// Initial n_5: n5_over_s*s, or the flux tubes of axial_tubes.h.
+// Initial n_5: n5_over_s*s, the flux tubes of axial_tubes.h, or the random field of axial_glasma.h.
 void ParticleSystem::initializeAxialCharge(){
     std::unique_ptr<AxialTubes> tubes;
-    if(globals->axial_initial_mode >= 1) tubes.reset(new AxialTubes(*globals));
+    std::unique_ptr<AxialGlasma> glasma;
+    const int mode = globals->axial_initial_mode;
+    if(mode == 1 || mode == 2) tubes.reset(new AxialTubes(*globals));
+    if(mode == 3) glasma.reset(new AxialGlasma(globals->initial_time, globals->axial_alpha_s, globals->axial_seed));
 
     // above freeze-out: energy, sum of e (n_5/s)^2, charges, and the charge that does not fit in the EoS
-    double sum_e = 0., sum_ratio2 = 0., net = 0., absolute = 0., removed = 0., largest = 0.;
+    double sum_e = 0., sum_qs = 0., sum_ratio2 = 0., net = 0., absolute = 0., removed = 0., largest = 0.;
 
-    #pragma omp parallel for reduction(+:sum_e,sum_ratio2,net,absolute,removed) reduction(max:largest)
+    #pragma omp parallel for reduction(+:sum_e,sum_qs,sum_ratio2,net,absolute,removed) reduction(max:largest)
     for(int i = 0; i < sph_particle_number; i++){
         Particle *part = vecParticle[i];
         double &n5 = part->charge_density[3];
@@ -1884,13 +1888,14 @@ void ParticleSystem::initializeAxialCharge(){
         eos->getState(part->e, part->charge_density, state);
 
         if(tubes) n5 = tubes->current(part->x[1], part->x[2], part->x[3])/part->u[0];
+        else if(glasma) n5 = glasma->current(part->x[1], part->x[2], part->e)/part->u[0];
         else n5 = globals->n5_over_s*state.s;
 
         double excess = 0.;
         if(eos->hasAllCharges()){
             // s changes with n_5
             const double limit = 1. - 1e-3;
-            for(int k = 0; k < 30 && !tubes; k++){
+            for(int k = 0; k < 30 && mode == 0; k++){
                 eos->getState(part->e, part->charge_density, state);
                 const double next = globals->n5_over_s*state.s;
                 const bool done = fabs(next - n5) <= 1e-12*fabs(next);
@@ -1920,6 +1925,8 @@ void ParticleSystem::initializeAxialCharge(){
         if(!hot) continue;
         const double volume = part->nu/part->d*globals->initial_time*part->u[0], ratio = n5/state.s;
         sum_e += volume*part->e;
+        double time;
+        if(glasma) sum_qs += volume*part->e*glasma->saturationScale(part->e, time);
         sum_ratio2 += volume*part->e*ratio*ratio;
         net += volume*n5;
         absolute += volume*fabs(n5);
@@ -1935,6 +1942,9 @@ void ParticleSystem::initializeAxialCharge(){
                   << " GeV^2, sigma_NN = " << tubes->sigma_nn << " mb, seed = " << globals->axial_seed << std::endl;
         tubes->save(globals->data_path + "/axial_tubes.dat");
     }
+    if(glasma)
+        std::cout << "Axial charge of the glasma: alpha_s = " << globals->axial_alpha_s << ", mean Q_s = "
+                  << (sum_e > 0. ? sum_qs/sum_e*hbarc : 0.) << " GeV, seed = " << globals->axial_seed << std::endl;
     std::cout << "Initial axial charge above freeze-out: net = " << net << ", sum of |n_5| = " << absolute
               << ", rms n_5/s = " << (sum_e > 0. ? sqrt(sum_ratio2/sum_e) : 0.) << ", largest |n_5|/s = " << largest;
     if(eos->hasAllCharges()) std::cout << ", removed because it does not fit in the EoS = " << removed;

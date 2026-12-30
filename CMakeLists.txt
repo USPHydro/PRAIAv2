@@ -79,6 +79,14 @@ if(PRAIA_BUILD_TESTS)
     target_include_directories(test_eos_charges PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
     target_compile_options(test_eos_charges PRIVATE -Wall -Wextra)
     add_test(NAME eos_charges COMMAND test_eos_charges)
+    add_executable(test_axial_glasma
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_axial_glasma.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/axial_glasma.cpp"
+    )
+    target_include_directories(test_axial_glasma PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    target_link_libraries(test_axial_glasma PRIVATE OpenMP::OpenMP_CXX)
+    target_compile_options(test_axial_glasma PRIVATE -Wall -Wextra)
+    add_test(NAME axial_glasma COMMAND test_axial_glasma)
 endif()
 
 install(TARGETS PRAIA
