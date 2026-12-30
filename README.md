@@ -67,8 +67,8 @@ PRAIA solves the equations of relativistic viscous hydrodynamics coupled to Maxw
 - External fields from spectator nucleons
 - Diffusion of baryon and electric charge: relaxation-type currents driven by κ_XY ∇(μ_Y/T) and by the electric and magnetic fields, with coupling between B and Q through κ_BQ
 - Constant or kinetic κ_BB, and an optional causal floor on the relaxation time τ_V
-- Axial charge density (not validated), with a diffusion mode under development and optional anomalous currents (CME, CSE and the E·B source)
-- Ideal-gas and tabulated equations of state, including tables at finite baryon density
+- Axial charge density, with optional anomalous currents (CME, CSE and the E·B source, not validated)
+- Ideal-gas and tabulated equations of state, including tables at finite baryon density and at finite baryon, electric and axial density
 - Event-by-event initial conditions from [AMPTGenesis](https://github.com/USPHydro/AMPTGenesis)
 - Switching hypersurface at constant temperature or constant energy density, with the thermal and kinematic vorticity, the charge currents and the diffusion coefficients at freeze-out
 - Bjorken and Gubser tests with electromagnetic fields
@@ -152,10 +152,29 @@ Command-line options override the values in the configuration file. For the full
 | `electric_diffusion_mode`, `baryon_diffusion_mode` | `0` off, `1` on. See [Charge diffusion](#charge-diffusion) |
 | `electromagnetic_field_mode` | `0` off, `1` on, `2` on with external field |
 | `backreaction` | `0` off, `1` on |
-| `eos` | `0` ideal gas, `1` one-dimensional table, `2` two-dimensional table at finite baryon density |
+| `eos` | `0` ideal gas, `1` one-dimensional table, `2` two-dimensional table at finite baryon density, `3` table in e, n_B, n_Q and n_5, `4` massless quarks and gluons with the three charges. See [Equation of state with all charges](#equation-of-state-with-all-charges) |
 | `integrator` | `1` second-order Runge-Kutta, `2` fourth-order Runge-Kutta |
 | `switching` | `0` off, `1` constant temperature (`tsw`), `2` constant energy density (`esw`) |
 | `surface_format` | `1` 75 columns (default), `0` only the 54 original columns. See [Freeze-out surface](#freeze-out-surface) |
+
+### Equation of state with all charges
+
+With `eos = 3`, `eos_path` is the table written by `EoS_Q5`, in the branch `BEST_EOS_Q5` of [BEST_EOS](https://github.com/USPHydro/BEST_EOS):
+
+```bash
+./EoS_Q5 q5/param_q5.cfg table EOS_Q5.bin
+```
+
+It gives p, T, s, c_s², μ_B, μ_Q and μ_5 from e, n_B, n_Q and n_5, with the derivatives of p, T and μ in the four variables. The three charges are treated in the same way:
+
+- **Pressure:** Dp = (∂p/∂e) De + Σ_X (∂p/∂n_X) Dn_X, with X = B, Q and 5. In `eos = 2` only n_B enters, and in `eos = 0` and `1` none does.
+- **Diffusion:** μ_X/T and its derivatives come from the table for the three charges. `charge_eos_mode` must be 0, all `kappa` options work, also with the axial charge, and Dn_5 enters the gradient of μ_B/T and μ_Q/T.
+- **Anomalous currents and freeze-out:** they use the μ_Q and μ_5 of the table. With `eos` ≤ 2 they still use massless quarks.
+- **Initial condition:** n_Q and n_5 change p at the same energy density. The initial bulk pressure is corrected, so that p + Π is that of the initial condition file.
+
+`eos_domain.dat` counts, in each step, the particles above freeze-out whose densities do not fit in the table. There the state is that of the largest fraction of the densities that fits. Check this file first when n_5 or n_B is large: the table ends at |μ_B| = 600 MeV, |μ_Q| = 1.5 T and |μ_5| = 1.8 T with the default options of `EoS_Q5`, and n_5/s is then at most 0.06 to 0.12 between 130 and 200 MeV.
+
+`eos = 4` is a gas of massless gluons and u, d and s quarks with the three charges. It has p = e/3 and exists for tests.
 
 ### Charge diffusion
 
@@ -179,8 +198,8 @@ with relaxation time τ_X = C_X/T. All coefficients are dimensionless:
 | `charge_eos_mode` | 0 | `0` μ only from the equation of state, `1` linear closure for the charges without μ |
 | `chi_b`, `chi_q` | 1/3, 2/3 | χ_X/T² of the linear closure, μ_X/T = n_X/(χ_X T) |
 
-- Only `eos = 2` provides μ_B, and no equation of state provides μ_Q. `kappa_qq` and `kappa_bq` therefore need `charge_eos_mode = 1`, and so does `kappa_bb` with `eos = 0` or `1`.
-- With `kappa_b_mode = 1`, κ_BB = (C_B/T) |n_B| max(0, coth(|μ_B|/T)/3 − |n_B|T/(e+P)). For |μ_B|/T < 0.01 the finite limit (C_B/T)/(3 ∂(μ_B/T)/∂n_B) is used. It needs μ_B, `kappa_bb = kappa_bq = kappa_qq = 0` and no axial charge. With `conductivity_mode = 1` it gives σ^E_B = 0.
+- `eos = 2` only provides μ_B, and `eos = 0` and `1` provide no μ. `kappa_qq` and `kappa_bq` therefore need `eos` ≥ 3 or `charge_eos_mode = 1`, and `kappa_bb` needs `eos` ≥ 2 or `charge_eos_mode = 1`.
+- With `kappa_b_mode = 1`, κ_BB = (C_B/T) |n_B| max(0, coth(|μ_B|/T)/3 − |n_B|T/(e+P)). For |μ_B|/T < 0.01 the finite limit (C_B/T)/(3 ∂(μ_B/T)/∂n_B) is used. It needs μ_B, `kappa_bb = kappa_bq = kappa_qq = 0` and, with `eos = 2`, no axial charge. With `conductivity_mode = 1` it gives σ^E_B = 0.
 - **Causality:** the diffusion signal speed v_d² is the largest eigenvalue of (κ/τ)·∂(μ/T)/∂n. PRAIA requires v_d² < 1 whatever the fluid velocity. If v_d² ≥ 1, or if the local problem is singular, it stops when this happens in particles above freeze-out and only warns for colder ones. With the linear closure and one charge, v_d² = κ̂/(C χ̂), where the hats are the values given in the options.
 - With `eos = 2`, ∂(μ_B/T)/∂n_B grows quickly at low temperature and large μ_B/T. A constant `kappa_bb` that is safe in the plasma can be acausal near freeze-out. The kinetic κ_BB with `kappa_b_coeff = tauvt_b` gives v_d² = 1/3 at small μ_B/T, but in the table `HRG_Holo_CP1000` it passes 1 at μ_B/T ≈ 3 (≈ 4–5 below 0.1 GeV/fm³).
 - With `vd2_max > 0`, τ_X of the diffusing charges is multiplied, in each particle, by max(1, v_d²/`vd2_max`). κ does not change. The larger τ_X is used everywhere, including in δ_VV and in the field terms.
@@ -203,7 +222,7 @@ With C = N_c Σq_f²/(2π²) and massless u, d and s quarks, `anomalous_current_
 - **Chiral magnetic effect (CME):** C μ_5 max(0, 1 − μ_Q n_Q/(e+P)) B^μ in the electric diffusion current, with `electric_diffusion_mode = 1`.
 - **Chiral separation effect (CSE):** C μ_Q max(0, 1 − μ_5 n_5/(e+P)) B^μ in the axial diffusion current, with `axial_diffusion_mode = 1`.
 
-Here B^μ is the physical magnetic field, which has the opposite sign to the B^μ stored in the code. μ_Q and μ_5 come from n_Q, n_5 and T for massless quarks, without the μ_5 μ_Q² term in n_5.
+Here B^μ is the physical magnetic field, which has the opposite sign to the B^μ stored in the code. With `eos` ≤ 2, μ_Q and μ_5 come from n_Q, n_5 and T for massless quarks, without the μ_5 μ_Q² term in n_5, and they do not change the pressure. With `eos` ≥ 3 they come from the equation of state.
 
 `configs/diffusion_test.cfg` is a commented example, and `tests/README.md` describes the tests.
 
@@ -262,6 +281,7 @@ With `save_evolution = 1`, PRAIA writes to `data_path`:
 - `evolution.dat`: global quantities as a function of time
 - `evolution_regions.dat`: integrated quantities per step, for `all` particles, the `active` ones (not frozen) and the `emitted` ones (active at the initial time; after freezing, each keeps the values interpolated at its crossing), over all η and for |η| < 0.5 (`_mid`). The header gives column, name and unit. An empty region is `nan`; without switching only `all` is written. The last line is the state in which the last particles froze, one step after the last line of `evolution.dat`
 - `diffusion.dat`: only when κ is on, one line per step with the state of the diffusion. The header describes the columns: number of particles, fraction with the causal floor active, largest τ_X factor, largest v_d² before and after the floor, and number of particles with κ set to zero, separately above and below freeze-out, and the largest |V_X|/|n_X| above freeze-out
+- `eos_domain.dat`: only with `eos = 3`, one line per step with the number of particles above freeze-out, how many have densities that do not fit in the table, their fraction of the energy, and the smallest fraction of the densities that fits
 
 The first columns of `<step>.dat`, counting from 0, are:
 
@@ -307,7 +327,7 @@ One line per SPH particle that crosses the surface, with every quantity interpol
 - ϖ_μν = −½(∂_μ β_ν − ∂_ν β_μ), with β_μ = u_μ/T.
 - ω_μν = ½(∇_μ u_ν − ∇_ν u_μ), with ∇_μ = ∂_μ − u_μ u^α∂_α (covariant derivatives), so ω_μν u^ν = 0. Note that ϖ has the opposite overall sign: without acceleration and temperature gradients, ϖ_μν = −ω_μν/T.
 - ω^μ = ½ ε^{μναβ} u_ν ω_αβ, with ε^{0123} = −1/τ.
-- Without the axial charge, μ_Q is written only with the linear closure (`charge_eos_mode = 1`), as n_Q/(χ_Q T²), and is zero otherwise. The same expression gives μ_B when it comes from the closure. With `axial_density_mode` ≥ 1, μ_Q and μ_5 are those of massless quarks, see [Axial charge and anomalous currents](#axial-charge-and-anomalous-currents). Without it, μ_5 is zero.
+- Without the axial charge, μ_Q is written only with the linear closure (`charge_eos_mode = 1`), as n_Q/(χ_Q T²), and is zero otherwise. The same expression gives μ_B when it comes from the closure. With `axial_density_mode` ≥ 1, μ_Q and μ_5 are those of massless quarks, see [Axial charge and anomalous currents](#axial-charge-and-anomalous-currents). Without it, μ_5 is zero. With `eos` ≥ 3, the three potentials are always those of the equation of state.
 - κ and τ_V are zero for a charge without diffusion.
 - Gradients at the edge of the initial grid are not reliable, and neither are the vorticities there.
 
@@ -318,8 +338,10 @@ One line per SPH particle that crosses the surface, with every quantity interpol
 - Strangeness is not evolved, and `system_dynamics_mode = 2` and `3`, which are experimental, do not support charge diffusion.
 - AMPT events at 11.5 GeV with a tabulated equation of state do not reach the end yet. The evolution becomes unstable at about 12 fm without diffusion, and at about 5 fm with the kinetic κ_BB and `vd2_max = 0.9`. The instability without diffusion is older than the diffusion implementation.
 - In unphysical regions of the table, where ∂(μ/T)/∂n ≤ 0, κ is set to zero.
-- **The axial charge (`axial_density_mode`) is not validated.** This includes the E·B source, the CME and the CSE of `anomalous_current_mode`, which the unit tests do not cover. Do not use its results in physics analyses.
-- The axial charge has no κ term, and κ cannot be used together with `axial_density_mode`.
+- **The anomalous currents are not validated.** The E·B source, the CME and the CSE of `anomalous_current_mode` are not covered by the tests. Do not use their results in physics analyses. The evolution of n_5 and its effect on the pressure are tested, see `tests/README.md`.
+- n_5 has no loss term. In QCD the gluons remove it, with a relaxation time that is not well known.
+- The axial charge has no κ term. With `eos` ≤ 2, κ cannot be used together with `axial_density_mode`.
+- `eos = 3` uses μ_S = 0 unless the table was made with `strangeness_neutral = 1`. The strange quarks still count in μ_5.
 - The linear closure (`charge_eos_mode = 1`) does not add the corresponding correction to the pressure or to the other equation-of-state quantities.
 - PRAIA does not compute the diffusion correction δf to the particle distributions. The freeze-out surface provides the data needed for it.
 - `configs/landau.cfg` and `configs/holo3d.cfg` use option names from an earlier version and need to be updated.

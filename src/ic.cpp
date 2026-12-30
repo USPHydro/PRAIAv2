@@ -2,6 +2,8 @@
 #include <fstream>
 #include <cmath>
 #include <limits>
+#include <sstream>
+#include <string>
 
 #include "ic.h"
 #include <omp.h>
@@ -30,6 +32,7 @@ void IC::hydrodynamic_mode0(){
     double E1 = 0, E2 = 0, E3 = 0.,
            B1 = 0, B2 = 0, B3 = 0;
     double charge_density_q; 
+    std::string rest; // optional columns after B3: n_B and n_5
     std::ifstream ic_file(globals->ic_path);
 
     if (!ic_file.is_open()) {
@@ -50,6 +53,10 @@ void IC::hydrodynamic_mode0(){
                    >> charge_density_q
                    >> E1 >> E2 >> E3
                    >> B1 >> B2 >> B3){
+
+            double charge_density_b = 0., charge_density_5 = 0.;
+            std::getline(ic_file, rest);
+            std::istringstream(rest) >> charge_density_b >> charge_density_5;
 
             Particle *part = new Particle(globals);
 
@@ -79,6 +86,9 @@ void IC::hydrodynamic_mode0(){
 
             if(globals->electric_density_mode == 1)
                 part->charge_density[1] = charge_density_q;
+
+            if(globals->baryon_density_mode == 1) part->charge_density[0] = charge_density_b;
+            if(globals->axial_density_mode == 1) part->charge_density[3] = charge_density_5;
 
             if(globals->electromagnetic_field_mode == 1){
                 part->E[1] = E1;
@@ -113,7 +123,7 @@ void IC::hydrodynamic_mode0(){
 
     if(!ic_file.eof()){
         std::cout<<"Invalid ICO File. Data line must be"<<std::endl;
-        std::cout<<"x(fm) y(fm) eta(fm) ux(cont) uy(cont) ueta(cont) e(fm-4) bulk shear11 shear21 shear22 shear31 shear32 shear33 charge_density_q E1 E2 E3 B1 B2 B3"<<std::endl;
+        std::cout<<"x(fm) y(fm) eta(fm) ux(cont) uy(cont) ueta(cont) e(fm-4) bulk shear11 shear21 shear22 shear31 shear32 shear33 charge_density_q E1 E2 E3 B1 B2 B3 [charge_density_b charge_density_5]"<<std::endl;
         std::cout<<"File "<<globals->ic_path<<" has invalid numeric data."<<std::endl;
         exit(1);
     }
@@ -159,12 +169,6 @@ void IC::hydrodynamic_mode1(){
     ic_file.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
     ic_file.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
     ic_file.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-
-    double p_aux, s_aux, t_aux, mu_b_aux,
-           delp_de_aux, delp_dnb_aux, 
-           delt_de_aux, delt_dnb_aux,
-           delmu_b_de_aux, delmu_b_dnb_aux,
-           cs2_aux;
 
     // AMPT FILE HEADER
     //# nx = 71
@@ -263,16 +267,12 @@ void IC::hydrodynamic_mode1(){
                     }
                 }
 
-                eos->getValues(part->e , part->charge_density[0],                       
-                               &p_aux, &s_aux, &t_aux, &mu_b_aux,
-                               &delp_de_aux, &delp_dnb_aux, 
-                               &delt_de_aux, &delt_dnb_aux,
-                               &delmu_b_de_aux, &delmu_b_dnb_aux,
-                               &cs2_aux, nullptr);
-
-                if(globals->bulk_viscosity_mode == 1)                
-                    part->bulk = (part->e - trace)/3. - p_aux;
-
+                // With eos >= 3 and n_Q or n_5 set later, ParticleSystem::initializeCharges corrects the bulk
+                if(globals->bulk_viscosity_mode == 1){
+                    EosState state;
+                    eos->getState(part->e, part->charge_density, state);
+                    part->bulk = (part->e - trace)/3. - state.p;
+                }
 
                 if(globals->shear_viscosity_mode == 1){
                     part->shear[1][1] = shear11;

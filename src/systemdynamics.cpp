@@ -21,17 +21,20 @@ bool ParticleSystem::chargeDiffusionIsOn(int a) const {
 }
 
 // alpha_X = mu_X/T e suas derivadas em relação a e e às densidades de carga.
-// Precisa de t, delt_* e do mu_B da EoS já carregados.
+// Precisa de t, delt_* e dos mu da EoS já carregados.
 void ParticleSystem::loadChemicalPotentialOverT(int i){
     const double T = t[i] + 1e-16;
 
-    // mu_B da EoS (nulo para eos = 0 e 1)
-    chemical_potential_t[0][i] = chemical_potential[0][i]/T;
-    delchemical_potential_t_de[0][i] = delchemical_potential_de[0][i]/T
-                                     - chemical_potential[0][i]/T/T*delt_de[i];
-    for(int b = 0; b < 4; b++)
-        delchemical_potential_t_dcharge_density[0][b][i] = delchemical_potential_dcharge_density[0][b][i]/T
-                                     - chemical_potential[0][i]/T/T*delt_dcharge_density[b][i];
+    // eos = 2 only gives mu_B, eos >= 3 gives mu_B, mu_Q and mu_5. mu = 0 for eos = 0 and 1
+    const int n_mu = eos->hasAllCharges() ? 4 : 1;
+    for(int a = 0; a < n_mu; a++){
+        chemical_potential_t[a][i] = chemical_potential[a][i]/T;
+        delchemical_potential_t_de[a][i] = delchemical_potential_de[a][i]/T
+                                         - chemical_potential[a][i]/T/T*delt_de[i];
+        for(int b = 0; b < 4; b++)
+            delchemical_potential_t_dcharge_density[a][b][i] = delchemical_potential_dcharge_density[a][b][i]/T
+                                         - chemical_potential[a][i]/T/T*delt_dcharge_density[b][i];
+    }
 
     if(globals->charge_eos_mode != 1) return;
 
@@ -312,47 +315,32 @@ void ParticleSystem::loadRungeKuttaState(int i, int rk, double x0){
         }
     }
 
-    // Termodynamics
+    // Thermodynamics. The derivatives with respect to each charge density go into the pressure gradient
+    // (loadPressureDynamics) and into the diffusion in the same way for B, Q and 5.
+    const double densities[4] = {charge_density[0][i], charge_density[1][i], charge_density[2][i], charge_density[3][i]};
+    EosState state;
+    eos->getState(e[i], densities, state);
 
-    double e_aux = e[i],
-           nb_aux = charge_density[0][i],
-           p_aux = 0,
-           t_aux = 0,
-           s_aux = 0,
-           mu_b_aux = 0,
-           delp_de_aux = 0.,
-           delp_dnb_aux = 0.,
-           delt_de_aux = 0.,
-           delt_dnb_aux = 0.,
-           delmu_b_de_aux = 0.,
-           delmu_b_dnb_aux = 0.,
-           cs2_aux = 0,
-           xi_aux = 0;
-
-    eos->getValues(e_aux, nb_aux, 
-                   &p_aux, &s_aux, &t_aux, &mu_b_aux,
-                   &delp_de_aux, &delp_dnb_aux, 
-                   &delt_de_aux, &delt_dnb_aux,
-                   &delmu_b_de_aux, &delmu_b_dnb_aux,
-                   &cs2_aux, &xi_aux);
-
-    p[i] = p_aux;
-    t[i] = t_aux;
-    s[i] = s_aux;
-    chemical_potential[0][i] = mu_b_aux;
-    delp_de[i] = delp_de_aux;
-    delp_dcharge_density[0][i] = delp_dnb_aux;
-    delt_de[i] = delt_de_aux;
-    delt_dcharge_density[0][i] = delt_dnb_aux;
-    delchemical_potential_de[0][i] = delmu_b_de_aux;
-    delchemical_potential_dcharge_density[0][0][i] = delmu_b_dnb_aux;
-    cs2[i] = cs2_aux;
-    xi[i] = xi_aux;
+    p[i] = state.p;
+    t[i] = state.T;
+    s[i] = state.s;
+    cs2[i] = state.cs2;
+    xi[i] = state.xi;
+    eos_inside[i] = state.inside;
+    delp_de[i] = state.dp_de;
+    delt_de[i] = state.dT_de;
+    for(int a = 0; a < 4; a++){
+        chemical_potential[a][i] = state.mu[a];
+        delp_dcharge_density[a][i] = state.dp_dn[a];
+        delt_dcharge_density[a][i] = state.dT_dn[a];
+        delchemical_potential_de[a][i] = state.dmu_de[a];
+        for(int b = 0; b < 4; b++) delchemical_potential_dcharge_density[a][b][i] = state.dmu_dn[a][b];
+    }
 
     loadChemicalPotentialOverT(i);
 
-    // mu_Q e mu_5 do setor axial. Precisa vir depois da EoS, que define t[i].
-    if(globals->axial_density_mode >= 1){
+    // eos <= 2: mu_Q e mu_5 do gás ideal de quarks, com o T da EoS. Não entram na pressão.
+    if(globals->axial_density_mode >= 1 && !eos->hasAllCharges()){
         axialChemicalPotentials(t[i], charge_density[1][i], charge_density[3][i],
                                 chemical_potential[1][i], chemical_potential[3][i]);
     }
@@ -546,16 +534,20 @@ void ParticleSystem::loadPressureDynamics(int i){
 }
 
 // Densidade e difusão das cargas {B, Q}, acopladas pelo termo kappa_XY d^mu(mu_Y/T).
+// With eos >= 3 mu_B/T and mu_Q/T also change with n_5, so the axial charge enters the same system.
 // Precisa de M_theta, F_theta, M_e e F_e já calculados.
 void ParticleSystem::loadChargeDynamics(int i){
     const double x0 = x[0][i]; // tempo de Milne, não confundir com tau_charge_diffusion
-    const int charges[] = {0, 1};
+    const int charges[] = {0, 1, 3},
+              n_charges = eos->hasAllCharges() ? 3 : 2;
 
     ChargeDiffusionInput in;
     int index[MAX_CHARGES];
 
-    for(int a : charges)
+    for(int k = 0; k < n_charges; k++){
+        const int a = charges[k];
         if(chargeDensityIsOn(a) || chargeDiffusionIsOn(a)) index[in.n_charges++] = a;
+    }
     if(in.n_charges == 0) return;
 
     for(int mu = 0; mu <= 3; mu++){
@@ -580,18 +572,21 @@ void ParticleSystem::loadChargeDynamics(int i){
                   + u[0][i]*(d[i]/x0)*_N_charge[a][i]
                   + u[3][i]*(x0)*charge_current[a][3][i];
 
-        // Efeito magnético quiral, só na corrente elétrica
-        double cme = 0., cse = 0.;
-        if(a == 1 && globals->anomalous_current_mode >= 1)
+        // Efeito magnético quiral na corrente elétrica e efeito de separação quiral na corrente axial
+        double anomalous = 0.;
+        if(a != 0 && globals->anomalous_current_mode >= 1){
+            double cme = 0., cse = 0.;
             anomalousConductivities(chemical_potential[1][i], chemical_potential[3][i], charge_density[1][i],
                                     charge_density[3][i], e[i] + p[i], cme, cse);
+            anomalous = (a == 1) ? cme : cse;
+        }
         for(int mu = 0; mu <= 3; mu++){
             in.V[X][mu] = charge_diffusion[a][mu][i];
             in.V_cov[X][mu] = charge_diffusion_cov[a][mu][i];
             in.field[X][mu] = electric_conductivity[a][i]*(E[mu][i] + Es[mu][i])
                             + magnetic_conductivity[a][i]*(B[mu][i] + Bs[mu][i]);
             // Corrente anômala, separada do termo sigma_B B. O sinal é porque B[mu] = - B físico
-            if(globals->anomalous_current_mode >= 1) in.field[X][mu] -= cme*(B[mu][i] + Bs[mu][i]);
+            if(globals->anomalous_current_mode >= 1) in.field[X][mu] -= anomalous*(B[mu][i] + Bs[mu][i]);
             in.grad_alpha[X][mu] = delchemical_potential_t_dx[a][mu][i]; // só i = 1,2,3 são usados
         }
 
@@ -715,6 +710,41 @@ void ParticleSystem::checkChargeDiffusion(double x0, int rk){
                   << " particles above freeze-out at x0 = " << x0 << " fm (maximum v_d^2 = " << vd2_hot
                   << "). Reduce kappa, increase tauvt or set vd2_max." << std::endl;
         exit(1);
+    }
+}
+
+// eos = 3: writes how much of the fluid above freeze-out has densities that do not fit in the table, where
+// the thermodynamic state is that of the densities times eos_inside < 1.
+void ParticleSystem::checkEosDomain(double x0){
+    if(globals->eos != 3) return;
+
+    long n = 0, n_outside = 0;
+    double energy = 0., energy_outside = 0., smallest = 1.;
+
+    #pragma omp parallel for reduction(+:n,n_outside,energy,energy_outside) reduction(min:smallest)
+    for(int i = 0; i < sph_particle_number; i++){
+        if(isFrozenOut(i)) continue;
+        const double e_i = nu[i]/d[i]*x0*u[0][i]*e[i];
+        n++;
+        energy += e_i;
+        if(eos_inside[i] > 1. - 1e-3) continue;
+        n_outside++;
+        energy_outside += e_i;
+        smallest = std::min(smallest, eos_inside[i]);
+    }
+
+    if(!eos_domain_file.is_open()){
+        eos_domain_file.open(globals->data_path + "/eos_domain.dat");
+        eos_domain_file << "# above freeze-out: 1 particles, 2 particles with densities outside of the EoS table, "
+                           "3 fraction of the energy in them, 4 smallest fraction of the densities that fits. Column 0 is x0 [fm]\n";
+    }
+    eos_domain_file << x0 << " " << n << " " << n_outside << " " << (energy > 0. ? energy_outside/energy : 0.) << " " << smallest << std::endl;
+
+    if(n_outside > 0 && !warned_eos_domain){
+        warned_eos_domain = true;
+        std::cout << "[EOS WARNING] the densities of " << n_outside << " of " << n << " particles above freeze-out, with "
+                  << 100.*energy_outside/energy << " % of the energy, do not fit in the EoS table at x0 = " << x0
+                  << " fm. Reported once, see eos_domain.dat." << std::endl;
     }
 }
 
@@ -864,6 +894,7 @@ void ParticleSystem::loadElectromagneticDynamics(int i){
     //std::cout<<" loadeletro 7 "<<std::endl;
 }
 
+// eos <= 2. With eos >= 3 the axial charge is in loadChargeDynamics.
 void ParticleSystem::loadAxialChargeDynamics(int i){
     double x0 = x[0][i];
 
@@ -956,7 +987,7 @@ void ParticleSystem::computeDynamicsDerivatives(int i){
 
     loadChargeDynamics(i);
 
-    loadAxialChargeDynamics(i);
+    if(!eos->hasAllCharges()) loadAxialChargeDynamics(i);
 
     loadPressureDynamics(i);
     
@@ -1142,7 +1173,9 @@ void ParticleSystem::computeDynamicsDerivatives(int i){
     }
 
     stress[0][0][i] = stress[1][1][i] + stress[2][2][i] + stress[3][3][i]*x0*x0;
-    deltdx[0][i] = delt_de[i]*de[i] + delt_dcharge_density[0][i]*dcharge_density[0][i] - v[1][i]*deltdx[1][i] - v[2][i]*deltdx[2][i] - v[3][i]*deltdx[3][i];
+    double dT = delt_de[i]*de[i];
+    for(int a = 0; a < 4; a++) dT += delt_dcharge_density[a][i]*dcharge_density[a][i];
+    deltdx[0][i] = dT - v[1][i]*deltdx[1][i] - v[2][i]*deltdx[2][i] - v[3][i]*deltdx[3][i];
     deledx[0][i] = de[i] - v[1][i]*deledx[1][i] - v[2][i]*deledx[2][i] - v[3][i]*deledx[3][i];
 
     loadVorticityVector(i);

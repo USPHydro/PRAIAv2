@@ -70,6 +70,14 @@ int main(int argc, char** argv){
 
     std::cout<<"- Loading EOS -"<<std::endl;    
     EOS *eos = new EOS(globals->eos_path, globals->eos);
+    if(globals->eos == 3){
+        const int on[4] = {globals->baryon_density_mode, globals->electric_density_mode, 0, globals->axial_density_mode};
+        const char *name[4] = {"n_B", "n_Q", "n_S", "n_5"};
+        for(int a = 0; a < 4; a++)
+            if(on[a] >= 1 && !eos->hasAxis(a))
+                std::cout<<"[EOS WARNING] the EoS table has no "<<name[a]<<" axis: this charge evolves, but its chemical potential is 0 "
+                           "and it does not change the pressure."<<std::endl;
+    }
 
     std::cout<<"- Load Initial Conditions -"<<std::endl;
     IC* ic = new IC(globals, eos);

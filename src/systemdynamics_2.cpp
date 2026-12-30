@@ -312,8 +312,10 @@ static void unpackSolution2(ParticleSystem* ps, MatrixIndex2* idx,
 
     ps->stress[0][0][i] = ps->stress[1][1][i] + ps->stress[2][2][i] + ps->stress[3][3][i] * x0 * x0;
 
-    ps->deltdx[0][i] = ps->delt_de[i] * ps->de[i]
-                     + ps->delt_dcharge_density[0][i] * ps->dcharge_density[0][i]
+    double dT = ps->delt_de[i] * ps->de[i];
+    for(int charge = 0; charge < 4; charge++)
+        dT += ps->delt_dcharge_density[charge][i] * ps->dcharge_density[charge][i];
+    ps->deltdx[0][i] = dT
                      - ps->v[1][i] * ps->deltdx[1][i]
                      - ps->v[2][i] * ps->deltdx[2][i]
                      - ps->v[3][i] * ps->deltdx[3][i];

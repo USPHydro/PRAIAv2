@@ -21,53 +21,26 @@ Switching::Switching(Globals* globals_, EOS* eos_, std::vector<Particle*> vecPar
     startParticle = vecParticle_[0];
     globals = globals_;
 
-    double e_aux, nb_aux, 
-           p_aux, s_aux, t_aux, mu_b_aux,
-           delp_de_aux, delp_dnb_aux, 
-           delt_de_aux, delt_dnb_aux,
-           delmu_b_de_aux, delmu_b_dnb_aux,
-           cs2_aux;
+    findInitialSwitching(vecParticle_);
+}
 
-    //#pragma omp parallel for 
-    if(globals->switching == 1){ // Switching with Temperature
-        for(int i = 0; i < vecParticle_.size(); i++){
-            e_aux = vecParticle_[i]->e;
-            nb_aux = vecParticle_[i]->charge_density[0];
+// Marks the particles that start below the freeze-out temperature or energy density.
+void Switching::findInitialSwitching(const std::vector<Particle*> &vecParticle_){
+    nf = 0;
+    for(Particle *part : vecParticle_){
+        part->sw = 0;
 
-            eos->getValues(e_aux, nb_aux, 
-                        &p_aux, &s_aux, &t_aux, &mu_b_aux,
-                        &delp_de_aux, &delp_dnb_aux, 
-                        &delt_de_aux, &delt_dnb_aux,
-                        &delmu_b_de_aux, &delmu_b_dnb_aux,
-                        &cs2_aux, nullptr);
-
-            if(
-                vecParticle_[i]->sw == 0 
-                && 
-                t_aux <= tsw
-            ){
-                vecParticle_[i]->sw = 1;
-                nf++;
-            }
+        if(globals->switching == 1){ // Switching with Temperature
+            EosState state;
+            eos->getState(part->e, part->charge_density, state);
+            if(state.T <= tsw) part->sw = 1;
         }
-    }
 
-    if(globals->switching == 2){ // Energy Density
-        for(int i = 0; i < vecParticle_.size(); i++){
-            e_aux = vecParticle_[i]->e;
+        if(globals->switching == 2 && part->e <= esw) part->sw = 1; // Energy Density
 
-            if(
-                vecParticle_[i]->sw == 0 
-                && 
-                e_aux <= esw
-            ){
-                vecParticle_[i]->sw = 1;
-                nf++;
-            }
-        }
+        nf += part->sw;
     }
-    //std::cout<<"SW init "<<nf<<std::endl;
-};
+}
 
 void Switching::SwitchingCheck(){
     Particle *part = startParticle;
@@ -85,28 +58,14 @@ void Switching::getPoint(Particle *part){
 
     double aux = 0;
 
-    double e_aux, nb_aux, 
-        p_aux, s_aux, t_aux, mu_b_aux,
-        delp_de_aux, delp_dnb_aux, 
-        delt_de_aux, delt_dnb_aux,
-        delmu_b_de_aux, delmu_b_dnb_aux,
-        cs2_aux;
+    EosState state;
     double ti, tj;
 
     if(globals->switching == 1){
-        eos->getValues(part->e, part->charge_density[0], 
-                    &p_aux, &s_aux, &tj,  &mu_b_aux,
-                    &delp_de_aux, &delp_dnb_aux, 
-                    &delt_de_aux, &delt_dnb_aux,
-                    &delmu_b_de_aux, &delmu_b_dnb_aux,
-                    &cs2_aux, nullptr);
-
-        eos->getValues(part->_e, part->_charge_density[0], 
-                    &p_aux, &s_aux, &ti,  &mu_b_aux,
-                    &delp_de_aux, &delp_dnb_aux, 
-                    &delt_de_aux, &delt_dnb_aux,
-                    &delmu_b_de_aux, &delmu_b_dnb_aux,
-                    &cs2_aux, nullptr);
+        eos->getState(part->e, part->charge_density, state);
+        tj = state.T;
+        eos->getState(part->_e, part->_charge_density, state);
+        ti = state.T;
 
         if (ti > tsw && tj <= tsw){
             part->sw = 1;
@@ -241,15 +200,11 @@ void Switching::getPoint(Particle *part){
         }
     }
 
-    eos->getValues(sw_e, sw_charge_density[0],
-                    &p_aux, &s_aux, &t_aux,  &mu_b_aux,
-                    &delp_de_aux, &delp_dnb_aux, 
-                    &delt_de_aux, &delt_dnb_aux,
-                    &delmu_b_de_aux, &delmu_b_dnb_aux,
-                    &cs2_aux, nullptr);
+    eos->getState(sw_e, sw_charge_density, state);
+    const double t_aux = state.T;
+    double mu_b_aux = state.mu[0], mu_q_aux = state.mu[1], mu_5_aux = state.mu[3];
 
     // Fechamento linear, mu_X = n_X/(chi_X T^2), para as mesmas cargas de loadChemicalPotentialOverT
-    double mu_q_aux = 0.;
     if(globals->charge_eos_mode == 1){
         const double T = t_aux + 1e-16;
         if(globals->baryon_density_mode >= 1 && globals->eos != 2)
@@ -258,8 +213,7 @@ void Switching::getPoint(Particle *part){
             mu_q_aux = sw_charge_density[1]/(globals->chi_q*T*T);
     }
 
-    double mu_5_aux = 0.;
-    if(globals->axial_density_mode >= 1)
+    if(globals->axial_density_mode >= 1 && !eos->hasAllCharges())
         axialChemicalPotentials(t_aux, sw_charge_density[1], sw_charge_density[3], mu_q_aux, mu_5_aux);
 
     x0.push_back(sw_x[0]);
@@ -287,14 +241,14 @@ void Switching::getPoint(Particle *part){
     shear33.push_back(sw_shear[3][3]);
     
     t.push_back(t_aux);
-    s.push_back(s_aux);
-    p.push_back(p_aux);
+    s.push_back(state.s);
+    p.push_back(state.p);
     e.push_back(sw_e);
     chemical_potential[0].push_back(mu_b_aux);
     chemical_potential[1].push_back(mu_q_aux);
     chemical_potential[2].push_back(0);
     chemical_potential[3].push_back(mu_5_aux);
-    cs2.push_back(cs2_aux);
+    cs2.push_back(state.cs2);
     
     bulk.push_back(sw_bulk);
 

@@ -6,6 +6,8 @@
 
 #include "eos2d.h"
 #include "globals.h"
+#include "massless_gas.h"
+#include "table_q5.h"
 
 namespace {
     constexpr double eos_small = 1.0e-16;
@@ -200,7 +202,19 @@ EOS::EOS(std::string eos_path, int d_){
         }
     }
 
+    if(d == 3){
+        table.reset(new TableQ5);
+        try {
+            table->read(eos_path);
+        } catch (const std::exception &error) {
+            std::cerr << "Error in the EoS (eos = 3): " << error.what() << std::endl;
+            exit(1);
+        }
+        std::cout << "EoS table " << eos_path << ", " << table->n[0] << " x " << table->n[1] << " x " << table->n[2]
+                  << " x " << table->n[3] << " points in (ln e, n_B, n_Q, n_5)" << std::endl << table->comment;
+    }
 
+    if(d == 4) gas.reset(new MasslessGas(g1));
 };
 
 EOS::~EOS(){
@@ -235,6 +249,17 @@ void EOS::getValues(double e_aux, double nb_aux,
     *delmu_b_dnb_aux = 0.;
     *cs2_aux = 0.;
     if (xi_aux != nullptr) *xi_aux = 0.;
+
+    if(d >= 3){
+        const double n[4] = {nb_aux, 0., 0., 0.};
+        EosState o;
+        getState(e_aux, n, o);
+        *p_aux = o.p; *s_aux = o.s; *t_aux = o.T; *mu_b_aux = o.mu[0]; *cs2_aux = o.cs2;
+        *delp_de_aux = o.dp_de; *delp_dnb_aux = o.dp_dn[0];
+        *delt_de_aux = o.dT_de; *delt_dnb_aux = o.dT_dn[0];
+        *delmu_b_de_aux = o.dmu_de[0]; *delmu_b_dnb_aux = o.dmu_dn[0][0];
+        return;
+    }
 
     if(d == 0){
         const double e_safe = std::max(e_aux, eos_energy_floor);
@@ -471,3 +496,63 @@ void EOS::getValues(double e_aux, double nb_aux,
         return;
     }
 };
+
+bool EOS::hasAxis(int charge) const {
+    if(d != 3) return hasAllCharges() && charge != 2;
+    const int axis[4] = {1, 2, 0, 3};
+    return axis[charge] > 0 && table->n[axis[charge]] > 1;
+}
+
+void EOS::getState(double e, const double (&n)[4], EosState &o){
+    o = EosState();
+
+    if(d <= 2){
+        getValues(e, n[0], &o.p, &o.s, &o.T, &o.mu[0], &o.dp_de, &o.dp_dn[0], &o.dT_de, &o.dT_dn[0],
+                  &o.dmu_de[0], &o.dmu_dn[0][0], &o.cs2, &o.xi);
+        return;
+    }
+
+    const int charge[3] = {0, 1, 3};             // B, Q and 5 in the arrays of PRAIA
+    const double dens[3] = {n[0], n[1], n[3]};
+
+    if(d == 3){
+        TableQ5Point q;
+        table->interpolate(e, dens, q);
+        o.p = positive_or_floor(q.p);
+        o.s = positive_or_floor(q.s);
+        o.T = positive_or_floor(q.T);
+        o.cs2 = clamp_value(q.cs2, eos_cs2_min, eos_cs2_max);
+        o.inside = q.inside;
+        o.dp_de = clamp_value(q.dp_de, eos_cs2_min, 1.);
+        o.dT_de = finite_or(q.dT_de, 0.);
+        for(int a = 0; a < 3; a++){
+            o.mu[charge[a]] = q.mu[a];
+            o.dmu_de[charge[a]] = finite_or(q.dmu_de[a], 0.);
+            o.dp_dn[charge[a]] = finite_or(q.dp_dn[a], 0.);
+            o.dT_dn[charge[a]] = finite_or(q.dT_dn[a], 0.);
+            for(int b = 0; b < 3; b++) o.dmu_dn[charge[a]][charge[b]] = finite_or(q.dmu_dn[a][b], 0.);
+        }
+        return;
+    }
+
+    const double e_safe = std::max(finite_or(e, eos_energy_floor), eos_energy_floor);
+    double n_safe[3], x[4], J[4][4];             // x = (T, mu_B, mu_Q, mu_5), J = d x/d(e, n)
+    for(int a = 0; a < 3; a++) n_safe[a] = finite_or(dens[a], 0.);
+    if(!gas->invert(e_safe, n_safe, x, J)){
+        std::cerr << "[EOS WARNING] eos = 4 did not converge at e = " << e << ", n_B = " << dens[0] << ", n_Q = " << dens[1]
+                  << ", n_5 = " << dens[2] << std::endl;
+    }
+    o.p = e_safe/3.;
+    o.T = x[0];
+    o.s = 4.*o.p;
+    for(int a = 0; a < 3; a++) o.s -= x[a+1]*n_safe[a];
+    o.s /= o.T;
+    o.cs2 = o.dp_de = 1./3.;
+    o.dT_de = J[0][0];
+    for(int a = 0; a < 3; a++){
+        o.mu[charge[a]] = x[a+1];
+        o.dmu_de[charge[a]] = J[a+1][0];
+        o.dT_dn[charge[a]] = J[0][a+1];
+        for(int b = 0; b < 3; b++) o.dmu_dn[charge[a]][charge[b]] = J[a+1][b+1];
+    }
+}

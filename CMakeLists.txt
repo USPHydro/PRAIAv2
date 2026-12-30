@@ -72,6 +72,13 @@ if(PRAIA_BUILD_TESTS)
     target_include_directories(test_proton_field PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
     target_compile_options(test_proton_field PRIVATE -Wall -Wextra)
     add_test(NAME proton_field COMMAND test_proton_field)
+    add_executable(test_eos_charges
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_eos_charges.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/eos2d.cpp"
+    )
+    target_include_directories(test_eos_charges PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    target_compile_options(test_eos_charges PRIVATE -Wall -Wextra)
+    add_test(NAME eos_charges COMMAND test_eos_charges)
 endif()
 
 install(TARGETS PRAIA

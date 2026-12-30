@@ -91,7 +91,8 @@ class ParticleSystem{
            *xi,                    // correlation length
            *s,                     // entropy density
            *t,                     // temperature
-           *chemical_potential[4]; // chemical potentials (B, Q, S, 5)
+           *chemical_potential[4], // chemical potentials (B, Q, S, 5)
+           *eos_inside;            // eos = 3: below 1 where the densities do not fit in the table
 
     // thermodynamic derivatives
     double *delp_de,               // partial derivative of pressure over energy density
@@ -132,6 +133,8 @@ class ParticleSystem{
          warned_diffusion_cold = false,
          warned_diffusion_removed = false;
     std::ofstream diffusion_file;      // <data_path>/diffusion.dat
+    std::ofstream eos_domain_file;     // <data_path>/eos_domain.dat
+    bool warned_eos_domain = false;
     
     // gradients
     double *deltdx[4],             // gradient of temperature
@@ -224,6 +227,7 @@ class ParticleSystem{
     void loadElectromagneticDynamics(int);
     void loadChargeDynamics(int);
     void checkChargeDiffusion(double, int);
+    void checkEosDomain(double);
     void applyCausalFloor(int);
     bool isFrozenOut(int) const;
     int diffusionMatrix(int, double (&)[MAX_CHARGES][MAX_CHARGES]) const;
@@ -239,6 +243,8 @@ class ParticleSystem{
     void computeSpectatorField(int i);
     void computeConservedCharges(double);
     void initializeElectromagnetism();
+    void initializeAxialCharge();
+    void initializeCharges();
     void addFieldRates();
 
 
@@ -259,7 +265,7 @@ class ParticleSystem{
     void getValues4(double *jx, double *jy, double *jz, double *j_j);
     void getValues5(double *, double *);
 
-    void getThermo(double *, double *);
+    void getThermo(double *, double (&)[4]);
 
     void inversion3x3(double (*M)[3], double (*Minv)[3]);
     void inversion4x4(double (*M)[4], double (*Minv)[4]);

@@ -38,6 +38,7 @@ class Switching{
                         tau_charge_diffusion[2];
     Globals* globals;
     Switching(Globals*, EOS*, std::vector<Particle*>);
+    void findInitialSwitching(const std::vector<Particle*>&);
     void SwitchingCheck();
     void getPoint(Particle*);
     int SwitchingExport();

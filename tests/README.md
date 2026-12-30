@@ -1,6 +1,6 @@
 # Tests
 
-Local algebra of the coupled charge/diffusion elimination, of the vorticity and of the Gaussian proton (no input files):
+Local algebra of the coupled charge/diffusion elimination, of the vorticity and of the Gaussian proton, and the equation of state with all charges (no input files):
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPRAIA_BUILD_TESTS=ON
@@ -17,6 +17,9 @@ The Python scripts need NumPy, and `compare_reference.py` also needs SciPy.
 | `diffusion_modes.py eta` | Mode along η, sensitive to `g^{ηη}` |
 | `diffusion_modes.py mixed` | B and Q coupled by `kappa_bq` |
 | `diffusion_modes.py uniform` | Uniform μ/T must give V = 0 |
+| `charges.py gubser` | Viscous Gubser flow with n_B, n_Q and n_5 ([arXiv:2503.20021](https://arxiv.org/abs/2503.20021)), against the exact solution. `eos = 4` |
+| `charges.py sound` | Speed of a sound wave with n_B, n_Q and n_5, sensitive to ∂p/∂n_B, ∂p/∂n_Q and ∂p/∂n_5. `eos = 3` |
+| `test_eos_charges` (C++, built with the tests) | T, μ and derivatives of `eos = 4`, and of a table for `eos = 3` if given |
 | `check_initial_em.py` | Initial field and current of the participants: J^μ, Gauss's law and total charge on a synthetic event, for each `participant_field_mode` |
 | `compare_reference.py` | Maximum error of a Gubser or Bjorken run against the reference solution |
 | `compare_runs.py` | Step-by-step comparison of two runs, to the printed precision |
@@ -45,3 +48,16 @@ the floor at 0.5 it must follow the solution with τ = 0.8 fm and v_d² = 0.5:
 python3 tests/diffusion_modes.py B ./build/PRAIA ./data_modes --kappa 0.4 --vd2-max 0.5
 ./build/eos_vd2_table /path/to/EOS_ vd2.txt
 ```
+
+`charges.py` needs SciPy. The Gubser test takes about 4 minutes for `--dx 0.05` with 2 cores, and the sound wave 15 seconds:
+
+```bash
+python3 tests/charges.py gubser ./build/PRAIA ./data_gubser_charges --dx 0.1 0.05
+python3 tests/charges.py sound ./build/PRAIA ./data_sound EOS_Q5.bin
+./build/test_eos_charges EOS_Q5.bin
+```
+
+Expected errors:
+
+- **Sound wave:** 1.6% to 1.8% in c_s² for `--dx 0.05`, and 0.3% to 0.5% for `--dx 0.025`. Without the derivatives in the densities the error would be 19% to 36%.
+- **Gubser, `--dx 0.05`, up to 1.8 fm:** below 1.1% in e, 0.8% in the densities, 0.3% in T and in the three μ, and 4.2% in the shear stress, as fractions of the largest value for r < 2.5 fm. They are about twice as large for `--dx 0.1`. At 2 fm there are few particles left at the center, and the error in e grows to 2.2%.

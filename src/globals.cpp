@@ -582,6 +582,8 @@ Globals::Globals(int argc, char** argv){
     0 - 1D Ideal Gas EOS
     1 - 1D Table Format EOS
     2 - 2D Table Format EOS (Only for baryon evolution)
+    3 - 4D Table in e, n_B, n_Q and n_5, written by EoS_Q5 (BEST_EOS_Q5). eos_path is the file
+    4 - Massless quarks and gluons with mu_B, mu_Q and mu_5, for tests
 
     Note: eos = 2 only works when evolve_baryon is 1. Units must be fm
     )", cxxopts::value<int>())
@@ -1165,6 +1167,10 @@ Globals::Globals(int argc, char** argv){
     this->chi_b = getDbl("chi_b", 1./3.);
     this->chi_q = getDbl("chi_q", 2./3.);
 
+    if(eos < 0 || eos > 4){
+        std::cerr << "Error: eos must be between 0 and 4." << std::endl;
+        exit(1);
+    }
     validateChargeDiffusion();
 
     if(surface_format != 0 && surface_format != 1){
@@ -1411,7 +1417,7 @@ void Globals::validateChargeDiffusion() const {
             fail("kappa_b_mode = 1 needs baryon_density_mode and baryon_diffusion_mode turned on.");
         if(!(kappa_b_coeff > 0.))
             fail("kappa_b_coeff must be positive.");
-        if(eos != 2 && charge_eos_mode != 1)
+        if(eos < 2 && charge_eos_mode != 1)
             fail("kappa_b_mode = 1 with eos = 0 or 1 needs charge_eos_mode = 1, because these EoS do not provide mu_B.");
     }
 
@@ -1440,21 +1446,25 @@ void Globals::validateChargeDiffusion() const {
     if(axial_diffusion_mode >= 1 && !(tauvT_5 > 0.))
         fail("tauvt_5 must be positive when axial_diffusion_mode is on.");
 
+    // eos >= 3 provides mu_B, mu_Q and mu_5
+    if(eos >= 3 && charge_eos_mode == 1)
+        fail("charge_eos_mode = 1 cannot be used with eos = 3 or 4, which already provide the chemical potentials.");
+
     if(charge_eos_mode == 1){
         if(baryon_density_mode >= 1 && eos != 2 && !(chi_b > 0.))
             fail("chi_b must be positive when the linear closure is used for B.");
         if(electric_density_mode >= 1 && !(chi_q > 0.))
             fail("chi_q must be positive when the linear closure is used for Q.");
-    } else {
+    } else if(eos <= 2){
         if(kappa_qq != 0. || kappa_bq != 0.)
-            fail("kappa_qq and kappa_bq need charge_eos_mode = 1, because no EoS provides mu_Q.");
+            fail("kappa_qq and kappa_bq need charge_eos_mode = 1, because this EoS does not provide mu_Q (eos = 3 does).");
         if(kappa_bb != 0. && eos != 2)
             fail("kappa_bb with eos = 0 or 1 needs charge_eos_mode = 1, because these EoS do not provide mu_B.");
     }
 
-    if(any_kappa && axial_density_mode >= 1)
+    if(eos <= 2 && any_kappa && axial_density_mode >= 1)
         fail("kappa cannot be used with axial_density_mode, because mu_Q then comes from the "
-             "axial cubic equation and not from the linear closure.");
+             "axial cubic equation and not from the linear closure. eos = 3 has no such limit.");
 
     if((system_dynamics_mode == 2 || system_dynamics_mode == 3) &&
        (baryon_diffusion_mode >= 1 || electric_diffusion_mode >= 1 ||

@@ -38,8 +38,7 @@ ParticleSystem::ParticleSystem(
     if(globals->electromagnetic_field_mode >= 1 && globals->field_gradient_mode == 1)
         field_sph.reset(new FieldSPH(globals, sph_particle_number));
 
-    if(globals->hydrodynamic_mode >= 1 && globals->electromagnetic_field_mode >= 1 )
-        initializeElectromagnetism();
+    if(globals->hydrodynamic_mode >= 1) initializeCharges();
 
     update(globals->initial_time, 0);
 };
@@ -86,8 +85,8 @@ ParticleSystem::ParticleSystem(
     if(globals->electromagnetic_field_mode >= 1 && globals->field_gradient_mode == 1)
         field_sph.reset(new FieldSPH(globals, sph_particle_number));
 
-    if(globals->hydrodynamic_mode >= 1 && globals->electromagnetic_field_mode >= 1)
-        initializeElectromagnetism(); // Initialize the Electromagnetic Field
+    if(globals->hydrodynamic_mode >= 1)
+        initializeCharges(); // Electromagnetic field, n_Q and n_5
     
     update(globals->initial_time, 0); // Atualize the System and compute the first k from runge-kutta
 };
@@ -212,6 +211,7 @@ void ParticleSystem::allocateMemory(){
     xi  = new double[sph_particle_number];
     t   = new double[sph_particle_number];
     s   = new double[sph_particle_number];
+    eos_inside = new double[sph_particle_number];
     delp_de = new double[sph_particle_number]; 
     delt_de = new double[sph_particle_number]; 
     for(int a = 0; a < 4; a++){
@@ -415,6 +415,7 @@ void ParticleSystem::cleanCache(int i, int rk){
     xi[i] = 0.0;
     t[i] = 0.0;
     s[i] = 0.0;
+    eos_inside[i] = 1.0;
     delp_de[i] = 0.0;
     delt_de[i] = 0.0;
     for(int a = 0; a < 4; a++){
@@ -757,6 +758,8 @@ void ParticleSystem::update(double x0, int rk){
     checkChargeDiffusion(x0, rk);
 
     if(rk == 0){
+        checkEosDomain(x0);
+
         // KNUDSEN AND REYNOLDS NUMBERS
 
         #pragma omp parallel for 
@@ -1828,20 +1831,99 @@ void ParticleSystem::initializeElectromagnetism(){
     //    std::cout<<"Bx/F32"<<" = "<<vecParticle[i]->Bx/(FF[2][3][i])<<std::endl;
     //}
     //exit(0);
+}
 
+// Charges that depend on the whole event (hydrodynamic_mode = 1): n_Q and the field of the participant protons,
+// and n_5. With eos >= 3 they change the pressure at the same energy density, and the initial bulk pressure is
+// corrected so that p + Pi stays that of the initial condition.
+void ParticleSystem::initializeCharges(){
+    const bool correct_bulk = eos->hasAllCharges() && globals->bulk_viscosity_mode == 1;
 
-    if(globals->axial_density_mode < 1) return;
+    auto pressure = [this](int i){
+        EosState state;
+        eos->getState(vecParticle[i]->e, vecParticle[i]->charge_density, state);
+        return state.p;
+    };
 
-    #pragma omp parallel for 
-    for(int i = 0; i < sph_particle_number; i++){
-
-        // n_5 = n5_over_s*s. t e s ainda não estão carregados aqui, por isso a EoS é chamada.
-        double p_, s_ = 0., t_, mu_, x_[8];
-        eos->getValues(vecParticle[i]->e, vecParticle[i]->charge_density[0], &p_, &s_, &t_, &mu_,
-                       &x_[0], &x_[1], &x_[2], &x_[3], &x_[4], &x_[5], &x_[6], nullptr);
-        vecParticle[i]->charge_density[3] = globals->n5_over_s*s_;
-        for(int mu = 0; mu <= 3; mu++) vecParticle[i]->charge_diffusion[3][mu] = 0.;
+    if(correct_bulk){
+        #pragma omp parallel for
+        for(int i = 0; i < sph_particle_number; i++) vecParticle[i]->bulk += pressure(i);
     }
+
+    if(globals->electromagnetic_field_mode >= 1) initializeElectromagnetism();
+    if(globals->axial_density_mode >= 1) initializeAxialCharge();
+
+    if(correct_bulk){
+        #pragma omp parallel for
+        for(int i = 0; i < sph_particle_number; i++) vecParticle[i]->bulk -= pressure(i);
+    }
+
+    // The temperature of eos >= 3 also depends on n_Q and n_5
+    if(eos->hasAllCharges() && globals->switching == 1) sw->findInitialSwitching(vecParticle);
+}
+
+// Initial n_5 = n5_over_s*s.
+void ParticleSystem::initializeAxialCharge(){
+    // above freeze-out: energy, sum of e (n_5/s)^2, charges, and the charge that does not fit in the EoS
+    double sum_e = 0., sum_ratio2 = 0., net = 0., absolute = 0., removed = 0., largest = 0.;
+
+    #pragma omp parallel for reduction(+:sum_e,sum_ratio2,net,absolute,removed) reduction(max:largest)
+    for(int i = 0; i < sph_particle_number; i++){
+        Particle *part = vecParticle[i];
+        double &n5 = part->charge_density[3];
+        EosState state;
+
+        n5 = 0.;
+        for(int mu = 0; mu <= 3; mu++) part->charge_diffusion[3][mu] = 0.;
+        eos->getState(part->e, part->charge_density, state);
+
+        n5 = globals->n5_over_s*state.s;
+
+        double excess = 0.;
+        if(eos->hasAllCharges()){
+            // s changes with n_5
+            const double limit = state.inside - 1e-3;
+            for(int k = 0; k < 30; k++){
+                eos->getState(part->e, part->charge_density, state);
+                const double next = globals->n5_over_s*state.s;
+                const bool done = fabs(next - n5) <= 1e-12*fabs(next);
+                n5 = next;
+                if(done) break;
+            }
+
+            // largest n_5 of this sign that fits in the EoS with this e, n_B and n_Q
+            eos->getState(part->e, part->charge_density, state);
+            if(state.inside < limit){
+                const double wanted = n5;
+                double low = 0., high = 1.;
+                for(int k = 0; k < 30; k++){
+                    const double middle = (low + high)/2.;
+                    n5 = middle*wanted;
+                    eos->getState(part->e, part->charge_density, state);
+                    (state.inside < limit ? high : low) = middle;
+                }
+                n5 = low*wanted;
+                excess = wanted - n5;
+                eos->getState(part->e, part->charge_density, state);
+            }
+        }
+
+        const bool hot = globals->switching == 1 ? state.T > globals->tsw
+                       : globals->switching == 2 ? part->e > globals->esw : true;
+        if(!hot) continue;
+        const double volume = part->nu/part->d*globals->initial_time*part->u[0], ratio = n5/state.s;
+        sum_e += volume*part->e;
+        sum_ratio2 += volume*part->e*ratio*ratio;
+        net += volume*n5;
+        absolute += volume*fabs(n5);
+        removed += volume*fabs(excess);
+        largest = std::max(largest, fabs(ratio));
+    }
+
+    std::cout << "Initial axial charge above freeze-out: net = " << net << ", sum of |n_5| = " << absolute
+              << ", rms n_5/s = " << (sum_e > 0. ? sqrt(sum_ratio2/sum_e) : 0.) << ", largest |n_5|/s = " << largest;
+    if(eos->hasAllCharges()) std::cout << ", removed because it does not fit in the EoS = " << removed;
+    std::cout << std::endl;
 }
 
 void ParticleSystem::getValues5(double *_stress_, double *_vorticity_){
@@ -2126,10 +2208,10 @@ void ParticleSystem::getValues(double x1, double x2, double x3, double* e, doubl
 };
 
 
-void ParticleSystem::getThermo(double *epsilon, double *baryondens){
+void ParticleSystem::getThermo(double *epsilon, double (&densities)[4]){
 
     *epsilon = 0.;
-    *baryondens = 0;
+    for(int a = 0; a < 4; a++) densities[a] = 0.;
 
     int igrid = grid->getGridIndex(0, 0.);
     int jgrid = grid->getGridIndex(1, 0.);
@@ -2153,7 +2235,7 @@ void ParticleSystem::getThermo(double *epsilon, double *baryondens){
                     r3 = - x[3][j],
                     W_ij = kernel(r1, r2, r3, globals->hx);     
             *epsilon += nu[j]/d[j]*e[j]*W_ij;
-            *baryondens += nu[j]/d[j]*charge_density[0][j]*W_ij;
+            for(int a = 0; a < 4; a++) densities[a] += nu[j]/d[j]*charge_density[a][j]*W_ij;
         }
     }    
     }

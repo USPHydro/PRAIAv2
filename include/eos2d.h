@@ -1,8 +1,29 @@
 #ifndef EOS_
 #define EOS_
 
+#include <memory>
 #include <string>
 
+class TableQ5;
+class MasslessGas;
+
+// Thermodynamic state with its derivatives, in units of fm. Order of the charges: B, Q, S, 5.
+struct EosState{
+    double p = 0., s = 0., T = 0., cs2 = 0., xi = 0.,
+           mu[4] = {0., 0., 0., 0.};
+    double dp_de = 0., dT_de = 0.,
+           dmu_de[4] = {0., 0., 0., 0.};
+    double dp_dn[4] = {0., 0., 0., 0.},
+           dT_dn[4] = {0., 0., 0., 0.},
+           dmu_dn[4][4] = {{0., 0., 0., 0.}, {0., 0., 0., 0.}, {0., 0., 0., 0.}, {0., 0., 0., 0.}}; // [a][b] = d mu_a/d n_b
+
+    // eos = 3: 1 if the densities fit in the domain of the table. Otherwise the state is that of the
+    // densities times inside < 1.
+    double inside = 1.;
+};
+
+// d = 0: ideal gas, 1: p(e), 2: p(e, n_B), 3: p(e, n_B, n_Q, n_5) (table of BEST_EOS_Q5),
+// 4: massless quarks and gluons with mu_B, mu_Q and mu_5
 class EOS{
 	public:
 
@@ -23,6 +44,18 @@ class EOS{
                    double *delmu_b_de_aux, double *delmu_b_dnb_sux,
                    double *cs2_aux, double *xi_aux);
 
+    // The same with the densities of all charges. d <= 2 only uses n[0].
+    void getState(double e, const double (&n)[4], EosState &state);
+
+    // True if the EoS gives mu_B, mu_Q and mu_5 and depends on the three densities
+    bool hasAllCharges() const { return d >= 3; }
+
+    // True if the table (d = 3) has an axis for this charge
+    bool hasAxis(int charge) const;
+
+    private:
+    std::unique_ptr<TableQ5> table;
+    std::unique_ptr<MasslessGas> gas;
 };
 
 #endif // EOS_

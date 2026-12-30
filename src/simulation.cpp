@@ -53,13 +53,8 @@ void Simulation::evolve(){
 
     double stress = 0, vorticity = 0;
 
-    double epsilon = 0, baryondens = 0;
-
-    double p_aux, s_aux, t_aux, mu_b_aux,
-           delp_de_aux, delp_dnb_aux, 
-           delt_de_aux, delt_dnb_aux,
-           delmu_b_de_aux, delmu_b_dnb_aux,
-           cs2_aux;
+    double epsilon = 0, densities[4] = {0, 0, 0, 0};
+    EosState center;
 
     if(globals->switching >= 1){
         do{
@@ -79,14 +74,8 @@ void Simulation::evolve(){
 
             partsys->getValues4(&jx, &jy, &jz, &j_j);
             partsys->getValues5(&stress, &vorticity);
-            partsys->getThermo(&epsilon, &baryondens);
-
-            eos->getValues(epsilon, baryondens,                   
-                            &p_aux, &s_aux, &t_aux,  &mu_b_aux,
-                            &delp_de_aux, &delp_dnb_aux, 
-                            &delt_de_aux, &delt_dnb_aux,
-                            &delmu_b_de_aux, &delmu_b_dnb_aux,
-                            &cs2_aux, nullptr);
+            partsys->getThermo(&epsilon, densities);
+            eos->getState(epsilon, densities, center);
             
             std::cout<<"Switching Particles: "<<sw->nf<<" from "<<partsys->vecParticle.size()
                      <<" | Total B Charge = "<<partsys->total_charge[0]
@@ -152,11 +141,11 @@ void Simulation::evolve(){
                         <<partsys->tmax*hbarc<<" "           // 36 - Maximum Temperature
                         <<partsys->emax*hbarc<<" "           // 37 - Maximum Energy Density
                         <<epsilon*hbarc<<" "                 // 38 - Energy Density at Center
-                        <<baryondens<<" "                    // 39 - Baryon Density at Center
-                        <<t_aux*hbarc<<" "                   // 40 - Temperature at Center
-                        <<mu_b_aux*hbarc<<" "                // 41 - Baryon Chemical Potential at Center
-                        <<p_aux*hbarc<<" "                   // 42 - Pressure at Center
-                        <<s_aux<<" "                         // 43 - Entropy Density at Center
+                        <<densities[0]<<" "                    // 39 - Baryon Density at Center
+                        <<center.T*hbarc<<" "                // 40 - Temperature at Center
+                        <<center.mu[0]*hbarc<<" "            // 41 - Baryon Chemical Potential at Center
+                        <<center.p*hbarc<<" "                // 42 - Pressure at Center
+                        <<center.s<<" "                      // 43 - Entropy Density at Center
                         <<partsys->chemical_potential_max[0]*hbarc<<" "       // 44 - Maximum Baryon Chemical Potential
                         <<partsys->nbmax<<" "                // 45 - Maximum Baryon Density
                         <<partsys->Re_1_bulk_min<<" "        // 46 - Minimum Inverse Reynolds Number - Bulk
