@@ -212,7 +212,8 @@ void ParticleSystem::allocateMemory(){
     xi  = new double[sph_particle_number];
     t   = new double[sph_particle_number];
     s   = new double[sph_particle_number];
-    eos_inside = new double[sph_particle_number];
+    eos_fit_BQ = new double[sph_particle_number];
+    eos_fit_5 = new double[sph_particle_number];
     delp_de = new double[sph_particle_number]; 
     delt_de = new double[sph_particle_number]; 
     for(int a = 0; a < 4; a++){
@@ -416,7 +417,8 @@ void ParticleSystem::cleanCache(int i, int rk){
     xi[i] = 0.0;
     t[i] = 0.0;
     s[i] = 0.0;
-    eos_inside[i] = 1.0;
+    eos_fit_BQ[i] = 1.0;
+    eos_fit_5[i] = 1.0;
     delp_de[i] = 0.0;
     delt_de[i] = 0.0;
     for(int a = 0; a < 4; a++){
@@ -1887,7 +1889,7 @@ void ParticleSystem::initializeAxialCharge(){
         double excess = 0.;
         if(eos->hasAllCharges()){
             // s changes with n_5
-            const double limit = state.inside - 1e-3;
+            const double limit = 1. - 1e-3;
             for(int k = 0; k < 30 && !tubes; k++){
                 eos->getState(part->e, part->charge_density, state);
                 const double next = globals->n5_over_s*state.s;
@@ -1898,14 +1900,14 @@ void ParticleSystem::initializeAxialCharge(){
 
             // largest n_5 of this sign that fits in the EoS with this e, n_B and n_Q
             eos->getState(part->e, part->charge_density, state);
-            if(state.inside < limit){
+            if(state.fit_5 < limit){
                 const double wanted = n5;
                 double low = 0., high = 1.;
                 for(int k = 0; k < 30; k++){
                     const double middle = (low + high)/2.;
                     n5 = middle*wanted;
                     eos->getState(part->e, part->charge_density, state);
-                    (state.inside < limit ? high : low) = middle;
+                    (state.fit_5 < limit ? high : low) = middle;
                 }
                 n5 = low*wanted;
                 excess = wanted - n5;

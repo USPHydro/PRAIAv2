@@ -145,7 +145,7 @@ class Table:
         self.lo, hi = (float(k) for k in head['ln_e'])
         self.h = (hi - self.lo)/(self.n[0] - 1)
         self.Y = np.array([[float(k) for k in head[name]] for name in ('Y_B', 'Y_Q', 'Y_5')])
-        self.data = np.frombuffer(raw[i:], dtype='<f4').reshape(*self.n, 7)
+        self.data = np.frombuffer(raw[i:], dtype='<f4').reshape(*self.n, 8)
 
     def __call__(self, e, n):
         """e in fm^-4 and n = (n_B, n_Q, n_5) in fm^-3. Returns p, c_s^2 and the part of the densities that fits"""
@@ -159,7 +159,7 @@ class Table:
             k = [min(int(q), m - 2) for q, m in zip(v, self.n)]
             w = np.prod([(q - j) if c else 1 - (q - j) for q, j, c in zip(v, k, corner)])
             out = out + w*self.data[tuple(j + c for j, c in zip(k, corner))]
-        return e*out[0], out[2], out[6]
+        return e*out[0], out[2], min(out[6], out[7])
 
 
 def sound(args):

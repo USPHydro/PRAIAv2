@@ -172,7 +172,7 @@ It gives p, T, s, c_s², μ_B, μ_Q and μ_5 from e, n_B, n_Q and n_5, with the 
 - **Anomalous currents and freeze-out:** they use the μ_Q and μ_5 of the table. With `eos` ≤ 2 they still use massless quarks.
 - **Initial condition:** n_Q and n_5 change p at the same energy density. The initial bulk pressure is corrected, so that p + Π is that of the initial condition file.
 
-`eos_domain.dat` counts, in each step, the particles above freeze-out whose densities do not fit in the table. There the state is that of the largest fraction of the densities that fits. Check this file first when n_5 or n_B is large: the table ends at |μ_B| = 600 MeV, |μ_Q| = 1.5 T and |μ_5| = 1.8 T with the default options of `EoS_Q5`, and n_5/s is then at most 0.06 to 0.12 between 130 and 200 MeV.
+The table ends at |μ_B| = 600 MeV, |μ_Q| = 1.5 T and |μ_5| = 1.8 T with the default options of `EoS_Q5`, and n_5/s is then at most 0.06 to 0.12 between 130 and 200 MeV. Where the densities of a particle do not fit, the state is that of reduced densities: n_5 is reduced first, down to the largest value that fits, and n_B and n_Q only if they do not fit with n_5 = 0. The densities themselves are not changed. `eos_domain.dat` gives the amount of fluid above freeze-out in this situation. Check this file first when n_5 or n_B is large.
 
 `eos = 4` is a gas of massless gluons and u, d and s quarks with the three charges. It has p = e/3 and exists for tests.
 
@@ -299,7 +299,7 @@ With `save_evolution = 1`, PRAIA writes to `data_path`:
 - `evolution.dat`: global quantities as a function of time
 - `evolution_regions.dat`: integrated quantities per step, for `all` particles, the `active` ones (not frozen) and the `emitted` ones (active at the initial time; after freezing, each keeps the values interpolated at its crossing), over all η and for |η| < 0.5 (`_mid`). The header gives column, name and unit. An empty region is `nan`; without switching only `all` is written. The last line is the state in which the last particles froze, one step after the last line of `evolution.dat`
 - `diffusion.dat`: only when κ is on, one line per step with the state of the diffusion. The header describes the columns: number of particles, fraction with the causal floor active, largest τ_X factor, largest v_d² before and after the floor, and number of particles with κ set to zero, separately above and below freeze-out, and the largest |V_X|/|n_X| above freeze-out
-- `eos_domain.dat`: only with `eos = 3`, one line per step with the number of particles above freeze-out, how many have densities that do not fit in the table, their fraction of the energy, and the smallest fraction of the densities that fits
+- `eos_domain.dat`: only with `eos = 3`, one line per step, for the particles above freeze-out: how many have an n_B or n_Q that does not fit in the table, their fraction of the energy and the smallest fraction of n_B and n_Q that fits, and the same for n_5, with the fraction of the sum of |n_5| that does not fit
 - `axial_tubes.dat`: only with `axial_initial_mode` ≥ 1, position and sign of each flux tube
 
 The first columns of `<step>.dat`, counting from 0, are:
@@ -359,6 +359,7 @@ One line per SPH particle that crosses the surface, with every quantity interpol
 - In unphysical regions of the table, where ∂(μ/T)/∂n ≤ 0, κ is set to zero.
 - **The anomalous currents are not validated.** The E·B source, the CME and the CSE of `anomalous_current_mode` are not covered by the tests. Do not use their results in physics analyses. The evolution of n_5 and its effect on the pressure are tested, see `tests/README.md`.
 - n_5 has no loss term. In QCD the gluons remove it, with a relaxation time that is not well known.
+- The terms along the vorticity (chiral vortical effect) are not included. The second law requires them together with the CME and the CSE ([arXiv:0906.5044](https://arxiv.org/abs/0906.5044)). They are not small: with the average vorticity, B and μ_Q of an event at 39 GeV at 0.8 fm, the electric current 2C μ_Q μ_5 ω would be about half of the CME. The baryon current also lacks the term that comes from the Landau frame, which is smaller than the CME by a factor μ_Q n_B/(e+P), at most 0.02 in an event at 39 GeV.
 - The axial charge has no κ term. With `eos` ≤ 2, κ cannot be used together with `axial_density_mode`.
 - `eos = 3` uses μ_S = 0 unless the table was made with `strangeness_neutral = 1`. The strange quarks still count in μ_5.
 - The linear closure (`charge_eos_mode = 1`) does not add the corresponding correction to the pressure or to the other equation-of-state quantities.

@@ -522,7 +522,8 @@ void EOS::getState(double e, const double (&n)[4], EosState &o){
         o.s = positive_or_floor(q.s);
         o.T = positive_or_floor(q.T);
         o.cs2 = clamp_value(q.cs2, eos_cs2_min, eos_cs2_max);
-        o.inside = q.inside;
+        o.fit_BQ = q.fit_BQ;
+        o.fit_5 = q.fit_5;
         o.dp_de = clamp_value(q.dp_de, eos_cs2_min, 1.);
         o.dT_de = finite_or(q.dT_de, 0.);
         for(int a = 0; a < 3; a++){

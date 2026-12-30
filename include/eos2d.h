@@ -17,9 +17,9 @@ struct EosState{
            dT_dn[4] = {0., 0., 0., 0.},
            dmu_dn[4][4] = {{0., 0., 0., 0.}, {0., 0., 0., 0.}, {0., 0., 0., 0.}, {0., 0., 0., 0.}}; // [a][b] = d mu_a/d n_b
 
-    // eos = 3: 1 if the densities fit in the domain of the table. Otherwise the state is that of the
-    // densities times inside < 1.
-    double inside = 1.;
+    // eos = 3: parts of n_B and n_Q, and of n_5, that fit in the domain of the table. The state is that of the
+    // reduced densities. n_5 is the first to be reduced.
+    double fit_BQ = 1., fit_5 = 1.;
 };
 
 // d = 0: ideal gas, 1: p(e), 2: p(e, n_B), 3: p(e, n_B, n_Q, n_5) (table of BEST_EOS_Q5),

@@ -92,7 +92,8 @@ class ParticleSystem{
            *s,                     // entropy density
            *t,                     // temperature
            *chemical_potential[4], // chemical potentials (B, Q, S, 5)
-           *eos_inside;            // eos = 3: below 1 where the densities do not fit in the table
+           *eos_fit_BQ,            // eos = 3: part of n_B and n_Q that fits in the table,
+           *eos_fit_5;             // and part of n_5
 
     // thermodynamic derivatives
     double *delp_de,               // partial derivative of pressure over energy density

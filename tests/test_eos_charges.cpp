@@ -102,7 +102,7 @@ int main(int argc, char **argv){
             const double n[4] = {uniform(-0.06, 0.06)*e34, uniform(-0.03, 0.03)*e34, 0., uniform(-0.06, 0.06)*e34};
             EosState o;
             eos.getState(e, n, o);
-            if(o.inside < 1.) continue;
+            if(o.fit_BQ < 1. || o.fit_5 < 1.) continue;
             double f, g[4];
             derivatives(eos, e, n, 1e-7, f, g);
             finite.push_back(f);

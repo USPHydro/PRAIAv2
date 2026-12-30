@@ -326,7 +326,8 @@ void ParticleSystem::loadRungeKuttaState(int i, int rk, double x0){
     s[i] = state.s;
     cs2[i] = state.cs2;
     xi[i] = state.xi;
-    eos_inside[i] = state.inside;
+    eos_fit_BQ[i] = state.fit_BQ;
+    eos_fit_5[i] = state.fit_5;
     delp_de[i] = state.dp_de;
     delt_de[i] = state.dT_de;
     for(int a = 0; a < 4; a++){
@@ -713,38 +714,49 @@ void ParticleSystem::checkChargeDiffusion(double x0, int rk){
     }
 }
 
-// eos = 3: writes how much of the fluid above freeze-out has densities that do not fit in the table, where
-// the thermodynamic state is that of the densities times eos_inside < 1.
+// eos = 3: writes how much of the fluid above freeze-out has densities that do not fit in the table. There
+// the thermodynamic state is that of the reduced densities, eos_fit_BQ n_B, eos_fit_BQ n_Q and eos_fit_5 n_5.
 void ParticleSystem::checkEosDomain(double x0){
     if(globals->eos != 3) return;
 
-    long n = 0, n_outside = 0;
-    double energy = 0., energy_outside = 0., smallest = 1.;
+    const double full = 1. - 1e-3;
+    long n = 0, n_BQ = 0, n_5 = 0;
+    double energy = 0., energy_BQ = 0., energy_5 = 0., axial = 0., axial_out = 0., smallest = 1.;
 
-    #pragma omp parallel for reduction(+:n,n_outside,energy,energy_outside) reduction(min:smallest)
+    #pragma omp parallel for reduction(+:n,n_BQ,n_5,energy,energy_BQ,energy_5,axial,axial_out) reduction(min:smallest)
     for(int i = 0; i < sph_particle_number; i++){
         if(isFrozenOut(i)) continue;
-        const double e_i = nu[i]/d[i]*x0*u[0][i]*e[i];
+        const double volume = nu[i]/d[i]*x0*u[0][i], e_i = volume*e[i], n5_i = volume*fabs(charge_density[3][i]);
         n++;
         energy += e_i;
-        if(eos_inside[i] > 1. - 1e-3) continue;
-        n_outside++;
-        energy_outside += e_i;
-        smallest = std::min(smallest, eos_inside[i]);
+        axial += n5_i;
+        if(eos_fit_BQ[i] < full){
+            n_BQ++;
+            energy_BQ += e_i;
+            smallest = std::min(smallest, eos_fit_BQ[i]);
+        }
+        if(eos_fit_5[i] < full && n5_i > 0.){
+            n_5++;
+            energy_5 += e_i;
+            axial_out += n5_i*(1. - eos_fit_5[i]);
+        }
     }
+    auto part = [](double a, double b){ return b > 0. ? a/b : 0.; };
 
     if(!eos_domain_file.is_open()){
         eos_domain_file.open(globals->data_path + "/eos_domain.dat");
-        eos_domain_file << "# above freeze-out: 1 particles, 2 particles with densities outside of the EoS table, "
-                           "3 fraction of the energy in them, 4 smallest fraction of the densities that fits. Column 0 is x0 [fm]\n";
+        eos_domain_file << "# 0 x0 [fm]. Above freeze-out: 1 particles, 2 particles whose n_B or n_Q does not fit in the EoS table, "
+                           "3 their fraction of the energy, 4 smallest fraction of n_B and n_Q that fits, 5 particles whose n_5 does "
+                           "not fit, 6 their fraction of the energy, 7 fraction of the sum of |n_5| that does not fit\n";
     }
-    eos_domain_file << x0 << " " << n << " " << n_outside << " " << (energy > 0. ? energy_outside/energy : 0.) << " " << smallest << std::endl;
+    eos_domain_file << x0 << " " << n << " " << n_BQ << " " << part(energy_BQ, energy) << " " << smallest << " "
+                    << n_5 << " " << part(energy_5, energy) << " " << part(axial_out, axial) << std::endl;
 
-    if(n_outside > 0 && !warned_eos_domain){
+    if(n_BQ + n_5 > 0 && !warned_eos_domain){
         warned_eos_domain = true;
-        std::cout << "[EOS WARNING] the densities of " << n_outside << " of " << n << " particles above freeze-out, with "
-                  << 100.*energy_outside/energy << " % of the energy, do not fit in the EoS table at x0 = " << x0
-                  << " fm. Reported once, see eos_domain.dat." << std::endl;
+        std::cout << "[EOS WARNING] densities that do not fit in the EoS table at x0 = " << x0 << " fm, above freeze-out: n_B or n_Q in "
+                  << 100.*part(energy_BQ, energy) << " % of the energy, n_5 in " << 100.*part(energy_5, energy)
+                  << " %. Reported once, see eos_domain.dat." << std::endl;
     }
 }
 
