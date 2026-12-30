@@ -67,7 +67,7 @@ PRAIA solves the equations of relativistic viscous hydrodynamics coupled to Maxw
 - External fields from spectator nucleons
 - Diffusion of baryon and electric charge: relaxation-type currents driven by κ_XY ∇(μ_Y/T) and by the electric and magnetic fields, with coupling between B and Q through κ_BQ
 - Constant or kinetic κ_BB, and an optional causal floor on the relaxation time τ_V
-- Axial charge density, with optional anomalous currents (CME, CSE and the E·B source, not validated)
+- Axial charge density, with optional anomalous currents (CME, CSE and the E·B source, not validated) and an initial condition from the gluon fields of each nucleon-nucleon collision
 - Ideal-gas and tabulated equations of state, including tables at finite baryon density and at finite baryon, electric and axial density
 - Event-by-event initial conditions from [AMPTGenesis](https://github.com/USPHydro/AMPTGenesis)
 - Switching hypersurface at constant temperature or constant energy density, with the thermal and kinematic vorticity, the charge currents and the diffusion coefficients at freeze-out
@@ -213,7 +213,13 @@ These options need `axial_density_mode` ≥ 1. The axial sector is not validated
 
 | Option | Default | Meaning |
 |---|---|---|
-| `n5_over_s` | 0 | Initial axial charge density, n_5 = `n5_over_s` · s |
+| `axial_initial_mode` | 0 | `0` n_5 = `n5_over_s` · s, `1` and `2` flux tubes, see below |
+| `n5_over_s` | 0 | Initial axial charge density, n_5 = `n5_over_s` · s, mode 0 |
+| `axial_seed` | 1 | Seed of the signs of the tubes. Change it to repeat the same event with other signs |
+| `axial_tube_radius` | 1 | Radius ρ of the tubes (fm) |
+| `axial_tube_time` | 0.6 | Duration of the color fields (fm), mode 2 |
+| `axial_qs2` | 0 | Q_s² (GeV²). `0`: 1.25 (√s_NN/200 GeV)^0.3 |
+| `sigma_nn` | 0 | Inelastic nucleon-nucleon cross section (mb). `0`: from √s_NN |
 | `anomalous_current_mode` | 0 | `0` off, `1` CME, CSE and the axial source, independent of `sigmab` and `sigmab_b` |
 
 With C = N_c Σq_f²/(2π²) and massless u, d and s quarks, `anomalous_current_mode = 1` adds:
@@ -223,6 +229,17 @@ With C = N_c Σq_f²/(2π²) and massless u, d and s quarks, `anomalous_current_
 - **Chiral separation effect (CSE):** C μ_Q max(0, 1 − μ_5 n_5/(e+P)) B^μ in the axial diffusion current, with `axial_diffusion_mode = 1`.
 
 Here B^μ is the physical magnetic field, which has the opposite sign to the B^μ stored in the code. With `eos` ≤ 2, μ_Q and μ_5 come from n_Q, n_5 and T for massless quarks, without the μ_5 μ_Q² term in n_5, and they do not change the pressure. With `eos` ≥ 3 they come from the equation of state.
+
+**Flux tubes** (`axial_initial_mode = 1` or `2`, with `hydrodynamic_mode = 1`). The gluon fields create axial charge before the hydrodynamics, with a random sign in each nucleon-nucleon collision. The code reads the participants in `spec_path`, takes as a collision each pair with transverse distance below √(σ_NN/π), and gives each one a tube at the middle point, with the sign drawn from `axial_seed`:
+
+dN_5/dη = ± 3 πρ² Q_s⁴/(8π²) ∫₀^τ₀ dτ τ f(τ)
+
+- `1`: f = exp(−Q_s τ), color fields that last 1/Q_s. This is the lower estimate.
+- `2`: f = 1 up to `axial_tube_time`. This is the estimate of [arXiv:1711.02496](https://arxiv.org/abs/1711.02496) (Eq. 23), per flavor and summed over u, d and s.
+
+The transverse profile is a Gaussian of width ρ/2, and the tubes go from one beam rapidity to the other. The log gives the number of collisions, the charge of a tube and the rms of n_5/s above freeze-out. `axial_tubes.dat` has the position and the sign of each tube. With `eos = 3`, an n_5 that does not fit in the equation of state is cut to the largest value that does, and the log gives the charge removed. The value of Q_s² below 200 GeV is an assumption.
+
+This is a model of the initial condition. It is in `src/axial_tubes.cpp`, apart from the rest, so that it can move to the generator of the initial conditions.
 
 `configs/diffusion_test.cfg` is a commented example, and `tests/README.md` describes the tests.
 
@@ -270,6 +287,7 @@ With `hydrodynamic_mode = 1` and `electromagnetic_field_mode >= 1`, the initial 
 | `configs/diffusion_test.cfg` | Diffusion of an electric charge mode in a fluid at rest |
 | `configs/ampt.cfg` | AMPTGenesis event with a tabulated equation of state |
 | `configs/ampt_em.cfg` | As above, with the charge, diffusion and field options listed |
+| `configs/ampt_q5.cfg` | AMPTGenesis event with fields, `eos = 3`, flux tubes and the anomalous currents |
 
 The AMPT configurations contain paths from the original computing environment. Set `ic_path`, `spec_path` and `eos_path` to your own files before running.
 
@@ -282,6 +300,7 @@ With `save_evolution = 1`, PRAIA writes to `data_path`:
 - `evolution_regions.dat`: integrated quantities per step, for `all` particles, the `active` ones (not frozen) and the `emitted` ones (active at the initial time; after freezing, each keeps the values interpolated at its crossing), over all η and for |η| < 0.5 (`_mid`). The header gives column, name and unit. An empty region is `nan`; without switching only `all` is written. The last line is the state in which the last particles froze, one step after the last line of `evolution.dat`
 - `diffusion.dat`: only when κ is on, one line per step with the state of the diffusion. The header describes the columns: number of particles, fraction with the causal floor active, largest τ_X factor, largest v_d² before and after the floor, and number of particles with κ set to zero, separately above and below freeze-out, and the largest |V_X|/|n_X| above freeze-out
 - `eos_domain.dat`: only with `eos = 3`, one line per step with the number of particles above freeze-out, how many have densities that do not fit in the table, their fraction of the energy, and the smallest fraction of the densities that fits
+- `axial_tubes.dat`: only with `axial_initial_mode` ≥ 1, position and sign of each flux tube
 
 The first columns of `<step>.dat`, counting from 0, are:
 

@@ -112,6 +112,14 @@ class Globals{
            tauvT_5 = 0.2,
            n5_over_s = 0.; // densidade axial inicial, n_5 = n5_over_s*s
 
+    // Initial axial charge (hydrodynamic_mode = 1), see axial_tubes.h
+    int axial_initial_mode = 0,        // 0: n5_over_s, 1 and 2: flux tubes with random signs
+        axial_seed = 1;
+    double axial_tube_radius = 1.,     // fm
+           axial_tube_time = 0.6,      // duration of the color fields (fm), mode 2
+           axial_qs2 = 0.,             // Q_s^2 (GeV^2), 0: 1.25 (sqrt(s)/200 GeV)^0.3
+           sigma_nn = 0.;              // inelastic nucleon-nucleon cross section (mb), 0: from sqrt(s)
+
     double sigmaT_b = 0.,          // sigma^E_B/T
            sigmaB_b = 0.;          // sigma^B_B/T
 
@@ -119,6 +127,7 @@ class Globals{
            chi_q = 2./3.;
 
     void validateChargeDiffusion() const;
+    void validateAxialCharge() const;
 
     double bulk_zeta_over_s_amplitude = 8.*pi/15.,
            eta_shear_over_s = 0.08;

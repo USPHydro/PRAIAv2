@@ -18,3 +18,5 @@ condor_logs/
 /ico_gubser/
 /ico_gubser_*/
 /ico/ico_gubser/
+
+__pycache__/

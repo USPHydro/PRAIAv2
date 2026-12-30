@@ -862,8 +862,41 @@ Globals::Globals(int argc, char** argv){
     )", cxxopts::value<int>())
 
         ("n5_over_s", R"(
-    Initial axial charge density, n_5 = n5_over_s*s (axial_density_mode >= 1)
+    Initial axial charge density, n_5 = n5_over_s*s (axial_initial_mode = 0)
     [DEFAULT = 0]
+    )", cxxopts::value<double>())
+
+        ("axial_initial_mode", R"(
+    Initial axial charge, with hydrodynamic_mode = 1 and axial_density_mode >= 1
+    [DEFAULT = 0]
+    0 - n_5 = n5_over_s*s
+    1 - One flux tube of gluon fields per nucleon-nucleon collision, with a random sign. The fields last 1/Q_s
+    2 - The same, with the fields constant for axial_tube_time (arXiv:1711.02496, Eq. 23)
+    )", cxxopts::value<int>())
+
+        ("axial_seed", R"(
+    Seed of the signs of the flux tubes
+    [DEFAULT = 1]
+    )", cxxopts::value<int>())
+
+        ("axial_tube_radius", R"(
+    Radius of the flux tubes (fm)
+    [DEFAULT = 1]
+    )", cxxopts::value<double>())
+
+        ("axial_tube_time", R"(
+    Duration of the color fields (fm), axial_initial_mode = 2
+    [DEFAULT = 0.6]
+    )", cxxopts::value<double>())
+
+        ("axial_qs2", R"(
+    Saturation scale Q_s^2 (GeV^2)
+    [DEFAULT = 0: 1.25 (energy/200)^0.3]
+    )", cxxopts::value<double>())
+
+        ("sigma_nn", R"(
+    Inelastic nucleon-nucleon cross section (mb), for the number of flux tubes
+    [DEFAULT = 0: from the collision energy, 30.8 mb at 7.7 GeV to 42 mb at 200 GeV]
     )", cxxopts::value<double>())
 
         ("tauvt_5", R"(
@@ -1142,6 +1175,12 @@ Globals::Globals(int argc, char** argv){
     this->tauvT_q = getDbl("tauvt_q", this->tauvT);
     this->tauvT_5 = getDbl("tauvt_5", this->tauvT);
     this->n5_over_s = getDbl("n5_over_s", 0.);
+    this->axial_initial_mode = getInt("axial_initial_mode", 0);
+    this->axial_seed = getInt("axial_seed", 1);
+    this->axial_tube_radius = getDbl("axial_tube_radius", 1.);
+    this->axial_tube_time = getDbl("axial_tube_time", 0.6);
+    this->axial_qs2 = getDbl("axial_qs2", 0.);
+    this->sigma_nn = getDbl("sigma_nn", 0.);
     this->anomalous_current_mode = getInt("anomalous_current_mode", 0);
     this->sigmaT_b = getDbl("sigmat_b", 0.);
     this->sigmaB_b = getDbl("sigmab_b", 0.);
@@ -1172,6 +1211,7 @@ Globals::Globals(int argc, char** argv){
         exit(1);
     }
     validateChargeDiffusion();
+    validateAxialCharge();
 
     if(surface_format != 0 && surface_format != 1){
         std::cerr << "Error: surface_format must be 0 (54 columns) or 1 (75 columns)." << std::endl;
@@ -1304,6 +1344,12 @@ Globals::Globals(int argc, char** argv){
               <<" tauvt_q = " << tauvT_q << " \n"
               <<" tauvt_5 = " << tauvT_5 << " \n"
               <<" n5_over_s = " << n5_over_s << " \n"
+              <<" axial_initial_mode = " << axial_initial_mode << " \n"
+              <<" axial_seed = " << axial_seed << " \n"
+              <<" axial_tube_radius = " << axial_tube_radius << " \n"
+              <<" axial_tube_time = " << axial_tube_time << " \n"
+              <<" axial_qs2 = " << axial_qs2 << " \n"
+              <<" sigma_nn = " << sigma_nn << " \n"
               <<" anomalous_current_mode = " << anomalous_current_mode << " \n"
               <<" conductivity_mode = " << conductivity_mode << " \n"
               <<" charge_eos_mode = " << charge_eos_mode << " \n"
@@ -1381,6 +1427,12 @@ Globals::Globals(int argc, char** argv){
               <<"tauvt_q = " << tauvT_q << " \n"
               <<"tauvt_5 = " << tauvT_5 << " \n"
               <<"n5_over_s = " << n5_over_s << " \n"
+              <<"axial_initial_mode = " << axial_initial_mode << " \n"
+              <<"axial_seed = " << axial_seed << " \n"
+              <<"axial_tube_radius = " << axial_tube_radius << " \n"
+              <<"axial_tube_time = " << axial_tube_time << " \n"
+              <<"axial_qs2 = " << axial_qs2 << " \n"
+              <<"sigma_nn = " << sigma_nn << " \n"
               <<"anomalous_current_mode = " << anomalous_current_mode << " \n"
               <<"conductivity_mode = " << conductivity_mode << " \n"
               <<"charge_eos_mode = " << charge_eos_mode << " \n"
@@ -1471,4 +1523,22 @@ void Globals::validateChargeDiffusion() const {
         strangeness_diffusion_mode >= 1 || axial_diffusion_mode >= 1))
         fail("charge diffusion is not supported by system_dynamics_mode = 2 or 3 "
              "(the local matrix is singular). Use system_dynamics_mode = 1.");
+}
+
+void Globals::validateAxialCharge() const {
+    auto fail = [](const std::string &message){
+        std::cerr << "Error in the initial axial charge: " << message << std::endl;
+        exit(1);
+    };
+
+    if(axial_initial_mode < 0 || axial_initial_mode > 2)
+        fail("axial_initial_mode must be 0, 1 or 2.");
+    if(axial_initial_mode == 0) return;
+
+    if(axial_density_mode < 1 || hydrodynamic_mode != 1)
+        fail("axial_initial_mode = 1 and 2 need axial_density_mode >= 1 and hydrodynamic_mode = 1.");
+    if(n5_over_s != 0.)
+        fail("n5_over_s must be zero with axial_initial_mode = 1 or 2.");
+    if(!(axial_tube_radius > 0.) || !(axial_tube_time > 0.) || !(axial_qs2 >= 0.) || !(sigma_nn >= 0.))
+        fail("axial_tube_radius and axial_tube_time must be positive, axial_qs2 and sigma_nn cannot be negative.");
 }

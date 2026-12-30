@@ -3,6 +3,7 @@
 #include "systemdynamics_3.h"
 #include "kernel.h"
 #include "proton_field.h"
+#include "axial_tubes.h"
 #include <iostream>
 #include <string>
 #include <fstream>
@@ -1862,8 +1863,11 @@ void ParticleSystem::initializeCharges(){
     if(eos->hasAllCharges() && globals->switching == 1) sw->findInitialSwitching(vecParticle);
 }
 
-// Initial n_5 = n5_over_s*s.
+// Initial n_5: n5_over_s*s, or the flux tubes of axial_tubes.h.
 void ParticleSystem::initializeAxialCharge(){
+    std::unique_ptr<AxialTubes> tubes;
+    if(globals->axial_initial_mode >= 1) tubes.reset(new AxialTubes(*globals));
+
     // above freeze-out: energy, sum of e (n_5/s)^2, charges, and the charge that does not fit in the EoS
     double sum_e = 0., sum_ratio2 = 0., net = 0., absolute = 0., removed = 0., largest = 0.;
 
@@ -1877,13 +1881,14 @@ void ParticleSystem::initializeAxialCharge(){
         for(int mu = 0; mu <= 3; mu++) part->charge_diffusion[3][mu] = 0.;
         eos->getState(part->e, part->charge_density, state);
 
-        n5 = globals->n5_over_s*state.s;
+        if(tubes) n5 = tubes->current(part->x[1], part->x[2], part->x[3])/part->u[0];
+        else n5 = globals->n5_over_s*state.s;
 
         double excess = 0.;
         if(eos->hasAllCharges()){
             // s changes with n_5
             const double limit = state.inside - 1e-3;
-            for(int k = 0; k < 30; k++){
+            for(int k = 0; k < 30 && !tubes; k++){
                 eos->getState(part->e, part->charge_density, state);
                 const double next = globals->n5_over_s*state.s;
                 const bool done = fabs(next - n5) <= 1e-12*fabs(next);
@@ -1920,6 +1925,14 @@ void ParticleSystem::initializeAxialCharge(){
         largest = std::max(largest, fabs(ratio));
     }
 
+    if(tubes){
+        int sum = 0;
+        for(const AxialTube &tube : tubes->tubes) sum += tube.sign;
+        std::cout << "Axial flux tubes: " << tubes->tubes.size() << " collisions, sum of the signs = " << sum
+                  << ", |dN_5/deta| per tube = " << tubes->charge << ", Q_s^2 = " << tubes->qs2
+                  << " GeV^2, sigma_NN = " << tubes->sigma_nn << " mb, seed = " << globals->axial_seed << std::endl;
+        tubes->save(globals->data_path + "/axial_tubes.dat");
+    }
     std::cout << "Initial axial charge above freeze-out: net = " << net << ", sum of |n_5| = " << absolute
               << ", rms n_5/s = " << (sum_e > 0. ? sqrt(sum_ratio2/sum_e) : 0.) << ", largest |n_5|/s = " << largest;
     if(eos->hasAllCharges()) std::cout << ", removed because it does not fit in the EoS = " << removed;
